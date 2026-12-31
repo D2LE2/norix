@@ -224,6 +224,7 @@ export const en = {
   'audit.did.sandbox.creating': 'Started the sandbox {name}',
   'audit.did.sandbox.stopping': 'Stopped the sandbox {name}',
   'audit.did.sandbox.egress': 'Changed the internet of the sandbox {name}',
+  'audit.did.sandbox.moved': 'The sandbox {name} started again on {to}, without its files: {from} does not answer',
   'audit.did.sandbox.destroyed': 'Deleted the sandbox {name}',
   'audit.did.sandbox.extended': 'Gave more time to the sandbox {name}',
   'audit.did.sandbox.port_opened': 'Opened a port of the sandbox {name}',

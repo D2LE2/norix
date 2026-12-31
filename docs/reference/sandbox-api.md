@@ -77,7 +77,7 @@ Nothing.
 |---|---|---|
 | `output` | `string` |  |
 | `exit_code` | `int32` |  |
-| `runtime` | `string` | Which isolation ran the command: container or gvisor. |
+| `runtime` | `string` | Which isolation ran the command: container, gvisor or microvm. |
 
 ### RunSandbox
 
@@ -96,7 +96,7 @@ RunSandbox is the one-shot CLI path: create → exec → destroy.
 | `egress_mode` | `string` |  |
 | `command` | `repeated string` |  |
 | `timeout_seconds` | `int32` |  |
-| `prefer_microvm` | `bool` | Accepted but not used yet: commands always run in a container (#342). |
+| `prefer_microvm` | `bool` | A micro-VM is always the first choice. With this, the output says when no node had one. |
 
 **You get**
 
@@ -139,7 +139,7 @@ Where a sandbox would start now, before creating it. When none can take it, the 
 | Field | Type | |
 |---|---|---|
 | `node_name` | `string` | Empty: the server of the panel, where only commands work. |
-| `tier` | `string` | container or gvisor. |
+| `tier` | `string` | container, gvisor or microvm. |
 
 ### StartSandbox
 
@@ -224,6 +224,72 @@ The output of a command while it runs.
 | `stdout` | `bytes` |  |
 | `stderr` | `bytes` |  |
 | `exit` | `SandboxExit` |  |
+
+### StartSandboxProcess
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `command` | `repeated string` |  |
+| `env` | `map<string, string>` |  |
+| `cwd` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `process` | `SandboxProcess` |  |
+
+### ListSandboxProcesses
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `processes` | `repeated SandboxProcess` |  |
+
+### FollowSandboxProcess
+
+**You send**
+
+Its output and its errors, together and in their order, as a file with the log of a service.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `process_id` | `string` |  |
+| `from` | `int64` | From this byte of its output. To go on after a cut: what came until then. |
+| `no_wait` | `bool` | Do not wait for more. |
+
+**You get**, many times
+
+| Field | Type | |
+|---|---|---|
+| `at` | `int64` | Where the output that follows is. It is more than `from` when the oldest part is lost. |
+| `output` | `bytes` |  |
+| `exit` | `SandboxExit` |  |
+
+### SignalSandboxProcess
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `process_id` | `string` |  |
+| `signal` | `string` | TERM (when it is empty), INT, HUP, QUIT, USR1, USR2 or KILL. |
+
+**You get**
+
+Nothing.
 
 ### ListSandboxFiles
 
@@ -363,7 +429,7 @@ Planned for 1.3.0: until then it answers "unimplemented".
 | `state` | `SandboxState` | The state of the sandbox (#386). `status` keeps the words of 1.0.0. |
 | `state_message` | `string` | Why it failed, for a person. |
 | `isolation` | `string` | What was asked: best-available, require-gvisor, require-microvm or allow-container. |
-| `tier` | `string` | What it has: container or gvisor. Empty until it has a node. |
+| `tier` | `string` | What it has: container, gvisor or microvm. Empty until it has a node. |
 | `node_id` | `string` |  |
 | `node_name` | `string` |  |
 | `idle_timeout_seconds` | `int32` | It stops after this time without a command, a file or a visit. 0: never. |
@@ -453,6 +519,19 @@ A program that writes code with a model. It runs commands without asking, and he
 |---|---|---|
 | `code` | `int32` |  |
 | `timed_out` | `bool` | It passed timeout_seconds. |
+
+### SandboxProcess
+
+A program that goes on when nobody looks (#394). It ends with its sandbox.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `command` | `repeated string` |  |
+| `running` | `bool` |  |
+| `exit_code` | `int32` | When it ended. |
+| `started_at` | `int64` |  |
+| `output_bytes` | `int64` | What it wrote since its start. The last 128 KiB can be read. |
 
 ### SandboxFile
 

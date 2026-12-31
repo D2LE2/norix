@@ -73,6 +73,9 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 func sandboxError(operation string, err error) error {
 	var problem *db.SandboxProblem
 	reason := db.SandboxReason(0)
+	if ready := (*connect.Error)(nil); errors.As(err, &ready) {
+		return ready
+	}
 	switch {
 	case errors.As(err, &problem):
 		reason = problem.Reason
@@ -625,8 +628,8 @@ func (service SandboxService) RunSandbox(ctx context.Context, request *paasv1.Ru
 		return nil, sandboxError("run a command", execErr)
 	}
 	header := fmt.Sprintf("[%s] template=%s runtime=%s\n$ %s\n", item.Name, item.Template, item.Tier, strings.Join(argv, " "))
-	if request.GetPreferMicrovm() {
-		header += "note: micro-VM sandboxes cannot run commands yet (#342), so this ran in a container\n"
+	if request.GetPreferMicrovm() && item.Tier != db.SandboxTierMicroVM {
+		header += "note: no node can run a micro-VM now, so this ran in the isolation " + item.Tier + "\n"
 	}
 	item.State = db.SandboxDeleted
 	return &paasv1.RunSandboxResponse{

@@ -12,6 +12,7 @@ use std::time::Duration;
 use anyhow::{ensure, Context, Result};
 use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
+use norix_guest::Program;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -22,7 +23,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
-use crate::sandbox::{container_name, end_programs, Report, Sandboxes, Wanted, MARK};
+use crate::sandbox::{container_name, end_programs, Report, Sandboxes, Wanted, MARK, MICROVM};
 use crate::sandbox_terminal::{Terminal, Terminals};
 use crate::shell::{connect, Socket, SILENCE};
 
@@ -35,7 +36,7 @@ const WINDOW: u8 = 5;
 const RESET: u8 = 6;
 
 pub(crate) const STDOUT: u8 = 0;
-const STDERR: u8 = 1;
+pub(crate) const STDERR: u8 = 1;
 /// JSON for the person: which terminal it is, and where what follows is in its output.
 pub(crate) const NOTE: u8 = 2;
 
@@ -70,24 +71,32 @@ impl Wire {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Operation {
-    /// `exec`, `port`, `egress`, or empty for the new size of a terminal.
-    op: String,
+    /// `exec`, `port`, `egress`, `programs`, `signal`, or empty for the new size of a terminal.
+    pub(crate) op: String,
     pub(crate) sandbox: String,
-    command: Vec<String>,
-    env: BTreeMap<String, String>,
-    cwd: String,
+    pub(crate) command: Vec<String>,
+    pub(crate) env: BTreeMap<String, String>,
+    pub(crate) cwd: String,
     /// 0: until it ends.
-    timeout_seconds: u64,
-    terminal: bool,
+    pub(crate) timeout_seconds: u64,
+    pub(crate) terminal: bool,
     pub(crate) columns: u16,
     pub(crate) rows: u16,
     /// The name of a terminal that stays when the person goes away (#392).
     pub(crate) session: String,
+    /// The session is a program without a terminal, and its result stays (#394).
+    pub(crate) background: bool,
+    pub(crate) signal: i32,
+    /// Inside the agent: the mark of a session, and that its program runs already.
+    #[serde(skip)]
+    pub(crate) id: String,
+    #[serde(skip)]
+    pub(crate) again: bool,
     /// The person comes back, and has this much of its output.
     pub(crate) seen: Option<u64>,
-    port: u16,
-    egress_mode: String,
-    egress_allow: Vec<String>,
+    pub(crate) port: u16,
+    pub(crate) egress_mode: String,
+    pub(crate) egress_allow: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -100,6 +109,26 @@ pub(crate) struct Outcome {
 }
 
 impl Outcome {
+    pub(crate) fn exit(&self) -> i64 {
+        self.code
+    }
+
+    pub(crate) fn code(code: i64) -> Self {
+        Self {
+            code,
+            ..Self::default()
+        }
+    }
+
+    /// It passed its time, or nobody waits for it.
+    pub(crate) fn cut(timed_out: bool) -> Self {
+        Self {
+            code: 124,
+            timed_out,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn failed(error: anyhow::Error) -> Self {
         Self {
             code: -1,
@@ -163,7 +192,7 @@ pub(crate) enum Sink<'a> {
 }
 
 impl Sink<'_> {
-    async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
+    pub(crate) async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
         match self {
             Self::Panel(output) => output.data(channel, data).await,
             Self::Terminal(terminal) => {
@@ -173,7 +202,7 @@ impl Sink<'_> {
         }
     }
 
-    async fn took(&self, count: usize) {
+    pub(crate) async fn took(&self, count: usize) {
         match self {
             Self::Panel(output) => output.took(count).await,
             Self::Terminal(terminal) => terminal.took(count),
@@ -274,6 +303,7 @@ async fn serve(
                 }
                 match serde_json::from_slice::<List>(body) {
                     Ok(list) => {
+                        terminals.retain(|id| list.sandboxes.iter().any(|it| it.id == id));
                         drop(lists.send(list.sandboxes));
                         // What failed when the agent started can work now.
                         let now = sandboxes.hello().await;
@@ -334,7 +364,23 @@ async fn serve(
                 let (sandboxes, terminals) = (Arc::clone(sandboxes), Arc::clone(terminals));
                 let docker = docker.clone();
                 tokio::spawn(async move {
-                    let done = if operation.op == "exec" && !operation.session.is_empty() {
+                    let done = if operation.op == "programs" {
+                        let list = terminals.list(&sandboxes, &docker, &operation.sandbox);
+                        match list.await {
+                            Ok(list) => {
+                                let text = list.to_string();
+                                let sent = output.data(STDOUT, text.as_bytes()).await;
+                                sent.map(|()| Outcome::default())
+                            }
+                            Err(error) => Err(error),
+                        }
+                    } else if operation.op == "signal" {
+                        let (sandbox, session) = (&operation.sandbox, &operation.session);
+                        terminals
+                            .signal(&sandboxes, &docker, sandbox, session, operation.signal)
+                            .await
+                            .map(|()| Outcome::default())
+                    } else if operation.op == "exec" && !operation.session.is_empty() {
                         terminals
                             .open(&sandboxes, &docker, operation, keys, closed, &output)
                             .await
@@ -471,13 +517,51 @@ pub(crate) async fn exec(
     let wanted = sandboxes.wanted(&operation.sandbox).await?;
     ensure!(!operation.command.is_empty(), "the command is missing");
     let name = container_name(&operation.sandbox);
-    let mark = format!("{:x}-{}", std::process::id(), next_mark());
+    let mark = if operation.id.is_empty() {
+        format!("{:x}-{};", std::process::id(), next_mark())
+    } else {
+        operation.id
+    };
     let mut env = wanted.env;
     env.extend(wanted.secrets);
     if operation.terminal {
         env.entry("TERM".into()).or_insert("xterm-256color".into());
     }
     env.extend(operation.env);
+    let limit = match operation.timeout_seconds {
+        0 => Duration::from_secs(365 * 86400),
+        seconds => Duration::from_secs(seconds),
+    };
+    if wanted.tier == MICROVM {
+        let program = Program {
+            id: mark,
+            command: operation.command,
+            env,
+            cwd: operation.cwd,
+            terminal: operation.terminal,
+            rows: operation.rows,
+            columns: operation.columns,
+            keep: !operation.session.is_empty(),
+            ..Program::default()
+        };
+        let stop = async {
+            tokio::select! {
+                () = tokio::time::sleep(limit) => true,
+                _ = closed => false,
+            }
+        };
+        let vms = sandboxes.vms();
+        return vms
+            .exec(
+                &operation.sandbox,
+                program,
+                operation.again,
+                keys,
+                stop,
+                output,
+            )
+            .await;
+    }
     env.insert(MARK.into(), mark.clone());
     let env: Vec<String> = env
         .iter()
@@ -521,10 +605,6 @@ pub(crate) async fn exec(
         // gVisor ignores the size of the start.
         resize(operation.rows, operation.columns).await;
     }
-    let limit = match operation.timeout_seconds {
-        0 => Duration::from_secs(365 * 86400),
-        seconds => Duration::from_secs(seconds),
-    };
     // They live until the programs ended: to drop them closes the input, and a program would think that it
     // has all of it.
     let output_ends = copy_output(read, operation.terminal, output);
@@ -536,18 +616,14 @@ pub(crate) async fn exec(
             let state: Value = call(docker.get(format!("http://docker/exec/{id}/json"))).await?.json().await?;
             // It has no code when the sandbox was stopped before the program ended.
             let code = state["ExitCode"].as_i64().unwrap_or(137);
-            return Ok(Outcome { code, ..Outcome::default() });
+            return Ok(Outcome::code(code));
         }
         () = tokio::time::sleep(limit) => true,
         () = &mut stream_ends => false,
         _ = closed => false,
     };
-    end_programs(&name, &mark).await;
-    Ok(Outcome {
-        code: 124,
-        timed_out,
-        ..Outcome::default()
-    })
+    end_programs(&name, &mark, 9).await;
+    Ok(Outcome::cut(timed_out))
 }
 
 fn next_mark() -> u64 {

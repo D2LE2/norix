@@ -391,6 +391,7 @@ const coreEs: Record<keyof typeof coreEn, string> = {
   'error.hostedNoNode': 'Este panel no ejecuta nada en su propio servidor y no hay otro nodo conectado. Conecta uno en Nodos.',
   'error.hostedSandbox': 'Los sandboxes están apagados en el servidor de este panel. Conecta un nodo en Nodos y arrancarán allí.',
   'error.sandbox.noNode': 'Ningún nodo puede ejecutar sandboxes ahora. Conecta un servidor con Docker en Nodos, o reanuda uno que esté en pausa.',
+  'error.sandbox.microvm': 'Ningún nodo puede arrancar una micro-VM, y este sandbox necesita una. La guía de los sandboxes explica qué hace falta.',
   'error.sandbox.isolation': 'Ningún nodo tiene gVisor, y este sandbox lo necesita. La guía de los sandboxes explica cómo instalarlo.',
   'error.sandbox.memory': 'Ningún nodo tiene {mb} MB de memoria libre para este sandbox.',
   'error.sandbox.start': 'El sandbox no pudo arrancar: {why}',

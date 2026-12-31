@@ -1,6 +1,6 @@
 # Modelo de aislamiento micro-VM (#46)
 
-> **Experimental.** El guest arranca, pero todavía no ejecuta el comando de tu imagen ([#342](https://github.com/D2LE2/norix/issues/342)), así que no sirve para una app de verdad. Está previsto para la [v1.3.0](https://github.com/D2LE2/norix/milestone/6).
+> **Experimental.** Esta página es sobre apps. El guest ejecuta el programa de la imagen, con las variables de la imagen (#342). Todavía no recibe las variables de la app, y su red la conectas a mano: úsalo solo para probar. Para ejecutar código en el que no confías, usa un [sandbox](./sandboxes.md#micro-vm), que tiene todo eso en una micro-VM.
 
 Norix puede colocar apps en un guest **Cloud Hypervisor** cuando el agente tiene KVM y assets de boot. Los contenedores siguen siendo el runtime por defecto; micro-VM es opt-in con `runtime=microvm`.
 
@@ -32,7 +32,7 @@ sudo ./scripts/microvm/fetch.sh
 ./scripts/microvm/oci-to-rootfs.sh alpine:3.20 /var/lib/norix/rootfs.ext4 512
 ```
 
-Requiere docker/nerdctl + e2fsprogs + loop-mount (root/sudo). Si la imagen no tiene PID 1, se inyecta `/sbin/init`.
+Requiere docker/nerdctl + e2fsprogs + loop-mount (root/sudo). El script añade `/sbin/norix-init`, que arranca el `ENTRYPOINT` y el `CMD` de la imagen, en su carpeta y con sus variables. El guest termina cuando termina su programa, y el agent lo arranca otra vez.
 
 Si `NORIX_MICROVM_ROOTFS` no está definido, el agente convierte la imagen OCI de la app a `workdir/microvm/<id>/rootfs.ext4`.
 
@@ -53,7 +53,7 @@ Sin privilegios TAP el guest arranca igual; el agente registra que `host_port` n
 
 ## Scheduler
 
-`isolation_mode=microvm_required` / `require_kvm` rechaza nodos sin KVM (Sprint 11). Los sandboxes corren siempre en un contenedor.
+`isolation_mode=microvm_required` / `require_kvm` rechaza nodos sin KVM (Sprint 11).
 
 ## Smoke / CI
 

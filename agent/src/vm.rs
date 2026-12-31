@@ -1,0 +1,978 @@
+//! Sandboxes in a micro-VM (ADR-010, ADR-011): Cloud Hypervisor with a kernel only for that sandbox, and
+//! `norix-guest` inside, which does what the agent asks over vsock.
+//!
+//! Each hypervisor is a service of systemd. So it goes on when the agent stops or changes its version, and
+//! systemd gives it the limits, and only the files and devices that it needs. Everything of a micro-VM is in
+//! its folder, so the next agent finds it there.
+
+use std::collections::{BTreeMap, HashMap};
+use std::net::Ipv4Addr;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use anyhow::{anyhow, bail, ensure, Context, Result};
+use norix_guest::{
+    frame, head, Answer, Identity, Program, Request, Size, Status, DATA, END, ERRORS, JSON,
+};
+use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::unix::OwnedReadHalf;
+use tokio::net::UnixStream;
+use tokio::sync::{mpsc, Mutex};
+use tokio::time::timeout;
+use tracing::{info, warn};
+
+use crate::egress::run;
+use crate::sandbox::Wanted;
+use crate::sandbox_channel::{Input, Outcome, Sink, COST, STDERR, STDOUT};
+use crate::sandbox_net::Network;
+
+/// Built with the agent (build.rs). Empty: this agent cannot start a micro-VM.
+static GUEST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/norix-guest"));
+/// Where scripts/microvm/fetch.sh leaves the hypervisor and the kernel.
+const ASSETS: &str = "/opt/norix/microvm";
+/// The copies of the memory of one version work in the next two, from this one (#461).
+const OLDEST_HYPERVISOR: u32 = 54;
+/// Of the hypervisor itself, besides the memory of the sandbox.
+const OVERHEAD_MB: i64 = 128;
+const START_TIME: Duration = Duration::from_secs(30);
+const STOP_TIME: Duration = Duration::from_secs(5);
+/// An image that no sandbox has, and that nobody used for this long, is made again when it is needed.
+const IMAGE_STAYS: Duration = Duration::from_secs(7 * 86400);
+const LARGEST_IMAGE_MB: u64 = 20 << 10;
+/// Users that no person and no service has: one for each micro-VM, after its address.
+const FIRST_USER: u32 = 1_879_048_192;
+
+pub(crate) struct Vms {
+    /// `vm/<id>` for each sandbox, and `vm/images`.
+    dir: PathBuf,
+    /// One image at a time: two sandboxes with the same one wait for the same work.
+    images: Mutex<()>,
+    /// Of the identity that each one has.
+    tokens: Mutex<HashMap<String, SystemTime>>,
+}
+
+/// What the image says about its programs.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct ImageConfig {
+    env: Option<Vec<String>>,
+    user: String,
+    working_dir: String,
+}
+
+/// `vm/<id>/vm.json`: what does not change in the life of a sandbox.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Saved {
+    /// The name of its file in `vm/images`.
+    image: String,
+    /// None: without network.
+    address: Option<Ipv4Addr>,
+    config: ImageConfig,
+}
+
+fn asset(variable: &str, name: &str) -> PathBuf {
+    std::env::var_os(variable)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(ASSETS).join(name))
+}
+
+fn hypervisor() -> PathBuf {
+    asset("NORIX_CLOUD_HYPERVISOR", "cloud-hypervisor")
+}
+
+fn kernel() -> PathBuf {
+    asset("NORIX_MICROVM_KERNEL", "vmlinux")
+}
+
+fn unit(id: &str) -> String {
+    format!("norix-vm-{id}.service")
+}
+
+/// At most 15 letters.
+pub(crate) fn tap(id: &str) -> String {
+    format!(
+        "nxv{}",
+        id.replace('-', "").chars().take(12).collect::<String>()
+    )
+}
+
+/// The address says it, so two cards of the same network never have the same one.
+pub(crate) fn mac(address: Ipv4Addr) -> String {
+    let [a, b, c, d] = address.octets();
+    format!("02:4e:{a:02x}:{b:02x}:{c:02x}:{d:02x}")
+}
+
+/// For the kernel: a file system with one program (`newc` of cpio).
+fn first_files(program: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(program.len() + 512);
+    for (name, mode, body) in [("init", 0o100_755, program), ("TRAILER!!!", 0, &[][..])] {
+        let fields = [
+            1,
+            mode,
+            0,
+            0,
+            1,
+            0,
+            body.len(),
+            0,
+            0,
+            0,
+            0,
+            name.len() + 1,
+            0,
+        ];
+        out.extend(b"070701");
+        for field in fields {
+            out.extend(format!("{field:08x}").bytes());
+        }
+        out.extend(name.bytes());
+        out.push(0);
+        out.resize(out.len().next_multiple_of(4), 0);
+        out.extend(body);
+        out.resize(out.len().next_multiple_of(4), 0);
+    }
+    out
+}
+
+fn random_hex(count: usize) -> Result<String> {
+    let bytes = crate::compose_model::random_bytes(count)?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn now_nanos() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_nanos() as u64)
+}
+
+fn version_of(text: &str) -> Option<u32> {
+    let version = text.split_whitespace().find_map(|w| w.strip_prefix('v'))?;
+    version.split('.').next()?.parse().ok()
+}
+
+/// One request, and what comes back. Dropping it ends its program, if it was not one that stays.
+struct Call {
+    read: BufReader<OwnedReadHalf>,
+    write: tokio::net::unix::OwnedWriteHalf,
+}
+
+impl Call {
+    async fn start(dir: &Path, request: &Request) -> Result<Self> {
+        let connect = async {
+            let mut socket = UnixStream::connect(dir.join("vsock")).await?;
+            let hello = format!("CONNECT {}\n", norix_guest::PORT);
+            socket.write_all(hello.as_bytes()).await?;
+            let (read, write) = socket.into_split();
+            let mut read = BufReader::new(read);
+            let mut line = String::new();
+            // The hypervisor answers "OK <port>", or closes.
+            (&mut read).take(64).read_line(&mut line).await?;
+            ensure!(line.starts_with("OK "), "the micro-VM does not answer");
+            Ok(Self { read, write })
+        };
+        let mut call = timeout(Duration::from_secs(5), connect)
+            .await
+            .context("the micro-VM does not answer")??;
+        call.send(JSON, &serde_json::to_vec(request)?).await?;
+        Ok(call)
+    }
+
+    async fn send(&mut self, kind: u8, body: &[u8]) -> Result<()> {
+        send(&mut self.write, kind, body).await
+    }
+}
+
+async fn send(to: &mut (impl AsyncWriteExt + Unpin), kind: u8, body: &[u8]) -> Result<()> {
+    ensure!(body.len() <= norix_guest::MOST, "the request is too large");
+    Ok(to.write_all(&frame(kind, body)).await?)
+}
+
+/// What a guest sends is of somebody that nobody trusts: a size has a limit, and the memory comes with the
+/// bytes.
+async fn receive(from: &mut (impl AsyncReadExt + Unpin)) -> Result<(u8, Vec<u8>)> {
+    let mut start = [0; 5];
+    from.read_exact(&mut start).await?;
+    let (kind, size) = head(start)?;
+    let mut body = Vec::new();
+    from.take(size as u64).read_to_end(&mut body).await?;
+    ensure!(body.len() == size, "the micro-VM stopped in the middle");
+    Ok((kind, body))
+}
+
+fn answer(body: &[u8]) -> Result<Answer> {
+    let answer: Answer =
+        serde_json::from_slice(body).context("the micro-VM answers something else")?;
+    if !answer.error.is_empty() {
+        // Its own programs can write this text.
+        let text: String = answer.error.chars().filter(|c| !c.is_control()).collect();
+        bail!("{}", text.chars().take(300).collect::<String>());
+    }
+    Ok(answer)
+}
+
+/// A request without output.
+async fn ask(dir: &Path, request: &Request, limit: Duration) -> Result<Answer> {
+    let work = async {
+        let mut call = Call::start(dir, request).await?;
+        let (_, body) = receive(&mut call.read).await?;
+        answer(&body)
+    };
+    timeout(limit, work)
+        .await
+        .context("the micro-VM does not answer")?
+}
+
+impl Vms {
+    pub(crate) fn new(workdir: &Path) -> Self {
+        Self {
+            dir: workdir.join("vm"),
+            images: Mutex::default(),
+            tokens: Mutex::default(),
+        }
+    }
+
+    fn folder(&self, id: &str) -> PathBuf {
+        self.dir.join(id)
+    }
+
+    /// Whether somebody prepared this server for micro-VMs. Without it there is nothing to say.
+    pub(crate) fn wanted() -> bool {
+        hypervisor().exists() && Path::new("/dev/kvm").exists()
+    }
+
+    /// Starts one and runs a program in it. A tier is offered only after that (#387).
+    pub(crate) async fn test(&self, image: &str) -> Result<String> {
+        ensure!(
+            !GUEST.is_empty(),
+            "this agent was built without norix-guest: use the one of a release"
+        );
+        ensure!(
+            Path::new("/run/systemd/system").exists(),
+            "the agent has to run on a server with systemd, and not in a container"
+        );
+        ensure!(
+            kernel().exists(),
+            "the kernel of the guests is missing: run scripts/microvm/fetch.sh"
+        );
+        let text = run(&hypervisor().to_string_lossy(), &["--version"], None, false).await?;
+        let version = text.trim().to_string();
+        ensure!(
+            version_of(&version).is_some_and(|major| major >= OLDEST_HYPERVISOR),
+            "Norix needs Cloud Hypervisor v{OLDEST_HYPERVISOR} or newer, and this one is \"{version}\": run scripts/microvm/fetch.sh"
+        );
+        std::fs::create_dir_all(&self.dir)?;
+        self.write_programs()?;
+        let id = format!("test-{}", std::process::id());
+        let item = Wanted {
+            id: id.clone(),
+            fresh: true,
+            image: image.into(),
+            cpu: 1,
+            memory_mb: 128,
+            disk_mb: 64,
+            ..Wanted::default()
+        };
+        let result = async {
+            self.start(&item, None).await?;
+            let program = Program {
+                id: "test".into(),
+                command: vec!["cat".into(), "/proc/version".into()],
+                env: [("PATH".into(), "/bin:/usr/bin".into())].into(),
+                ..Program::default()
+            };
+            let mut call = Call::start(&self.folder(&id), &Request::Run(program)).await?;
+            let mut text = Vec::new();
+            loop {
+                match receive(&mut call.read).await? {
+                    (JSON, body) => break drop(answer(&body)?),
+                    (_, part) => text.extend(part),
+                }
+                ensure!(text.len() < 4096, "the micro-VM answers something else");
+            }
+            ensure!(
+                text.starts_with(b"Linux version"),
+                "a program does not run in a micro-VM"
+            );
+            Ok(version)
+        };
+        let result = timeout(Duration::from_secs(300), result)
+            .await
+            .unwrap_or_else(|_| Err(anyhow!("the test does not end")));
+        self.remove(&id).await?;
+        result
+    }
+
+    /// Other names when they change: a hypervisor that is running has the old ones open.
+    fn write_programs(&self) -> Result<()> {
+        for (name, body) in [
+            ("norix-guest", GUEST.to_vec()),
+            ("first-files", first_files(GUEST)),
+        ] {
+            let path = self.dir.join(name);
+            if std::fs::read(&path).is_ok_and(|old| old == body) {
+                continue;
+            }
+            let new = self.dir.join(format!("{name}.new"));
+            std::fs::write(&new, body)?;
+            std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
+            std::fs::rename(new, path)?;
+        }
+        Ok(())
+    }
+
+    /// The disk of an image, only to read, that all of its micro-VMs share. It has the name of its contents, so
+    /// an image that changes is another file (#397).
+    async fn image(&self, name: &str) -> Result<(String, ImageConfig)> {
+        let _one = self.images.lock().await;
+        let docker = |args: &'static [&'static str]| {
+            let args: Vec<String> = args.iter().map(|a| a.replace("IMAGE", name)).collect();
+            async move {
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                crate::sandbox::engine(&args, Duration::from_secs(600)).await
+            }
+        };
+        let look: &[&str] = &[
+            "image",
+            "inspect",
+            "-f",
+            "{{.Id}}\n{{.Size}}\n{{json .Config}}",
+            "IMAGE",
+        ];
+        let text = match docker(look).await {
+            Ok(text) => text,
+            Err(_) => {
+                docker(&["pull", "-q", "IMAGE"]).await?;
+                docker(look).await?
+            }
+        };
+        let mut lines = text.lines();
+        let id = lines.next().unwrap_or_default().replace("sha256:", "");
+        ensure!(
+            id.len() == 64 && id.chars().all(|c| c.is_ascii_hexdigit()),
+            "Docker does not say what this image is"
+        );
+        let size: u64 = lines.next().unwrap_or_default().parse()?;
+        ensure!(
+            size >> 20 <= LARGEST_IMAGE_MB,
+            "the image {name} has {} MB, and the most is {LARGEST_IMAGE_MB}",
+            size >> 20
+        );
+        let config = serde_json::from_str(lines.next().unwrap_or("{}"))?;
+        let images = self.dir.join("images");
+        let file = format!("{id}.ext4");
+        let path = images.join(&file);
+        if path.exists() {
+            // `clean` looks at this time.
+            std::fs::File::options()
+                .append(true)
+                .open(&path)?
+                .set_modified(SystemTime::now())?;
+            return Ok((file, config));
+        }
+        let start = Instant::now();
+        let work = images.join("work");
+        let _ = tokio::fs::remove_dir_all(&work).await;
+        tokio::fs::create_dir_all(work.join("files")).await?;
+        let create = ["create", name, "true"];
+        let container = crate::sandbox::engine(&create, Duration::from_secs(60)).await?;
+        let made = make_disk(&container, &work).await;
+        let _ = crate::sandbox::engine(&["rm", "-fv", &container], Duration::from_secs(60)).await;
+        let done = made.and_then(|()| Ok(std::fs::rename(work.join("disk"), &path)?));
+        let _ = tokio::fs::remove_dir_all(&work).await;
+        done.with_context(|| format!("make the disk of {name}"))?;
+        info!(image = name, seconds = ?start.elapsed().as_secs_f32(), "made the disk of an image for the micro-VMs");
+        Ok((file, config))
+    }
+
+    fn saved(&self, id: &str) -> Result<Saved> {
+        let text = std::fs::read(self.folder(id).join("vm.json"))?;
+        Ok(serde_json::from_slice(&text)?)
+    }
+
+    /// The ones that have a folder here.
+    pub(crate) fn all(&self) -> Vec<String> {
+        let entries = std::fs::read_dir(&self.dir).into_iter().flatten().flatten();
+        entries
+            .filter(|entry| entry.path().is_dir() && entry.file_name() != "images")
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect()
+    }
+
+    pub(crate) fn exists(&self, id: &str) -> bool {
+        self.folder(id).join("vm.json").exists()
+    }
+
+    pub(crate) async fn running(&self, id: &str) -> Result<bool> {
+        let args = ["show", "-p", "ActiveState", "--value", &unit(id)];
+        let state = run("systemctl", &args, None, false).await?;
+        Ok(!matches!(state.trim(), "inactive" | "failed"))
+    }
+
+    /// The addresses that are taken, also by the ones that are stopped.
+    pub(crate) fn addresses(&self) -> Vec<(String, Ipv4Addr)> {
+        let ids = self.all().into_iter();
+        ids.filter_map(|id| Some((id.clone(), self.saved(&id).ok()?.address?)))
+            .collect()
+    }
+
+    /// Makes the sandbox the first time, and starts it. Its network has its rules already.
+    pub(crate) async fn start(
+        &self,
+        item: &Wanted,
+        network: Option<(&Network, Ipv4Addr)>,
+    ) -> Result<()> {
+        let folder = self.folder(&item.id);
+        let saved = match self.saved(&item.id) {
+            Ok(saved) => saved,
+            Err(_) => {
+                ensure!(
+                    item.fresh,
+                    "its micro-VM is not on the node: it could never start, or somebody removed it. Create another sandbox"
+                );
+                let made = self.make(item, network.map(|(_, address)| address)).await;
+                if made.is_err() {
+                    let _ = std::fs::remove_dir_all(&folder);
+                }
+                made?
+            }
+        };
+        let started = Instant::now();
+        if let Err(error) = self.boot(item, &saved, network).await {
+            let log = self.last_words(&item.id).await;
+            warn!(id = %item.id, %log, "a micro-VM did not start");
+            self.halt(&item.id).await;
+            return Err(error);
+        }
+        info!(id = %item.id, milliseconds = started.elapsed().as_millis() as u64, "started a micro-VM");
+        Ok(())
+    }
+
+    async fn make(&self, item: &Wanted, address: Option<Ipv4Addr>) -> Result<Saved> {
+        let (image, config) = self.image(&item.image).await?;
+        let folder = self.folder(&item.id);
+        std::fs::create_dir_all(&folder)?;
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700))?;
+        let disk = folder.join("disk");
+        // It takes the space that it uses, and never more than this.
+        std::fs::File::create(&disk)?.set_len((item.disk_mb.max(16) as u64) << 20)?;
+        let lazy = "lazy_itable_init=1,lazy_journal_init=1";
+        let args = ["-q", "-F", "-m", "0", "-E", lazy, &disk.to_string_lossy()];
+        run("mkfs.ext4", &args, None, false).await?;
+        let saved = Saved {
+            image,
+            address,
+            config,
+        };
+        std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
+        Ok(saved)
+    }
+
+    fn user(saved: &Saved) -> u32 {
+        FIRST_USER
+            + saved
+                .address
+                .map_or(0, |address| u32::from(address) & 0xf_ffff)
+    }
+
+    async fn boot(
+        &self,
+        item: &Wanted,
+        saved: &Saved,
+        network: Option<(&Network, Ipv4Addr)>,
+    ) -> Result<()> {
+        let folder = self.folder(&item.id);
+        let user = Self::user(saved);
+        for name in ["vsock", "api"] {
+            let _ = std::fs::remove_file(folder.join(name));
+        }
+        for path in [folder.clone(), folder.join("disk")] {
+            std::os::unix::fs::chown(path, Some(user), Some(user))?;
+        }
+        let mut options: Vec<String> = [
+            "--api-socket",
+            "/vm/api",
+            "--kernel",
+            "/kernel",
+            "--initramfs",
+            "/first-files",
+            "--cmdline",
+            // Without `reboot=k` a kernel that stops waits for ever.
+            &format!(
+                "console={} quiet panic=1 reboot=k random.trust_cpu=on",
+                if cfg!(target_arch = "aarch64") {
+                    "ttyAMA0"
+                } else {
+                    "ttyS0"
+                }
+            ),
+            "--serial",
+            "tty",
+            "--console",
+            "off",
+            "--guest-reset-action",
+            "exit-vmm",
+            "--cpus",
+            &format!("boot={}", item.cpu.max(1)),
+            "--memory",
+            &format!("size={}M", item.memory_mb),
+            // It gives back to the server the memory that the sandbox does not use any more.
+            "--balloon",
+            "size=0,deflate_on_oom=on,free_page_reporting=on",
+            "--vsock",
+            "cid=3,socket=/vm/vsock",
+            "--disk",
+            "path=/image,readonly=on,image_type=raw,sparse=off",
+            "path=/vm/disk,image_type=raw,sparse=on",
+        ]
+        .map(String::from)
+        .into();
+        if let (Some((network, _)), Some(address)) = (network, saved.address) {
+            let card = tap(&item.id);
+            network.plug(&card, &mac(address), address, user).await?;
+            options.extend([
+                "--net".into(),
+                format!("tap={card},mac={},id=net", mac(address)),
+            ]);
+        }
+        self.spawn(item, &saved.image, user, &options).await?;
+        self.meet(&item.id, saved, network.map(|(network, _)| network))
+            .await
+    }
+
+    /// The hypervisor sees its own files, and nothing else of the server.
+    async fn spawn(&self, item: &Wanted, image: &str, user: u32, options: &[String]) -> Result<()> {
+        let kvm = std::fs::metadata("/dev/kvm")
+            .context("this server has no KVM")?
+            .gid();
+        let start = self.dir.join("norix-guest").display().to_string();
+        let at = |path: PathBuf, to: &str| format!("BindReadOnlyPaths={}:{to}", path.display());
+        let mut args: Vec<String> = [
+            "--quiet",
+            "--collect",
+            "--service-type=exec",
+            &format!("--unit={}", unit(&item.id)),
+            "--description=A micro-VM of Norix",
+        ]
+        .map(String::from)
+        .into();
+        for property in [
+            "TemporaryFileSystem=/:ro".into(),
+            at(hypervisor(), "/cloud-hypervisor"),
+            at(kernel(), "/kernel"),
+            at(self.dir.join("first-files"), "/first-files"),
+            // `systemd-run` looks for it here too.
+            format!("BindReadOnlyPaths={start}"),
+            at(self.dir.join("images").join(image), "/image"),
+            format!("BindPaths={}:/vm", self.folder(&item.id).display()),
+            "BindPaths=/dev/kvm /dev/net/tun /dev/null /dev/urandom -/dev/userfaultfd".into(),
+            "DevicePolicy=strict".into(),
+            "DeviceAllow=/dev/kvm rw".into(),
+            "DeviceAllow=/dev/net/tun rw".into(),
+            "DeviceAllow=/dev/null rw".into(),
+            "DeviceAllow=/dev/urandom r".into(),
+            "DeviceAllow=/dev/userfaultfd rw".into(),
+            "CapabilityBoundingSet=CAP_SETUID CAP_SETGID".into(),
+            "NoNewPrivileges=yes".into(),
+            "RestrictAddressFamilies=AF_UNIX".into(),
+            "RestrictNamespaces=yes".into(),
+            "RestrictSUIDSGID=yes".into(),
+            "LockPersonality=yes".into(),
+            "SystemCallArchitectures=native".into(),
+            "IPAddressDeny=any".into(),
+            "KeyringMode=private".into(),
+            "UMask=0077".into(),
+            "LimitCORE=0".into(),
+            format!("MemoryMax={}M", item.memory_mb + OVERHEAD_MB),
+            "MemorySwapMax=0".into(),
+            format!("CPUQuota={}%", item.cpu.max(1) * 100),
+            "TasksMax=256".into(),
+            // The console of the guest: it can write without end.
+            "LogRateLimitIntervalSec=30s".into(),
+            "LogRateLimitBurst=200".into(),
+            "TimeoutStopSec=5s".into(),
+        ] {
+            args.extend(["-p".into(), property]);
+        }
+        args.extend(["--".into(), start, user.to_string()]);
+        args.extend([kvm.to_string(), "/cloud-hypervisor".into()]);
+        args.extend(options.iter().cloned());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        run("systemd-run", &args, None, false).await?;
+        Ok(())
+    }
+
+    /// Waits for the guest, and tells it who it is.
+    async fn meet(&self, id: &str, saved: &Saved, network: Option<&Network>) -> Result<()> {
+        let folder = self.folder(id);
+        let limit = Instant::now() + START_TIME;
+        let hello = loop {
+            match ask(&folder, &Request::Hello, Duration::from_secs(5)).await {
+                Ok(answer) => {
+                    break answer
+                        .hello
+                        .context("the micro-VM does not say its version")?
+                }
+                Err(error) => {
+                    ensure!(
+                        Instant::now() < limit && self.running(id).await?,
+                        "the micro-VM did not start: {error:#}"
+                    );
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        };
+        norix_guest::agree(&hello).map_err(|error| anyhow!(error))?;
+        let mut identity = Identity {
+            hostname: id.replace('-', "").chars().take(12).collect(),
+            time: now_nanos(),
+            entropy: random_hex(64)?,
+            ..Identity::default()
+        };
+        if let (Some(network), Some(address)) = (network, saved.address) {
+            identity.address = address.to_string();
+            (identity.gateway, identity.prefix) = network.way_out();
+        }
+        ask(
+            &folder,
+            &Request::Configure(identity),
+            Duration::from_secs(10),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// The last lines of its console.
+    async fn last_words(&self, id: &str) -> String {
+        let args = ["-u", &unit(id), "-n", "15", "-o", "cat", "--no-pager"];
+        let text = run("journalctl", &args, None, true).await;
+        let text = text.unwrap_or_default();
+        text.lines()
+            .map(|line| line.chars().filter(|c| !c.is_control()).take(200).collect())
+            .collect::<Vec<String>>()
+            .join(" | ")
+    }
+
+    /// Its programs end, and its files stay.
+    pub(crate) async fn stop(&self, id: &str) -> Result<()> {
+        if self.running(id).await? {
+            // It does not answer this one: it ends.
+            let _ = ask(&self.folder(id), &Request::PowerOff, STOP_TIME).await;
+            let limit = Instant::now() + STOP_TIME;
+            while Instant::now() < limit && self.running(id).await? {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        self.halt(id).await;
+        ensure!(!self.running(id).await?, "the micro-VM does not stop");
+        Ok(())
+    }
+
+    /// At once.
+    async fn halt(&self, id: &str) {
+        let _ = run("systemctl", &["kill", "-s", "KILL", &unit(id)], None, true).await;
+        let _ = run("systemctl", &["stop", &unit(id)], None, true).await;
+        let _ = run("ip", &["link", "delete", &tap(id)], None, true).await;
+        self.tokens.lock().await.remove(id);
+    }
+
+    pub(crate) async fn remove(&self, id: &str) -> Result<()> {
+        self.halt(id).await;
+        ensure!(!self.running(id).await?, "the micro-VM does not stop");
+        match std::fs::remove_dir_all(self.folder(id)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Gives the token of its identity (#491) to a sandbox when it is a new one.
+    pub(crate) async fn give_token(&self, id: &str, file: &Path) -> Result<()> {
+        let changed = std::fs::metadata(file)?.modified()?;
+        if self.tokens.lock().await.get(id) == Some(&changed) {
+            return Ok(());
+        }
+        let text = std::fs::read_to_string(file)?;
+        let request = Request::Token { text };
+        ask(&self.folder(id), &request, Duration::from_secs(10)).await?;
+        self.tokens.lock().await.insert(id.into(), changed);
+        Ok(())
+    }
+
+    /// Removes the disks of images that nobody needs.
+    pub(crate) async fn clean(&self) {
+        let _one = self.images.lock().await;
+        let used: Vec<String> = self
+            .all()
+            .iter()
+            .filter_map(|id| Some(self.saved(id).ok()?.image))
+            .collect();
+        let images = std::fs::read_dir(self.dir.join("images"));
+        for entry in images.into_iter().flatten().flatten() {
+            let old = entry
+                .metadata()
+                .and_then(|file| file.modified())
+                .is_ok_and(|time| time.elapsed().is_ok_and(|age| age > IMAGE_STAYS));
+            if old && !used.iter().any(|name| entry.file_name() == name.as_str()) {
+                info!(file = ?entry.file_name(), "removing the disk of an image that no micro-VM needs");
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    /// The variables, the folder and the user come from the image, as in a container.
+    fn program(&self, id: &str, program: &mut Program) -> Result<()> {
+        let config = self.saved(id)?.config;
+        let mut env: BTreeMap<String, String> = config
+            .env
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|text| text.split_once('='))
+            .map(|(name, value)| (name.into(), value.into()))
+            .collect();
+        let path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+        env.entry("PATH".into()).or_insert(path.into());
+        env.append(&mut program.env);
+        program.env = env;
+        if program.cwd.is_empty() {
+            program.cwd = config.working_dir;
+        }
+        program.user = config.user;
+        Ok(())
+    }
+
+    /// The ones that go on without this agent.
+    pub(crate) async fn programs(&self, id: &str) -> Result<Vec<Status>> {
+        let list = ask(&self.folder(id), &Request::List, Duration::from_secs(10)).await?;
+        Ok(list.programs)
+    }
+
+    pub(crate) async fn signal(&self, id: &str, program: &str, signal: i32) -> Result<()> {
+        let request = Request::Signal {
+            id: program.into(),
+            signal,
+        };
+        ask(&self.folder(id), &request, Duration::from_secs(10)).await?;
+        Ok(())
+    }
+
+    /// Runs a program until it ends, or until nobody wants it. The other side of `exec` in the channel. With
+    /// `again` it is running already. `stop` says that it passed its time, or that nobody waits for it.
+    pub(crate) async fn exec(
+        &self,
+        id: &str,
+        mut program: Program,
+        again: bool,
+        mut keys: mpsc::UnboundedReceiver<Input>,
+        stop: impl std::future::Future<Output = bool>,
+        output: &Sink<'_>,
+    ) -> Result<Outcome> {
+        let (mark, keep, terminal) = (program.id.clone(), program.keep, program.terminal);
+        let mut request = if again {
+            Request::Attach {
+                id: mark.clone(),
+                seen: 0,
+            }
+        } else {
+            self.program(id, &mut program)?;
+            Request::Run(program)
+        };
+        let folder = self.folder(id);
+        let work = async {
+            let mut seen = 0;
+            loop {
+                let call = Call::start(&folder, &request).await?;
+                let (mut read, mut write) = (call.read, call.write);
+                let show = async {
+                    loop {
+                        match receive(&mut read).await {
+                            Ok((kind @ (DATA | ERRORS), part)) => {
+                                let to = if kind == DATA { STDOUT } else { STDERR };
+                                output.data(to, &part).await?;
+                                seen += part.len() as u64;
+                            }
+                            Ok((JSON, body)) => return Ok(Some(answer(&body)?.code)),
+                            Ok(_) => bail!("the micro-VM answers something else"),
+                            Err(_) => return Ok(None),
+                        }
+                    }
+                };
+                let listen = async {
+                    while let Some(event) = keys.recv().await {
+                        let done = match event {
+                            Input::Data(bytes) => {
+                                let done = send(&mut write, DATA, &bytes).await;
+                                output.took(bytes.len() + COST).await;
+                                done
+                            }
+                            Input::End => send(&mut write, END, b"").await,
+                            Input::Size(rows, columns) if terminal => {
+                                let size = Size { rows, columns };
+                                send(&mut write, JSON, &serde_json::to_vec(&size)?).await
+                            }
+                            Input::Size(..) => Ok(()),
+                        };
+                        if done.is_err() {
+                            // `show` sees the end too, and it knows the result.
+                            std::future::pending::<()>().await;
+                        }
+                    }
+                    anyhow::Ok(())
+                };
+                let code = tokio::select! {
+                    done = show => done?,
+                    done = listen => {
+                        done?;
+                        return Ok(Outcome::cut(false)); // Nobody wants it any more.
+                    }
+                };
+                if let Some(code) = code {
+                    return Ok(Outcome::code(code.into()));
+                }
+                // The connection was cut. One that stays goes on inside, if the micro-VM is still there.
+                if !keep || !self.wait_until_back(id).await {
+                    return Ok(Outcome::code(137));
+                }
+                request = Request::Attach {
+                    id: mark.clone(),
+                    seen,
+                };
+            }
+        };
+        let cut = tokio::select! {
+            done = work => return done,
+            timed_out = stop => timed_out,
+        };
+        // The guest ends the others when their connection closes.
+        if keep {
+            let _ = self.signal(id, &mark, 9).await;
+        }
+        Ok(Outcome::cut(cut))
+    }
+
+    /// Whether a micro-VM whose connections ended still answers.
+    async fn wait_until_back(&self, id: &str) -> bool {
+        loop {
+            if !self.running(id).await.unwrap_or(true) {
+                return false;
+            }
+            let hello = ask(&self.folder(id), &Request::Hello, Duration::from_secs(5)).await;
+            if hello.is_ok() {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
+}
+
+/// The files of a container that never ran, in a disk.
+async fn make_disk(container: &str, work: &Path) -> Result<()> {
+    let (tar, files, disk) = (work.join("tar"), work.join("files"), work.join("disk"));
+    let (tar, files, disk) = (
+        tar.to_string_lossy(),
+        files.to_string_lossy(),
+        disk.to_string_lossy(),
+    );
+    let long = Duration::from_secs(900);
+    crate::sandbox::engine(&["export", "-o", &tar, container], long).await?;
+    let all = "--xattrs-include=*";
+    let args = [
+        "-C",
+        &files,
+        "-xpf",
+        &tar,
+        "--numeric-owner",
+        "--xattrs",
+        all,
+    ];
+    command("tar", &args, long).await?;
+    std::fs::remove_file(&*tar)?;
+    let used = command("du", &["-sk", "--apparent-size", &files], long).await?;
+    let used: u64 = used.split_whitespace().next().unwrap_or("0").parse()?;
+    let count = command("find", &[&files, "-printf", "."], long)
+        .await?
+        .len() as u64;
+    // Only to read: it needs room for the files and nothing more. Small files take a block each.
+    let size = used * 11 / 10 + count * 4 + (32 << 10);
+    std::fs::File::create(&*disk)?.set_len(size << 10)?;
+    let nodes = (count + 1024).to_string();
+    let args = [
+        "-q",
+        "-F",
+        "-m",
+        "0",
+        "-O",
+        "^has_journal",
+        "-N",
+        &nodes,
+        "-E",
+        "root_owner=0:0",
+        "-d",
+        &files,
+        &disk,
+    ];
+    command("mkfs.ext4", &args, long).await?;
+    // All of the micro-VMs read it, each one with its own user.
+    std::fs::set_permissions(&*disk, std::fs::Permissions::from_mode(0o444))?;
+    Ok(())
+}
+
+async fn command(bin: &str, args: &[&str], limit: Duration) -> Result<String> {
+    let mut command = tokio::process::Command::new(bin);
+    command.args(args).stdin(std::process::Stdio::null());
+    let output = timeout(limit, command.kill_on_drop(true).output())
+        .await
+        .with_context(|| format!("{bin} does not end"))?
+        .with_context(|| format!("{bin} is not installed on this node"))?;
+    if !output.status.success() {
+        let text = String::from_utf8_lossy(&output.stderr);
+        bail!("{bin}: {}", text.trim().lines().last().unwrap_or("failed"));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+pub(crate) type Shared = Arc<Vms>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_of_a_micro_vm() {
+        let id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
+        assert_eq!(tap(id), "nxva1b2c3d4e5f6");
+        assert!(tap(id).len() <= 15);
+        assert_eq!(mac(Ipv4Addr::new(10, 213, 1, 9)), "02:4e:0a:d5:01:09");
+        assert_eq!(version_of("cloud-hypervisor v55.0"), Some(55));
+        assert_eq!(version_of("cloud-hypervisor v54.2-dirty"), Some(54));
+        assert_eq!(version_of("something"), None);
+    }
+
+    #[test]
+    fn the_first_files_are_what_cpio_reads() {
+        let archive = first_files(b"#!program");
+        assert_eq!(archive.len() % 4, 0);
+        let text = String::from_utf8_lossy(&archive);
+        assert!(text.starts_with("070701"));
+        assert!(text.contains("init\0") && text.contains("TRAILER!!!\0"));
+        // The size of the first file is the seventh number.
+        assert_eq!(&text[6 + 6 * 8..6 + 7 * 8], "00000009");
+    }
+
+    #[tokio::test]
+    async fn an_answer_of_a_guest_is_only_data() {
+        assert!(receive(&mut &[DATA, 0xff, 0xff, 0xff, 0xff][..])
+            .await
+            .is_err());
+        assert!(receive(&mut &[DATA, 0, 0, 0, 9, 1][..]).await.is_err());
+        assert!(answer(b"7").is_err());
+        let long = Answer {
+            error: format!("\x1b[31m{}", "x".repeat(9000)),
+            ..Answer::default()
+        };
+        let error = answer(&serde_json::to_vec(&long).unwrap()).unwrap_err();
+        let text = error.to_string();
+        assert!(text.len() <= 300 && !text.contains('\x1b'));
+    }
+}

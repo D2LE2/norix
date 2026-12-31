@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,13 +57,21 @@ func (s *liveSandbox) call(method string, body object) (answer object, problem s
 		body["id"] = s.id
 	}
 	data, _ := json.Marshal(body)
-	response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
-	defer response.Body.Close()
-	s.must(json.NewDecoder(response.Body).Decode(&answer))
-	if response.StatusCode != 200 {
-		return answer, fmt.Sprint(answer["code"], ": ", answer["message"])
+	for range 40 {
+		response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
+		answer = nil
+		s.must(json.NewDecoder(response.Body).Decode(&answer))
+		response.Body.Close()
+		if response.StatusCode == 200 {
+			return answer, ""
+		}
+		problem = fmt.Sprint(answer["code"], ": ", answer["message"])
+		if !strings.Contains(problem, "token rate limit") {
+			break
+		}
+		time.Sleep(2 * time.Second) // These tests ask more than 120 times in a minute.
 	}
-	return answer, ""
+	return answer, problem
 }
 
 func (s *liveSandbox) do(method string, body object) object {
@@ -146,8 +155,11 @@ func (s *liveSandbox) file(method, path string, body io.Reader) (int, []byte) {
 func (s *liveSandbox) create(more object) {
 	s.Helper()
 	isolation := "require-gvisor"
-	if s.tier == "container" {
+	switch s.tier {
+	case "container":
 		isolation = "allow-container"
+	case "microvm":
+		isolation = "require-microvm"
 	}
 	body := object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": fmt.Sprint("live-", time.Now().UnixNano()), "memoryMb": 256, "isolation": isolation}
 	maps.Copy(body, more)
@@ -177,9 +189,9 @@ func eachTier(t *testing.T, test func(s *liveSandbox)) {
 	}
 	for tier := range strings.FieldsSeq(os.Getenv("NORIX_SANDBOX_TIERS")) {
 		t.Run(tier, func(t *testing.T) {
-			// "allow-container" gives gVisor where there is gVisor: the weak one needs a node without it.
-			if tier == "container" && strings.Contains(os.Getenv("NORIX_SANDBOX_TIERS"), "gvisor") {
-				t.Skip("this node has gVisor, and Norix always takes the best one")
+			// "allow-container" gives the best one that there is: the weak one needs a node without the others.
+			if tier == "container" && os.Getenv("NORIX_SANDBOX_TIERS") != "container" {
+				t.Skip("this node has a better one, and Norix always takes the best one")
 			}
 			test(&liveSandbox{T: t, url: base, token: os.Getenv("NORIX_TOKEN"), tier: tier})
 		})
@@ -238,6 +250,121 @@ func TestLiveSandboxStopsWhenTheClientLeaves(t *testing.T) {
 			time.Sleep(500 * time.Millisecond)
 		}
 		t.Error("the command is still running")
+	})
+}
+
+// follow returns the output of a program in the background and its exit code, or -1 while it runs.
+func (s *liveSandbox) follow(process string, more object) (output string, at string, code int) {
+	s.Helper()
+	body := object{"id": s.id, "processId": process}
+	maps.Copy(body, more)
+	data, _ := json.Marshal(body)
+	request, _ := http.NewRequestWithContext(s.Context(), "POST", s.url+"/api/v1.SandboxService/FollowSandboxProcess",
+		bytes.NewReader(append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(data))), data...)))
+	request.Header.Set("Authorization", "Bearer "+s.token)
+	request.Header.Set("Content-Type", "application/connect+json")
+	response, err := http.DefaultClient.Do(request)
+	s.must(err)
+	defer response.Body.Close()
+	code = -1
+	for {
+		var head [5]byte
+		_, err := io.ReadFull(response.Body, head[:])
+		s.must(err)
+		message := make([]byte, binary.BigEndian.Uint32(head[1:]))
+		_, err = io.ReadFull(response.Body, message)
+		s.must(err)
+		var event struct {
+			At     string
+			Output []byte
+			Exit   *struct{ Code int }
+			Error  *struct{ Message string }
+		}
+		s.must(json.Unmarshal(message, &event))
+		if event.Error != nil {
+			s.Fatalf("follow: %s", event.Error.Message)
+		}
+		if head[0]&2 != 0 {
+			return output, at, code
+		}
+		output += string(event.Output)
+		if event.At != "" {
+			at = event.At
+		}
+		if event.Exit != nil {
+			code = event.Exit.Code
+		}
+	}
+}
+
+func TestLiveSandboxProcesses(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		s.create(nil)
+		start := func(script string) string {
+			t.Helper()
+			process := s.do("StartSandboxProcess", object{"command": []string{"sh", "-c", script}, "env": object{"COLOR": "blue"}, "cwd": "/tmp"})["process"].(object)
+			if process["running"] != true || process["id"] == "" {
+				t.Errorf("started: %v", process)
+			}
+			return process["id"].(string)
+		}
+		list := func() map[string]object {
+			all := map[string]object{}
+			processes, _ := s.do("ListSandboxProcesses", object{})["processes"].([]any)
+			for _, it := range processes {
+				all[it.(object)["id"].(string)] = it.(object)
+			}
+			return all
+		}
+		server := start(`trap 'echo bye; exit 3' TERM; echo "$COLOR in $(pwd)" >&2; while :; do sleep 0.1; done`)
+		short := start("sleep 1; echo done; exit 7")
+		if len(list()) != 2 {
+			t.Errorf("processes: %v", list())
+		}
+		// Nobody was looking.
+		for range 50 {
+			if list()[short]["running"] != true {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if output, _, code := s.follow(short, nil); output != "done\n" || code != 7 {
+			t.Errorf("a result: %q %d", output, code)
+		}
+		if output, _, code := s.follow(short, object{"from": 5}); output != "" || code != 7 {
+			t.Errorf("again, from its end: %q %d", output, code)
+		}
+		if output, _, code := s.follow(server, object{"noWait": true}); output != "blue in /tmp\n" || code != -1 {
+			t.Errorf("without waiting: %q %d", output, code)
+		}
+		s.do("SignalSandboxProcess", object{"processId": server})
+		if output, _, code := s.follow(server, object{"from": 13}); !strings.Contains(output, "bye\n") || strings.Contains(output, "blue") || code != 3 {
+			t.Errorf("after a signal: %q %d", output, code)
+		}
+		if got := s.sh("ps | grep -c '[s]leep 0.1'"); got != "0" {
+			t.Errorf("%s programs of it are left", got)
+		}
+		// Only the last part stays, and it says where it starts.
+		long := start("yes 1234567 | head -c 1000000; exec sleep 60")
+		for range 50 {
+			if fmt.Sprint(list()[long]["outputBytes"]) == "1000000" {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		output, at, _ := s.follow(long, object{"noWait": true})
+		if from, _ := strconv.Atoi(at); from == 0 || from+len(output) != 1000000 {
+			t.Errorf("a long output: %d bytes at %s", len(output), at)
+		}
+		s.do("SignalSandboxProcess", object{"processId": long, "signal": "KILL"})
+		if _, _, code := s.follow(long, nil); code != 137 {
+			t.Errorf("killed: %d", code)
+		}
+		for name, bad := range map[string]object{"signal": {"processId": long, "signal": "STOP"}, "process": {"processId": "none"}} {
+			if _, problem := s.call("SignalSandboxProcess", bad); problem == "" {
+				t.Errorf("a wrong %s works", name)
+			}
+		}
 	})
 }
 
@@ -611,6 +738,16 @@ func TestLiveSandboxSecrets(t *testing.T) {
 		if strings.Contains(string(shown), secret) || !strings.Contains(string(shown), "API_KEY") {
 			t.Errorf("the panel shows %s", shown)
 		}
+		if s.tier == "microvm" {
+			unit := "norix-vm-" + s.id
+			for _, command := range [][]string{{"systemctl", "show", unit}, {"journalctl", "-u", unit, "--no-pager"}} {
+				said, err := exec.Command(command[0], command[1:]...).CombinedOutput()
+				if err != nil || bytes.Contains(said, []byte(secret)) {
+					t.Errorf("the secret is in %v (%v)", command, err)
+				}
+			}
+			return
+		}
 		name := "norix-sbx-" + strings.ReplaceAll(s.id, "-", "")
 		described, err := exec.Command("docker", "inspect", name).CombinedOutput()
 		if err != nil || bytes.Contains(described, []byte(secret)) {
@@ -733,6 +870,13 @@ func overItsDisk(t *testing.T, script string) {
 	eachTier(t, func(s *liveSandbox) {
 		s.create(object{"diskMb": 32})
 		s.sh(script)
+		if s.tier == "microvm" {
+			// Its disk has that size: the programs see that it is full, and the sandbox goes on.
+			if got := s.sh("head -c 40000000 /dev/zero >/root/more 2>&1 || echo full"); !strings.Contains(got, "full") {
+				t.Errorf("it writes more than its disk: %q", got)
+			}
+			return
+		}
 		for range 40 {
 			sandbox := s.do("GetSandbox", object{})["sandbox"].(object)
 			if sandbox["state"] == "SANDBOX_STATE_FAILED" {
@@ -749,8 +893,10 @@ func overItsDisk(t *testing.T, script string) {
 
 func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
-		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "vm", "isolation": "require-microvm"}); !strings.Contains(problem, "micro-VM") {
-			t.Errorf("a micro-VM: %q", problem)
+		if s.tier != "microvm" && !strings.Contains(os.Getenv("NORIX_SANDBOX_TIERS"), "microvm") {
+			if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "vm", "isolation": "require-microvm"}); !strings.Contains(problem, "micro-VM") {
+				t.Errorf("a micro-VM: %q", problem)
+			}
 		}
 		if s.tier == "container" {
 			if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "strict", "isolation": "require-gvisor"}); !strings.Contains(problem, "no node has gVisor") {
@@ -759,7 +905,14 @@ func TestLiveSandboxIsolationIsNeverLower(t *testing.T) {
 			return
 		}
 		s.create(nil)
-		if version := s.sh("cat /proc/version"); !strings.Contains(strings.ToLower(version), "gvisor") {
+		version := s.sh("cat /proc/version")
+		if s.tier == "microvm" {
+			own, err := os.ReadFile("/proc/version")
+			s.must(err)
+			if !strings.HasPrefix(version, "Linux version") || version == strings.TrimSpace(string(own)) {
+				t.Errorf("the kernel of the sandbox is %q", version)
+			}
+		} else if !strings.Contains(strings.ToLower(version), "gvisor") {
 			t.Errorf("the kernel of the sandbox is %q", version)
 		}
 	})

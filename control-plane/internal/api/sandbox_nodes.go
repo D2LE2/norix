@@ -185,6 +185,8 @@ type sandboxOperation struct {
 	Rows           uint16            `json:"rows,omitempty"`
 	Session        string            `json:"session,omitempty"`
 	Seen           *uint64           `json:"seen,omitempty"`
+	Background     bool              `json:"background,omitempty"`
+	Signal         int32             `json:"signal,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`

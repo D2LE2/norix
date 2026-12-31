@@ -647,6 +647,10 @@ jobs:
         working-directory: agent
         run: cargo audit
 
+      - name: cargo audit (guest)
+        working-directory: guest
+        run: cargo audit
+
       - name: cargo audit (cli)
         working-directory: cli
         run: cargo audit
@@ -1112,6 +1116,69 @@ jobs:
             exit 1
           fi
 
+  sandboxes-microvm:
+    name: Sandboxes in micro-VMs (#391)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/require-kvm
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+          components: rustfmt, clippy
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            guest
+            agent
+            cli
+
+      - name: The program of the guest, and its protocol
+        working-directory: guest
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Build binaries
+        run: |
+          mkdir -p control-plane/internal/webui/dist test/multinode/bin
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+          export NORIX_GUEST_BIN
+          (cd control-plane && CGO_ENABLED=0 go build -o ../test/multinode/bin/norix-control-plane ./cmd/server)
+          (cd agent && cargo build -q)
+          (cd cli && cargo build -q)
+          cp agent/target/debug/norix-agent cli/target/debug/norix test/multinode/bin/
+
+      - name: The same tests as the other isolations, in real micro-VMs
+        env:
+          NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
+          NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
+          NORIX_CLI_BIN: ${{ github.workspace }}/test/multinode/bin/norix
+        run: |
+          sudo ./scripts/microvm/fetch.sh
+          sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" ./test/smoke/sandboxes.sh
+
   footprint:
     name: Footprint and benchmark (#43)
     runs-on: ubuntu-latest
@@ -1206,7 +1273,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, sandboxes-microvm, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -57,11 +57,13 @@ const (
 func SandboxTiers(isolation string, hosted bool) []string {
 	switch {
 	case isolation == SandboxRequireMicroVM:
-		return nil // From 1.3.0.
-	case isolation == SandboxRequireGVisor, isolation == SandboxBestAvailable && hosted:
+		return []string{SandboxTierMicroVM}
+	case isolation == SandboxRequireGVisor:
 		return []string{SandboxTierGVisor}
+	case isolation == SandboxBestAvailable && hosted:
+		return []string{SandboxTierMicroVM, SandboxTierGVisor}
 	}
-	return []string{SandboxTierGVisor, SandboxTierContainer}
+	return []string{SandboxTierMicroVM, SandboxTierGVisor, SandboxTierContainer}
 }
 
 // SandboxNode is what the choice of a node needs to know.
@@ -80,9 +82,6 @@ func (s Sandbox) needsNetwork() bool { return s.EgressMode == "open" || len(s.Eg
 // with fewer sandboxes. The error says what is missing.
 func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (SandboxNode, string, error) {
 	tiers := SandboxTiers(sandbox.Isolation, hosted)
-	if len(tiers) == 0 {
-		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node can run a sandbox in its own micro-VM yet: ask for require-gvisor")
-	}
 	usable := slices.DeleteFunc(slices.Clone(nodes), func(n SandboxNode) bool { return !n.Usable || len(n.Tiers) == 0 })
 	if len(usable) == 0 {
 		return SandboxNode{}, "", SandboxProblemf(SandboxNoNode, "no node can run sandboxes now: connect a server with Docker in Nodes, or resume one that is paused")
@@ -90,6 +89,9 @@ func ChooseSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) (Sandb
 	isolated := slices.DeleteFunc(slices.Clone(usable), func(n SandboxNode) bool {
 		return !slices.ContainsFunc(tiers, func(tier string) bool { return slices.Contains(n.Tiers, tier) })
 	})
+	if len(isolated) == 0 && sandbox.Isolation == SandboxRequireMicroVM {
+		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node can run a micro-VM, and this sandbox needs one: a node needs KVM and the hypervisor of Norix, or ask for require-gvisor")
+	}
 	if len(isolated) == 0 {
 		return SandboxNode{}, "", SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
 	}

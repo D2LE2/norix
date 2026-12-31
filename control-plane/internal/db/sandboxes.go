@@ -53,7 +53,8 @@ type SandboxPort struct {
 	TokenHash string `json:"token_hash,omitempty"`
 }
 
-const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text, s.name, s.template, s.state, s.state_message, s.generation,
+const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text, s.name, s.template, s.state,
+	CASE WHEN s.state = 'running' AND EXISTS (SELECT 1 FROM nodes n WHERE n.id = s.node_id AND n.status = 'offline') THEN 'its node does not answer' ELSE s.state_message END, s.generation,
 	COALESCE(s.node_id::text, ''), COALESCE((SELECT n.name FROM nodes n WHERE n.id = s.node_id), ''), s.isolation, s.tier,
 	s.ttl_seconds, s.cpu, s.memory_mb, s.egress_mode, s.egress_allow, s.expires_at, s.pool_ready, s.idle_timeout_seconds,
 	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, s.ports, s.agent_allow, s.identity_audience, s.secrets::text,

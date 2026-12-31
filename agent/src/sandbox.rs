@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, Mutex};
 use tracing::{info, warn};
 
 use crate::sandbox_net::{Network, NETWORK};
+use crate::vm::{Shared, Vms};
 
 const COMMAND_TIME: Duration = Duration::from_secs(60);
 /// The first one of an image also downloads it.
@@ -24,6 +25,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(15);
 const DETECT_EVERY: Duration = Duration::from_secs(300);
 const MEASURE_TIME: Duration = Duration::from_secs(20);
 const LABEL: &str = "norix.sandbox_node";
+pub(crate) const MICROVM: &str = "microvm";
 /// Marks the programs of one operation, to end them with it.
 pub(crate) const MARK: &str = "NORIX_OPERATION";
 
@@ -67,6 +69,7 @@ pub(crate) struct Sandboxes {
     node_id: String,
     workdir: std::path::PathBuf,
     panel: String,
+    vms: Shared,
     /// Empty while its rules cannot be written: `keep_network` tries again.
     network: Mutex<Option<Arc<Network>>>,
     list: Mutex<HashMap<String, Wanted>>,
@@ -85,7 +88,7 @@ pub(crate) fn container_name(id: &str) -> String {
     format!("norix-sbx-{}", id.replace('-', ""))
 }
 
-async fn engine(args: &[&str], limit: Duration) -> Result<String> {
+pub(crate) async fn engine(args: &[&str], limit: Duration) -> Result<String> {
     let mut command = Command::new("docker");
     command.args(args).stdin(Stdio::null()).kill_on_drop(true);
     let output = tokio::time::timeout(limit, command.output())
@@ -111,6 +114,8 @@ pub(crate) struct Tiers {
     pub gvisor_version: String,
     /// Why gVisor is installed and cannot be used.
     pub gvisor_problem: String,
+    pub microvm_version: String,
+    pub microvm_problem: String,
 }
 
 const TEST_IMAGE: &str = "alpine:3.20";
@@ -126,8 +131,23 @@ fn tiers() -> Tiers {
         .unwrap_or_default()
 }
 
-async fn detect_tiers() {
-    let found = look_for_tiers().await;
+async fn detect_tiers(vms: &Vms) {
+    let mut found = look_for_tiers().await;
+    // It needs Docker for the images.
+    if !found.sandbox_tiers.is_empty() && Vms::wanted() {
+        match vms.test(TEST_IMAGE).await {
+            Ok(version) => {
+                info!(%version, "the sandboxes can use micro-VMs");
+                found.sandbox_tiers.push(MICROVM);
+                found.microvm_version = version;
+            }
+            Err(error) => {
+                let error = format!("{error:#}");
+                warn!(%error, "this server has a hypervisor, and the sandboxes cannot use it");
+                found.microvm_problem = error;
+            }
+        }
+    }
     if let Ok(mut tiers) = TIERS.lock() {
         *tiers = Some(found);
     }
@@ -198,33 +218,56 @@ impl Sandboxes {
             node_id,
             workdir: workdir.into(),
             panel: panel.into(),
+            vms: Arc::new(Vms::new(workdir)),
             network: Mutex::default(),
             list: Mutex::default(),
             busy: Mutex::default(),
             reports,
         });
-        detect_tiers().await;
+        detect_tiers(&all.vms).await;
         if let Err(error) = all.start_network().await {
             warn!(error = %format!("{error:#}"), "the sandboxes of this node have no network");
         }
         tokio::spawn(Arc::clone(&all).watch());
         tokio::spawn(Arc::clone(&all).watch_disks());
         tokio::spawn(Arc::clone(&all).keep_network());
-        tokio::spawn(async {
+        let vms = Arc::clone(&all.vms);
+        tokio::spawn(async move {
             loop {
                 tokio::time::sleep(DETECT_EVERY).await;
                 let now = tiers();
-                if now.sandbox_tiers.is_empty() || !now.gvisor_problem.is_empty() {
-                    detect_tiers().await;
+                if now.sandbox_tiers.is_empty()
+                    || !now.gvisor_problem.is_empty()
+                    || !now.microvm_problem.is_empty()
+                {
+                    detect_tiers(&vms).await;
                 }
+                vms.clean().await;
             }
         });
         all
     }
 
     async fn start_network(&self) -> Result<()> {
-        let network = Network::start(&self.workdir, &self.panel).await?;
+        let vms = Arc::clone(&self.vms);
+        let network = Network::start(&self.workdir, &self.panel, vms).await?;
+        if let Err(error) = network.guard_again().await {
+            warn!(error = %format!("{error:#}"), "could not write the rules of the micro-VMs");
+        }
         *self.network.lock().await = Some(Arc::new(network));
+        Ok(())
+    }
+
+    pub(crate) fn vms(&self) -> &Vms {
+        &self.vms
+    }
+
+    /// To all the programs of one that runs in the background.
+    pub(crate) async fn signal(&self, id: &str, mark: &str, signal: i32) -> Result<()> {
+        if self.wanted(id).await?.tier == MICROVM {
+            return self.vms.signal(id, mark, signal).await;
+        }
+        end_programs(&container_name(id), mark, signal).await;
         Ok(())
     }
 
@@ -268,6 +311,9 @@ impl Sandboxes {
                 warn!(id, "stopping a sandbox whose network nobody limits");
                 let _ = docker(&["stop", "-t", "3", id]).await;
             }
+            for (id, _) in self.vms.addresses() {
+                let _ = self.vms.stop(&id).await;
+            }
         }
     }
 
@@ -295,6 +341,9 @@ impl Sandboxes {
         }
         match self.network().await {
             Some(network) => drop(network.allow(id, mode, allow).await?),
+            None if self.vms.exists(id) => {
+                bail!("saved, but the node cannot write its network rules now: it tries again")
+            }
             None => {
                 let mode = [
                     "inspect",
@@ -328,6 +377,18 @@ impl Sandboxes {
             }
             if let Err(error) = docker(&["rm", "-f", "-v", name]).await {
                 warn!(%error, name, "could not remove a sandbox: it tries again with the next list");
+            }
+        }
+        for id in self.vms.all() {
+            // The test of the start is not a sandbox.
+            if ids.contains(&container_name(&id)) || id.starts_with("test-") {
+                continue;
+            }
+            if let Some(network) = self.network().await {
+                network.forget(&id).await;
+            }
+            if let Err(error) = self.vms.remove(&id).await {
+                warn!(%error, id, "could not remove a micro-VM: it tries again with the next list");
             }
         }
         for item in wanted {
@@ -378,6 +439,9 @@ impl Sandboxes {
 
     /// Does what one sandbox needs. Doing it twice changes nothing.
     async fn apply(&self, item: &Wanted) -> Result<&'static str> {
+        if item.tier == MICROVM {
+            return self.apply_vm(item).await;
+        }
         let name = container_name(&item.id);
         let format = "{{.State.Running}} {{.HostConfig.Runtime}} {{.HostConfig.NetworkMode}}";
         let found = docker(&["inspect", "--type", "container", "-f", format, &name]).await;
@@ -466,6 +530,68 @@ impl Sandboxes {
         Ok("running")
     }
 
+    /// The same for one in a micro-VM.
+    async fn apply_vm(&self, item: &Wanted) -> Result<&'static str> {
+        let Ok(running) = self.vms.running(&item.id).await else {
+            return Ok(""); // systemd does not answer: nobody knows how it is.
+        };
+        if item.want != "run" || item.expires_at <= now() {
+            if let Err(error) = self.vms.stop(&item.id).await {
+                warn!(%error, id = item.id, "could not stop a micro-VM: it tries again");
+                return Ok("");
+            }
+            if let Some(network) = self.network().await {
+                network.close(&item.id).await;
+            }
+            return Ok("stopped");
+        }
+        if !running && !tiers().sandbox_tiers.contains(&MICROVM) {
+            // It can work with the next test.
+            if self.vms.exists(&item.id) && !tiers().microvm_problem.is_empty() {
+                return Ok("");
+            }
+            bail!("this node cannot run the isolation \"{MICROVM}\"");
+        }
+        let network = self.network().await;
+        if let Some(network) = &network {
+            let allowed = network
+                .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                .await;
+            match allowed {
+                // It is not a reason to end what is running. The next list tries again.
+                Err(error) if running => {
+                    warn!(error = %format!("{error:#}"), id = item.id, "could not write the network of a sandbox");
+                    return Ok("");
+                }
+                other => drop(other?),
+            }
+        } else if running {
+            return Ok("");
+        } else {
+            ensure!(
+                item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
+                "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
+            );
+        }
+        if !running {
+            if item.identity {
+                (crate::identity::prepare(&item.id).await).context("its identity")?;
+            }
+            let place = match &network {
+                Some(network) => Some((network.as_ref(), network.address(&item.id).await?)),
+                None => None,
+            };
+            self.vms.start(item, place).await?;
+        }
+        if item.identity {
+            self.vms
+                .give_token(&item.id, &crate::identity::file(&item.id))
+                .await
+                .context("its identity")?;
+        }
+        Ok("running")
+    }
+
     fn run_args(&self, item: &Wanted, name: &str, network: Vec<String>) -> Vec<String> {
         let memory = format!("{}m", item.memory_mb);
         let mut args: Vec<String> = [
@@ -538,7 +664,12 @@ impl Sandboxes {
         loop {
             tokio::time::sleep(LOOK_EVERY).await;
             let list: Vec<Wanted> = self.list.lock().await.values().cloned().collect();
-            let run: Vec<&Wanted> = list.iter().filter(|item| item.want == "run").collect();
+            let run = list.iter().filter(|item| item.want == "run");
+            let (vms, run): (Vec<&Wanted>, Vec<&Wanted>) =
+                run.partition(|item| item.tier == MICROVM);
+            for item in vms {
+                self.watch_vm(item).await;
+            }
             if run.is_empty() {
                 continue;
             }
@@ -583,6 +714,31 @@ impl Sandboxes {
         }
     }
 
+    async fn watch_vm(self: &Arc<Self>, item: &Wanted) {
+        if self.busy.lock().await.contains(&item.id) {
+            return;
+        }
+        let Ok(running) = self.vms.running(&item.id).await else {
+            return;
+        };
+        if item.expires_at <= now() {
+            if running {
+                if let Some(network) = self.network().await {
+                    network.close(&item.id).await;
+                }
+                let _ = self.vms.stop(&item.id).await;
+            }
+        } else if !running {
+            // The server started again, or its kernel stopped.
+            self.start_change(item.clone()).await;
+        } else if item.identity {
+            let file = crate::identity::file(&item.id);
+            if let Err(error) = self.vms.give_token(&item.id, &file).await {
+                warn!(error = %format!("{error:#}"), id = item.id, "could not renew the identity of a micro-VM");
+            }
+        }
+    }
+
     /// Without a problem, it is its time, and the panel knows it.
     async fn end(&self, item: &Wanted, name: &str, problem: &str) {
         if let Some(network) = self.network().await {
@@ -604,7 +760,8 @@ impl Sandboxes {
             slow.retain(|id, _| list.iter().any(|item| item.id == *id));
             for item in list
                 .iter()
-                .filter(|item| item.want == "run" && item.disk_mb > 0)
+                // The disk of a micro-VM has its size.
+                .filter(|item| item.want == "run" && item.disk_mb > 0 && item.tier != MICROVM)
             {
                 let name = container_name(&item.id);
                 let format = "{{.State.Running}} {{.State.Pid}} {{.SizeRw}} {{.HostsPath}} {{.HostnamePath}}";
@@ -708,9 +865,9 @@ fn deleted_bytes(pids: &[String]) -> u64 {
 }
 
 /// Ends the programs of an operation. Docker does not do it when the one who asked goes away.
-pub(crate) async fn end_programs(name: &str, operation: &str) {
+pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
     let script = format!(
-        "for p in /proc/[0-9]*; do grep -qs {MARK}={operation} $p/environ && kill -KILL ${{p#/proc/}}; done"
+        "for p in /proc/[0-9]*; do grep -qsF '{MARK}={operation}' $p/environ && kill -{signal} ${{p#/proc/}}; done"
     );
     // One without memory can be frozen, and somebody waits for the end.
     let _ = engine(
