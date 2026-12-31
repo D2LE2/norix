@@ -966,7 +966,7 @@ mod tests {
             .await
             .is_err());
         assert!(receive(&mut &[DATA, 0, 0, 0, 9, 1][..]).await.is_err());
-        assert!(answer(b"[]").is_err());
+        assert!(answer(b"7").is_err());
         let long = Answer {
             error: format!("\x1b[31m{}", "x".repeat(9000)),
             ..Answer::default()
