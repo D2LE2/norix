@@ -1,6 +1,14 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { sandboxClient } from '../../../api/clients'
 import {
+  AnswerSandboxApprovalRequestSchema,
+  GetSandboxLimitsRequestSchema,
+  ListSandboxApprovalsRequestSchema,
+  ListSandboxUsageRequestSchema,
+  SetSandboxLimitsRequestSchema,
+  SetSandboxPolicyRequestSchema,
+  type SandboxLimitsSchema,
+  type SandboxPolicySchema,
   BuildSandboxTemplateRequestSchema,
   CreateSandboxVolumeRequestSchema,
   DeleteSandboxSnapshotRequestSchema,
@@ -95,6 +103,15 @@ export const listVolumes = async () => (await sandboxClient.listSandboxVolumes(c
 export const createVolume = (input: MessageInitShape<typeof CreateSandboxVolumeRequestSchema>) => sandboxClient.createSandboxVolume(create(CreateSandboxVolumeRequestSchema, input))
 export const deleteVolume = (id: string) => sandboxClient.deleteSandboxVolume(create(DeleteSandboxVolumeRequestSchema, { id }))
 export const listPolicies = async () => (await sandboxClient.listSandboxPolicies(create(ListSandboxPoliciesRequestSchema))).policies
+
+/** Only the ones of all the projects: the page does not write the others. */
+export const setPolicy = (policy: MessageInitShape<typeof SandboxPolicySchema>) => sandboxClient.setSandboxPolicy(create(SetSandboxPolicyRequestSchema, { policy }))
+export const listApprovals = async () => (await sandboxClient.listSandboxApprovals(create(ListSandboxApprovalsRequestSchema))).approvals
+export const answerApproval = (id: string, approve: boolean) => sandboxClient.answerSandboxApproval(create(AnswerSandboxApprovalRequestSchema, { id, approve }))
+export const getLimits = async () => (await sandboxClient.getSandboxLimits(create(GetSandboxLimitsRequestSchema))).limits
+export const setLimits = (limits: MessageInitShape<typeof SandboxLimitsSchema>) => sandboxClient.setSandboxLimits(create(SetSandboxLimitsRequestSchema, { limits }))
+/** Of the last 30 days. */
+export const listUsage = async (by: string) => (await sandboxClient.listSandboxUsage(create(ListSandboxUsageRequestSchema, { by }))).usage
 
 /** The contents go in HTTP, with the session of the person. */
 async function file(id: string, path: string, init: RequestInit, extra = '') {

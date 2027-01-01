@@ -133,7 +133,9 @@ func (p SandboxPolicy) refuses(ask SandboxAsk) (why []string) {
 		why = append(why, fmt.Sprintf("%s is not one of the templates: %s", ask.Template, strings.Join(p.Templates, ", ")))
 	}
 	open := map[string]int{"deny": 0, "restricted": 1, "open": 2}
-	if open[ask.EgressMode] > open[p.EgressMode] {
+	// Restricted to nothing is how a sandbox without internet is asked for, also when nobody says a mode.
+	nothing := ask.EgressMode == "restricted" && len(ask.EgressAllow) == 0
+	if open[ask.EgressMode] > open[p.EgressMode] && !nothing {
 		why = append(why, fmt.Sprintf("the internet can be %s at most", p.EgressMode))
 	}
 	if p.EgressMode == "restricted" && len(p.EgressAllow) > 0 || p.EgressMode == "deny" {

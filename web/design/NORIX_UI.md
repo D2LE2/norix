@@ -130,6 +130,7 @@ Motion: 150ms of colour, and 1px when you press. `prefers-reduced-motion` stops 
 - Resource pages call `useResourceChrome({...})` to register: title, status,
   actions (top bar HUD from `xl`, in-flow header below), and the resource menu
   (sidebar). Never add a second tab row for main destinations.
+  Sandboxes is the exception: its list has four tabs, approved in #451 (`SandboxTabs`).
 
 ## 4. Components (`src/shared/ui`)
 

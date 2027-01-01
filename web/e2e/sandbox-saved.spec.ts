@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { connectPost, ensureSessionToken, fullStackEnabled, signedIn } from './helpers'
 import { looksGood } from './looks'
-import { answer, button, main, open, refuse, SANDBOX, sent, type Options } from './sandbox-page'
+import { answer, button, main, more, open, refuse, SANDBOX, sent, type Options } from './sandbox-page'
 import { PAGES } from './sample'
 
 /** What stays when a sandbox ends, and the form that uses it (#451, #342). */
@@ -296,3 +297,68 @@ for (const [name, { path, act, ...state }] of Object.entries(STATES)) {
     })
   })
 }
+
+// A volume inside a sandbox needs an agent that is root, and the one of this test is not: test/smoke/sandboxes.sh has it.
+test('with a real node: a volume, a copy, a sandbox from it, and what happened', async ({ page }) => {
+  test.skip(!fullStackEnabled(), 'Set NORIX_E2E_FULL=1 with a control plane and an agent')
+  test.setTimeout(240_000)
+  const token = await ensureSessionToken(page.request)
+  const id = Date.now()
+  await connectPost(page.request, '/v1.ProjectService/CreateProject', { name: `saved-${id}` }, token)
+  await signedIn(page)
+  const choose = async (label: string, option: string) => {
+    const field = form(page).getByLabel(label)
+    if (!(await field.count())) return // There is only one project.
+    await field.click()
+    await page.getByRole('option', { name: option }).click()
+  }
+  await page.goto('/sandboxes/saved')
+  await button(page, 'New volume').click()
+  await form(page).getByLabel('Name').fill(`data-${id}`)
+  await choose('Project', `saved-${id}`)
+  await form(page).getByRole('button', { name: 'Create' }).click()
+  await expect(row(page, new RegExp(`data-${id}`))).toContainText('Nobody', { timeout: 60_000 })
+
+  const first = `first-${id}`
+  await page.goto('/sandboxes')
+  await button(page, 'New sandbox').click()
+  await form(page).getByLabel('Name', { exact: true }).fill(first)
+  await choose('Project', `saved-${id}`)
+  await form(page).getByLabel('Empty (Linux)').check()
+  await form(page).getByRole('button', { name: 'Create' }).click()
+  const shell = page.getByTestId('sandbox-terminal')
+  await expect(shell).toContainText('#', { timeout: 120_000 })
+  await page.getByRole('textbox', { name: `Terminal of ${first}` }).focus()
+  await page.keyboard.type('echo in-the-$((40+2)) > /root/made.txt; cat /root/made.txt\n')
+  await expect(shell).toContainText('in-the-42')
+
+  await more(page, 'Make a copy')
+  await expect(form(page)).toContainText('Only in a micro-VM.')
+  await form(page).getByLabel('Name').fill(`copy-${id}`)
+  await form(page).getByRole('button', { name: 'Make a copy' }).click()
+  await expect(page.getByText(`The copy copy-${id} is ready`)).toBeVisible({ timeout: 90_000 })
+  await page.getByRole('link', { name: 'Activity' }).first().click()
+  await expect(main(page).getByRole('row', { name: /Running/ })).toBeVisible()
+  await page.goto('/sandboxes/saved')
+  await button(page, `Create a sandbox from copy-${id}`).click()
+  await form(page).getByLabel('Name', { exact: true }).fill(`second-${id}`)
+  await form(page).getByRole('button', { name: 'Create' }).click()
+  await expect(page).toHaveURL(/\/sandboxes\/[0-9a-f-]{36}$/, { timeout: 120_000 })
+  await page.getByRole('link', { name: 'Files' }).first().click()
+  await expect(row(page, /made\.txt/)).toBeVisible({ timeout: 30_000 })
+  for (const name of [`second-${id}`, first]) {
+    await page.goto('/sandboxes')
+    await main(page).getByRole('link', { name }).click()
+    await more(page, 'Delete')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(page).toHaveURL(/\/sandboxes$/)
+  }
+  await page.goto('/sandboxes/saved')
+  await button(page, `Delete copy-${id}`).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(row(page, new RegExp(`copy-${id}`))).toHaveCount(0)
+  await button(page, `Delete data-${id}`).click()
+  await page.getByRole('alertdialog').getByRole('textbox').fill(`data-${id}`)
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(row(page, new RegExp(`data-${id}`))).toHaveCount(0)
+})

@@ -29,6 +29,7 @@ addTexts(en, [
   [/^the rules of the organization do not permit it: .*An owner can accept it \(request/, 'error.sandbox.ruleAsked'],
   [/^the rules of the organization do not permit it/, 'error.sandbox.rule'],
   [/^the node of the sandbox does not answer/, 'error.sandbox.nodeSilent'],
+  [/^this request does not exist, or it is old/, 'error.sandbox.requestOld'],
   [/^the command (?<n>\d+) ended with the code (?<code>-?\d+)/, 'error.sandbox.step'],
   [/^the panel stopped during the build/, 'error.sandbox.panelStopped'],
   [/the name of a template has small letters/, 'error.sandbox.templateName'],

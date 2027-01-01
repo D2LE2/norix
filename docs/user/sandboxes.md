@@ -338,7 +338,7 @@ norix sandbox volume rm data
 
 ## What happened and what it uses
 
-In the panel, the page of a sandbox has **Activity**, with what happened and where it went on the internet, and **Summary**, with what it uses now. What is written in the terminal is never saved.
+In the panel, the page of a sandbox has **Activity**, with what happened and where it went on the internet, and **Summary**, with what it uses now. **Sandboxes → Usage** adds up the last 30 days by project, by sandbox or by day, and downloads them as CSV. What is written in the terminal is never saved.
 
 ```bash
 norix sandbox events --id lab              # its states, its commands and what was strange
@@ -356,6 +356,8 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # where it wo
 
 ### Limits of the network
 
+In the panel, an owner chooses in **Sandboxes → Rules** what to do when a sandbox abuses the network: say it, slow it down or stop it. The numbers are changed with the CLI.
+
 A sandbox that attacks others from your server is your problem. Norix says when one looks like that, in its events:
 
 | Signal | When |
@@ -368,6 +370,8 @@ A sandbox that attacks others from your server is your problem. Norix says when 
 `norix sandbox limits` shows them, and an administrator changes them for the whole organization: `norix sandbox limits --mode limit --connections 200 --mbit 50`. The mode `watch`, the one by default, only says it; `limit` also refuses what goes over; `stop` also stops the sandbox. A signal is not a proof: a crawler looks like a scan.
 
 ## Rules of the organization
+
+In the panel, only for owners: **Sandboxes → Rules**. They are for all the projects; the ones of one project are written with the CLI. When the rules do not permit what a person asks for, the form says what to change, with **Ask for permission** if you let people ask. The request appears in **Rules**, where an owner allows it for a day or refuses it.
 
 An owner can say what the sandboxes can be, for all the projects or for one more. They count for everybody, also for the owners:
 

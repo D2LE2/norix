@@ -1,5 +1,6 @@
 import type { SandboxPolicy } from '../../../gen/v1/sandbox_pb'
-import type { TFn } from '../../../shared/i18n'
+import type { MessageKey, TFn } from '../../../shared/i18n'
+import { templateName } from './sandbox'
 
 /** What the rules of the organization said no to (control-plane/internal/db/sandbox_policies.go). */
 export type RuleProblem = { what: string; state: 'askable' | 'asked' | 'refused' | 'closed' }
@@ -24,6 +25,16 @@ export function ruleProblem(t: TFn, cause: unknown): RuleProblem | null {
     what: [...new Set(parts.split('; ').map((part) => partText(t, part)))].join(', '),
     state: no ? 'refused' : can === undefined ? 'closed' : can.startsWith(' (request') ? 'asked' : 'askable',
   }
+}
+
+const LEVELS: Record<string, MessageKey> = { 'require-microvm': 'sandboxes.iso.microvm', 'require-gvisor': 'sandboxes.iso.gvisor', 'best-available': 'sandboxes.iso.best', 'allow-container': 'sandboxes.tier.container' }
+
+/** A request says "python, require-gvisor, internet restricted pypi.org:443". */
+export function wantsText(t: TFn, wants: string): string {
+  const [, template, isolation, mode, addresses] = /^(.*), (\S+), internet (\S+) ?(.*)$/.exec(wants) ?? []
+  if (!template) return wants
+  const internet = mode === 'open' ? t('rules.wants.all') : addresses ? t('rules.wants.some', { addresses }) : t('rules.wants.nothing')
+  return [templateName(t, template), LEVELS[isolation] ? t(LEVELS[isolation]) : isolation, internet].join(' · ')
 }
 
 /** The least isolation for a project: the rules of everybody count, and its own too. */
