@@ -12,7 +12,6 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 |---|---|
 | [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | Stable and secure, with sandboxes for AI agents in micro-VMs or with gVisor (beta, [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)), integrations for teams, a live replica of PostgreSQL and Terraform. |
 | [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | AI agents in production. Epic: [#478](https://github.com/D2LE2/norix/issues/478). |
-| [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Serverless functions. Epic: [#355](https://github.com/D2LE2/norix/issues/355). |
 | [`Later`](https://github.com/D2LE2/norix/milestone/10) | Not planned for a version yet. |
 
 The milestones were reorganized on 2026-12-27, on 2026-12-30 everything planned for 1.1.0 and 1.2.0 became part of 1.0.0, and on 2026-12-31 also everything of 1.3.0 and 1.4.0 (micro-VMs, copies and templates). If the text of an issue names another version, its milestone is the valid one.
@@ -26,7 +25,7 @@ The milestones were reorganized on 2026-12-27, on 2026-12-30 everything planned 
 | [#383](https://github.com/D2LE2/norix/issues/383) | **v1.0.0** (`SBX-100`): sandboxes in gVisor and in micro-VMs |
 | [#422](https://github.com/D2LE2/norix/issues/422) | **v1.0.0** (`SBX-200`): fast and persistent sandboxes |
 | [#478](https://github.com/D2LE2/norix/issues/478) | **v1.5.0**: platform to run AI agents |
-| [#355](https://github.com/D2LE2/norix/issues/355) | **v1.6.0**: serverless functions (Wasm + scale-to-zero) |
+| [#355](https://github.com/D2LE2/norix/issues/355) | **v1.0.0**: apps that stop without visits and wake up with the next one |
 
 ## Useful filters
 

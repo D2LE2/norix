@@ -6,7 +6,7 @@
 
 Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md) (channel, guest agent, snapshots, network)
 
-> **Numbering note:** [ADR-008](https://github.com/D2LE2/norix/issues/356) is reserved for Serverless Functions (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
+> **Numbering note:** [ADR-008](./ADR-008-idle-apps.md) is for the apps that stop without visits (issue #356 / plan Fase 10). Sandbox ADRs start at **009**.
 
 ## Update of 2026-12-31: all of v1.3.0 and v1.4.0 is in v1.0.0
 
