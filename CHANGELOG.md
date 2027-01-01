@@ -128,6 +128,7 @@
   - The installation of Gitea could not be finished. If you have it, delete its variable `GITEA__security__INSTALL_LOCK` and deploy it again.
   - Nextcloud made a user of its own in PostgreSQL, which is not in the backups, so it could not enter after a restore in a new server.
   - In Ghost without an email server, nobody could enter a second time.
+  - A service could start before its new database answered, and some of them ended there as a failed deploy: Ghost, for example. Now the service waits, and a database is `ready` only when it answers. Update the agents.
 - With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
 - **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.

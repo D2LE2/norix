@@ -1,0 +1,2 @@
+( while sleep 20; do for c in $(docker ps -aq --filter ancestor=metabase/metabase:v0.66.4.3); do echo "@@ $(date +%T) $(docker inspect -f '{{.RestartCount}} {{.State.Status}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} {{.State.StartedAt}}' $c) $(docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' $c)"; docker logs --since 20s $c 2>&1 | grep -v 'Reading resource\|GET /api/health' | cut -c1-400 | tail -25; done; done ) &
+SERVICES='metabase' test/smoke/catalog-backups.sh

@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,8 +12,8 @@ import (
 func TestServiceWaitsForItsDatabase(t *testing.T) {
 	f := newAdoptFixture(t)
 	t.Setenv("NORIX_BUILD_SECRETS_KEY", strings.Repeat("ab", 32))
-	var workload db.Workload
-	f.must(f.admin.QueryRow(f.ctx, `UPDATE workloads SET name = 'blog' WHERE id = $1::uuid RETURNING name, project_id::text`, f.workload).Scan(&workload.Name, &workload.ProjectID))
+	blog, workload := f.addWorkload("blog"), db.Workload{Name: "blog"}
+	f.must(f.admin.QueryRow(f.ctx, `SELECT project_id::text FROM workloads WHERE id = $1::uuid`, blog).Scan(&workload.ProjectID))
 	database, _, err := db.CreateDatabaseForApp(f.ctx, f.app, f.org, &workload, "postgres", db.AuditActor{})
 	f.must(err)
 	status := func(status string) {
@@ -21,12 +22,13 @@ func TestServiceWaitsForItsDatabase(t *testing.T) {
 	}
 	starts := func(want bool, when string) {
 		t.Helper()
-		if got := len(f.plan(f.node)) == 1; got != want {
+		got := slices.ContainsFunc(f.plan(f.node), func(item db.DesiredWorkload) bool { return item.Name == "blog" })
+		if got != want {
 			t.Fatalf("%s: starts = %v, want %v", when, got, want)
 		}
 	}
 
-	_, _, err = db.DeployWorkloadReplicas(f.ctx, f.app, f.org, f.workload, 80, db.AuditActor{})
+	_, _, err = db.DeployWorkloadReplicas(f.ctx, f.app, f.org, blog, 80, db.AuditActor{})
 	f.must(err)
 	status("provisioning")
 	starts(false, "its database starts")
@@ -42,6 +44,8 @@ func TestServiceWaitsForItsDatabase(t *testing.T) {
 
 	_, err = f.admin.Exec(f.ctx, `UPDATE managed_databases SET created_at = NOW() WHERE id = $1::uuid`, database)
 	f.must(err)
-	f.reportFrom(f.node, f.replica, "running", "container", 1)
+	var replica string
+	f.must(f.admin.QueryRow(f.ctx, `SELECT id::text FROM workload_replicas WHERE workload_id = $1::uuid`, blog).Scan(&replica))
+	f.reportFrom(f.node, replica, "running", "container", 1)
 	starts(true, "the app already started once")
 }

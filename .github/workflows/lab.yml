@@ -10,7 +10,7 @@ jobs:
     name: ${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {n: ["db","rust-a","rust-b"]}}
+    strategy: {fail-fast: false, matrix: {n: ["db","rust-metabase"]}}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1}
