@@ -7,9 +7,9 @@ use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tracing::{info, warn};
 
@@ -23,7 +23,27 @@ const IMAGE: &str = "alpine:3.20";
 /// S3 can be busy for a moment, and a large volume should not start again for that.
 const TRIES: u32 = 4;
 
-const PACK: &str = "exec tar czf - --exclude './.norix-*' -C /volume .";
+/// A program that writes while `tar` reads leaves a database that cannot be opened (#798). So, when the volume is
+/// small, its app stops for a moment between "ready" and "done", while everything is copied inside of this
+/// container. A large one is read as it is.
+const PACK: &str = r#"set -e
+from=/volume
+used=$(du -sk /volume | cut -f1)
+free=$(df -Pk / | tail -n 1 | awk '{print $4}')
+if [ "$used" -le "$1" ] && [ "$((used * 2))" -lt "$free" ]; then
+  echo ready
+  read -r answer
+  if [ "$answer" = go ]; then
+    mkdir /copy
+    cp -a /volume/. /copy/
+    from=/copy
+  fi
+fi
+echo done
+exec tar czf - --exclude './.norix-*' -C "$from" ."#;
+const SMALL_KB: &str = "1048576";
+/// The app does not answer in this time. With a slower disk, the volume is read as it is.
+const FREEZE: Duration = Duration::from_secs(30);
 /// The new files wait next to the current ones until the checksum is right. Without `.norix-moved`, an
 /// agent that stopped in the middle had not changed anything for good: the current files go back first.
 const UNPACK: &str = r#"set -e
@@ -190,9 +210,15 @@ impl Job {
         let partial = file.with_extension("partial");
         let result = async {
             let mut child = self
-                .container(op, PACK, true, Stdio::null(), Stdio::piped())
+                .container(op, PACK, true, Stdio::piped(), Stdio::piped())
                 .await?;
-            let mut output = child.stdout.take().context("output of tar")?;
+            let mut output = BufReader::new(child.stdout.take().context("output of tar")?);
+            let mut input = child.stdin.take().context("input of tar")?;
+            let mut line = String::new();
+            output.read_line(&mut line).await?;
+            if line == "ready\n" {
+                self.copy_still(op, &mut input, &mut output).await?;
+            }
             let mut local = if op.remote {
                 None
             } else {
@@ -232,6 +258,39 @@ impl Job {
             let _ = std::fs::remove_file(&partial);
         }
         result
+    }
+
+    /// The app is paused while its files are copied. Then the output is the one of `tar`.
+    async fn copy_still(
+        &self,
+        op: &DesiredVolumeOperation,
+        input: &mut (impl AsyncWriteExt + Unpin),
+        output: &mut (impl AsyncBufReadExt + Unpin),
+    ) -> Result<()> {
+        let filter = format!("volume={}", op.docker_volume);
+        let mine = container_name(op);
+        let users = self
+            .engine(&["ps", "--filter", &filter, "--format", "{{.Names}}"])
+            .await?;
+        let users: Vec<&str> = users.lines().filter(|name| *name != mine).collect();
+        let frozen = Frozen::new(self.bin, &users).await;
+        let order = if frozen.is_some() || users.is_empty() {
+            "go\n"
+        } else {
+            "live\n"
+        };
+        input.write_all(order.as_bytes()).await?;
+        input.flush().await?;
+        let mut line = String::new();
+        let copied = tokio::time::timeout(FREEZE, output.read_line(&mut line)).await;
+        drop(frozen);
+        if copied.is_err() {
+            warn!(volume = %op.docker_volume, "the disk is slow: an app that writes now can leave a file of this backup half written");
+            // What it copied until now is not from one moment any more, as when nobody stops the app.
+            output.read_line(&mut line).await?;
+        }
+        ensure!(line == "done\n", "could not copy the files of the volume");
+        Ok(())
     }
 
     async fn restore(&self, op: &DesiredVolumeOperation) -> Result<()> {
@@ -352,7 +411,7 @@ impl Job {
         Command::new(self.bin)
             .args(["run", "--rm", "-i", "--network", "none"])
             .args(["--name", &container_name(op), "-v", &volume])
-            .args([IMAGE, "sh", "-c", script])
+            .args([IMAGE, "sh", "-c", script, "sh", SMALL_KB])
             .stdin(input)
             .stdout(output)
             .stderr(Stdio::piped())
@@ -378,6 +437,61 @@ impl Job {
             bail!("{}", last_lines(&String::from_utf8_lossy(&output.stderr)));
         }
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    }
+}
+
+/// Containers that are paused. They go on when this is dropped, whatever happened.
+struct Frozen {
+    bin: &'static str,
+    names: Vec<String>,
+}
+
+/// The ones of this process. Another one that is paused is of an agent that stopped in the middle.
+static FROZEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub(crate) fn is_frozen(name: &str) -> bool {
+    let frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
+    frozen.iter().any(|one| one == name)
+}
+
+impl Frozen {
+    async fn new(bin: &'static str, names: &[&str]) -> Option<Self> {
+        if names.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+        FROZEN
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .extend(names.clone());
+        // Before the command: if only some of them stop, they go on too.
+        let frozen = Self { bin, names };
+        let output = Command::new(bin)
+            .arg("pause")
+            .args(&frozen.names)
+            .output()
+            .await;
+        match output {
+            Ok(output) if output.status.success() => Some(frozen),
+            other => {
+                warn!(?other, "could not pause an app for its backup");
+                None
+            }
+        }
+    }
+}
+
+impl Drop for Frozen {
+    fn drop(&mut self) {
+        // Not a task: it has to happen also when this agent is ending.
+        let _ = std::process::Command::new(self.bin)
+            .arg("unpause")
+            .args(&self.names)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let mut frozen = FROZEN.lock().unwrap_or_else(|error| error.into_inner());
+        frozen.retain(|name| !self.names.contains(name));
     }
 }
 
@@ -475,6 +589,55 @@ mod tests {
                 .await
                 .unwrap_err();
             assert!(format!("{error:#}").contains(want), "{error:#}");
+        }
+    }
+
+    /// A database that somebody writes all the time can be opened in the backup, and the app goes on (#798).
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn real_containers_back_up_an_app_that_writes() {
+        let job = Job {
+            bin: "docker",
+            dir: std::env::temp_dir().join(format!("norix-798-{}", std::process::id())),
+        };
+        let mut op = operation("live", "backup");
+        op.docker_volume = format!("norix-wv-798-{}", std::process::id());
+        let app = format!("norix-798-{}", std::process::id());
+        // Each turn writes the same number at the start and at the end of a file of 20 MB, as a database does.
+        let script = "head -c 20000000 /dev/urandom >/data/db; n=10000; while :; do n=$((n+1)); \
+            for at in 0 19999995; do printf %05d $n | dd of=/data/db bs=1 seek=$at conv=notrunc 2>/dev/null; done; done";
+        let volume = format!("{}:/data", op.docker_volume);
+        let start = [
+            "run", "-d", "--name", &app, "-v", &volume, IMAGE, "sh", "-c", script,
+        ];
+        job.engine(&start).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let mut pairs = Vec::new();
+        for turn in 0..5 {
+            op.file = format!("live-{turn}.tar.gz");
+            let mut saved = ObservedVolumeOperation::default();
+            job.dispatch(&op, no_url, &mut saved).await.unwrap();
+            let file = job.dir.join(&op.file);
+            let out = std::process::Command::new("tar")
+                .args(["xzOf", &file.to_string_lossy(), "./db"])
+                .output()
+                .unwrap()
+                .stdout;
+            let number = |part: &[u8]| String::from_utf8_lossy(part).parse::<i64>().unwrap();
+            pairs.push((number(&out[..5]), number(&out[out.len() - 5..])));
+            assert!(!is_frozen(&app));
+        }
+        let state = job
+            .engine(&["inspect", "-f", "{{.State.Paused}}", &app])
+            .await;
+        job.engine(&["rm", "-f", &app]).await.unwrap();
+        job.engine(&["volume", "rm", &op.docker_volume])
+            .await
+            .unwrap();
+        std::fs::remove_dir_all(&job.dir).unwrap();
+        assert_eq!(state.unwrap(), "false");
+        for (first, last) in &pairs {
+            assert!((0..=1).contains(&(first - last)), "{pairs:?}");
         }
     }
 
