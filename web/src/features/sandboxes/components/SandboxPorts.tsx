@@ -16,7 +16,7 @@ import { closePort, openPort } from '../services/sandboxes-api'
 
 const ACCESS = ['token', 'private', 'public']
 const GUIDE = 'https://github.com/D2LE2/norix/blob/main/docs/user/sandboxes.md#ports'
-const EXAMPLE = '8000'
+const EXAMPLES = { port: '8000', domain: 'demo.example.com' }
 
 export function SandboxPorts({ sandbox, available, onChanged }: { sandbox: Sandbox; available: boolean; onChanged: () => void }) {
   const { t } = useLocale()
@@ -87,6 +87,7 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
   const { t, apiError } = useLocale()
   const [port, setPort] = useState('')
   const [access, setAccess] = useState('token')
+  const [domain, setDomain] = useState('')
   const [wrong, setWrong] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -102,7 +103,7 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
     setBusy(true)
     setError('')
     try {
-      const opened = await openPort(id, number, access)
+      const opened = await openPort(id, number, access, domain.trim())
       if (!opened) throw new Error('empty answer')
       onDone(opened)
     } catch (cause) {
@@ -114,10 +115,18 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
     <form className="flex min-w-0 flex-col gap-6" noValidate onSubmit={(event) => void submit(event)}>
       <DialogHeader><DialogTitle>{t('sandboxes.ports.open')}</DialogTitle></DialogHeader>
       <FormField label={t('sandboxes.ports.port')} error={wrong}>
-        {(field) => <Input {...field} inputMode="numeric" autoComplete="off" placeholder={EXAMPLE} disabled={busy} value={port} onChange={(event) => setPort(event.target.value)} />}
+        {(field) => <Input {...field} inputMode="numeric" autoComplete="off" placeholder={EXAMPLES.port} disabled={busy} value={port} onChange={(event) => setPort(event.target.value)} />}
       </FormField>
       <Options name="access" title={t('sandboxes.ports.who')} value={access} onChange={setAccess} disabled={busy} options={ACCESS.map((value) => ({ value, label: t(`sandboxes.ports.${value}` as MessageKey) }))} />
       {access === 'public' ? <p className="text-sm text-warn-text">{t('sandboxes.ports.publicRisk')}</p> : null}
+      <details>
+        <summary className="cursor-pointer text-sm font-[650]">{t('sandboxes.ports.own')}</summary>
+        <div className="mt-4">
+          <FormField label={t('sandboxes.ports.name')} help={t('sandboxes.ports.ownHint')}>
+            {(field) => <Input {...field} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={EXAMPLES.domain} disabled={busy} value={domain} onChange={(event) => setDomain(event.target.value)} />}
+          </FormField>
+        </div>
+      </details>
       {error ? <p role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>

@@ -60,7 +60,7 @@ export function NodeUse({ node, wide = false }: { node: Node; wide?: boolean }) 
   )
 }
 
-function Use({ label, percent, color }: { label: string; percent: number; color?: string }) {
+export function Use({ label, percent, color }: { label: string; percent: number; color?: string }) {
   const value = Math.min(100, Math.max(0, Math.round(percent || 0)))
   return (
     <div className="grid grid-cols-[5rem_1fr_3rem] items-center gap-2 text-left text-xs">

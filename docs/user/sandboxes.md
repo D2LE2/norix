@@ -217,6 +217,8 @@ In the API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess
 
 ## Copies
 
+In the panel, open the sandbox and choose **More → Make a copy**: its name, if it also keeps the programs, and when it is deleted. If Backups has a place outside of the nodes, the copy can go there too.
+
 A copy (snapshot) lets you prepare a sandbox once and start many from it. The sandbox goes on:
 
 ```bash
@@ -247,6 +249,8 @@ norix sandbox snapshot rm ready
 
 ### Pause
 
+In the panel, **Pause** is the main button of a sandbox in a micro-VM, and then **Continue**. **Stop** is in the menu next to it.
+
 `norix sandbox pause --id lab` saves its memory in the disk and frees the memory of the node. `norix sandbox resume --id lab` goes on where it was, with its programs in the background, its terminals with a name and its address. Commands that somebody was waiting for, and connections with the outside, end.
 
 - Its time (`ttl_seconds`) goes on. When it ends, the sandbox is deleted.
@@ -254,6 +258,8 @@ norix sandbox snapshot rm ready
 - If it cannot be paused, it goes on, and the error says why. If it cannot go on after a pause, it fails, and the next start goes on with only its files.
 
 ### Fork
+
+In the panel, **More → Duplicate**, with how many you want and if they have its programs or only its files.
 
 `norix sandbox fork --id lab --count 3` makes three sandboxes like this one, with its programs where they are, to try several ways at once. At most 10. If one cannot start, none stays. One with secrets, or in another isolation, needs `--files-only`.
 
@@ -327,6 +333,8 @@ norix sandbox volume rm data
 - They are not encrypted in the disk of the node.
 
 ## What happened and what it uses
+
+In the panel, the page of a sandbox has **Activity**, with what happened and where it went on the internet, and **Summary**, with what it uses now. What is written in the terminal is never saved.
 
 ```bash
 norix sandbox events --id lab              # its states, its commands and what was strange
@@ -406,7 +414,7 @@ A program of the sandbox can have an address: `https://8080-<id>.<your domain>`.
 
 The proxy that Norix installs gets a certificate for each address in its first visit, so that one takes some seconds. The public authority gives 50 new ones in a week for each domain: with more, use a proxy of yours with a certificate for `*.sandbox.example.com`.
 
-**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. When you close the port, the name is free again. When the sandbox ends, it stays with your organization for 30 days: until you take away the DNS, what answers there would look like yours. Take it away when you stop using the name.
+**With a name of yours**: point the DNS of `demo.example.com` to the server of the panel, and `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. It does not need the domain with the wildcard, and it has the same access as the other address. When you close the port, the name is free again. When the sandbox ends, it stays with your organization for 30 days: until you take away the DNS, what answers there would look like yours. Take it away when you stop using the name. In the panel, **Open a port → Use a name of yours**.
 
 If the proxy is yours, send all of those names to the panel with their `Host`. With Caddy, `on_demand_tls` can ask `http://<panel>/api/sandbox-domains/ask` before it makes a certificate: the panel says yes only for a port that is open.
 

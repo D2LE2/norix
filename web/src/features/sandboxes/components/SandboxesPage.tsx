@@ -16,7 +16,7 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { MaturityTag, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { sessionStore } from '../../auth/services/session'
 import { listProjects } from '../../projects/services/projects-api'
-import { stateOf, templateLabel, timeLeft } from '../lib/sandbox'
+import { stateOf, templateName, timeLeft } from '../lib/sandbox'
 import { listAgents, listSandboxes } from '../services/sandboxes-api'
 import { SandboxForm } from './SandboxForm'
 
@@ -83,7 +83,7 @@ export function SandboxesPage() {
                         <span className="nx-tile" aria-hidden>{item.agent ? <Bot /> : <SquareTerminal />}</span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="block group-hover:underline">{item.name}</span>
-                          <span className="block text-xs font-normal text-fg-dim">{[item.agent ? data.agents[item.agent] ?? item.agent : t(templateLabel(item.template)), data.projects.find((project) => project.id === item.projectId)?.name].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-xs font-normal text-fg-dim">{[item.agent ? data.agents[item.agent] ?? item.agent : templateName(t, item.template), data.projects.find((project) => project.id === item.projectId)?.name].filter(Boolean).join(' · ')}</span>
                         </span>
                       </Link>
                     </td>

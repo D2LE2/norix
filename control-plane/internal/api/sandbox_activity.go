@@ -29,7 +29,7 @@ func (service SandboxService) ListSandboxEvents(ctx context.Context, request *pa
 	if err != nil {
 		return nil, sandboxError("list the events", err)
 	}
-	out := &paasv1.ListSandboxEventsResponse{}
+	out := &paasv1.ListSandboxEventsResponse{Days: int32(db.SandboxHistory())}
 	for _, it := range events {
 		out.Events = append(out.Events, &paasv1.SandboxEvent{Id: it.ID, Kind: it.Kind, Detail: it.Detail, CreatedAt: it.CreatedAt.Unix()})
 	}

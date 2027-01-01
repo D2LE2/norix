@@ -5820,8 +5820,10 @@ func (x *ListSandboxEventsRequest) GetLimit() int32 {
 }
 
 type ListSandboxEventsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Events        []*SandboxEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Events []*SandboxEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// How many days they stay.
+	Days          int32 `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5861,6 +5863,13 @@ func (x *ListSandboxEventsResponse) GetEvents() []*SandboxEvent {
 		return x.Events
 	}
 	return nil
+}
+
+func (x *ListSandboxEventsResponse) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
 }
 
 // Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.
@@ -8074,9 +8083,10 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x18ListSandboxEventsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"E\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"Y\n" +
 	"\x19ListSandboxEventsResponse\x12(\n" +
-	"\x06events\x18\x01 \x03(\v2\x10.v1.SandboxEventR\x06events\"\xc1\x01\n" +
+	"\x06events\x18\x01 \x03(\v2\x10.v1.SandboxEventR\x06events\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\"\xc1\x01\n" +
 	"\x12SandboxDestination\x12\x0e\n" +
 	"\x02to\x18\x01 \x01(\tR\x02to\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x18\n" +

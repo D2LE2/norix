@@ -356,7 +356,7 @@ func GCExpiredSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			UPDATE sandboxes SET state = 'expired', secrets = '{}', credential_values = '{}', pool_ready = FALSE, updated_at = NOW()
 			WHERE state = ANY($1) AND expires_at < NOW()`, sandboxesThatMove(SandboxExpired))
 		count = tag.RowsAffected()
-		_, err2 := tx.Exec(ctx, `DELETE FROM sandboxes WHERE state IN ('expired', 'deleted') AND updated_at < NOW() - make_interval(days => $1)`, sandboxHistory())
+		_, err2 := tx.Exec(ctx, `DELETE FROM sandboxes WHERE state IN ('expired', 'deleted') AND updated_at < NOW() - make_interval(days => $1)`, SandboxHistory())
 		_, err3 := tx.Exec(ctx, `DELETE FROM sandbox_domains WHERE freed_at < NOW() - make_interval(days => $1)`, domainStays)
 		return errors.Join(err, err2, err3)
 	})

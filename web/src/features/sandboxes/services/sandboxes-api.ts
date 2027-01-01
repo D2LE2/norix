@@ -7,13 +7,19 @@ import {
   DestroySandboxRequestSchema,
   ExposeSandboxPortRequestSchema,
   ExtendSandboxRequestSchema,
+  ForkSandboxRequestSchema,
+  GetSandboxMetricsRequestSchema,
   GetSandboxPlaceRequestSchema,
   GetSandboxRequestSchema,
   ListSandboxAgentsRequestSchema,
+  ListSandboxDestinationsRequestSchema,
   ListSandboxesRequestSchema,
+  ListSandboxEventsRequestSchema,
   ListSandboxFilesRequestSchema,
+  PauseSandboxRequestSchema,
   SandboxState,
   SetSandboxEgressRequestSchema,
+  SnapshotSandboxRequestSchema,
   StartSandboxRequestSchema,
   StopSandboxRequestSchema,
   type Sandbox,
@@ -46,11 +52,18 @@ export const getPlace = (input: MessageInitShape<typeof GetSandboxPlaceRequestSc
 export const listAgents = async () => (await sandboxClient.listSandboxAgents(create(ListSandboxAgentsRequestSchema))).agents
 export const startSandbox = (id: string) => sandboxClient.startSandbox(create(StartSandboxRequestSchema, { id }))
 export const stopSandbox = (id: string) => sandboxClient.stopSandbox(create(StopSandboxRequestSchema, { id }))
+export const pauseSandbox = (id: string) => sandboxClient.pauseSandbox(create(PauseSandboxRequestSchema, { id }))
+/** They answer when the copies are made: it can take minutes. */
+export const copySandbox = (input: MessageInitShape<typeof SnapshotSandboxRequestSchema>) => sandboxClient.snapshotSandbox(create(SnapshotSandboxRequestSchema, input))
+export const forkSandbox = (input: MessageInitShape<typeof ForkSandboxRequestSchema>) => sandboxClient.forkSandbox(create(ForkSandboxRequestSchema, input))
+export const getMetrics = async (id: string) => (await sandboxClient.getSandboxMetrics(create(GetSandboxMetricsRequestSchema, { id }))).metrics
+export const listEvents = (id: string) => sandboxClient.listSandboxEvents(create(ListSandboxEventsRequestSchema, { id, limit: 500 }))
+export const listDestinations = async (id: string) => (await sandboxClient.listSandboxDestinations(create(ListSandboxDestinationsRequestSchema, { id }))).destinations
 export const extendSandbox = (id: string, ttlSeconds: number) => sandboxClient.extendSandbox(create(ExtendSandboxRequestSchema, { id, ttlSeconds }))
 export const destroySandbox = (id: string) => sandboxClient.destroySandbox(create(DestroySandboxRequestSchema, { id }))
 /** It answers when the node has the new rules. */
 export const setEgress = (id: string, egressMode: string, egressAllow: string[]) => sandboxClient.setSandboxEgress(create(SetSandboxEgressRequestSchema, { id, egressMode, egressAllow }))
-export const openPort = async (id: string, port: number, access: string) => (await sandboxClient.exposeSandboxPort(create(ExposeSandboxPortRequestSchema, { id, port, access }))).port
+export const openPort = async (id: string, port: number, access: string, domain: string) => (await sandboxClient.exposeSandboxPort(create(ExposeSandboxPortRequestSchema, { id, port, access, domain }))).port
 export const closePort = (id: string, port: number) => sandboxClient.closeSandboxPort(create(CloseSandboxPortRequestSchema, { id, port }))
 export const listFiles = (id: string, path: string) => sandboxClient.listSandboxFiles(create(ListSandboxFilesRequestSchema, { id, path }))
 export const deleteFile = (id: string, path: string, recursive: boolean) => sandboxClient.deleteSandboxFile(create(DeleteSandboxFileRequestSchema, { id, path, recursive }))

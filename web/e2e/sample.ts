@@ -145,6 +145,14 @@ const RPC: Record<string, unknown> = {
   },
 'SandboxService/ListSandboxes': { available: true, sandboxes: SANDBOXES },
   'SandboxService/GetSandbox': { sandbox: SANDBOXES[0], portsAvailable: true },
+  'SandboxService/GetSandboxMetrics': { metrics: { cpuPercent: 38.2, memoryBytes: String(312 * 1048576), diskBytes: String(1900 * 1048576), sentBytes: '48200', receivedBytes: String(21 * 1048576) } },
+  'SandboxService/ListSandboxEvents': { days: 30, events: [
+    { id: '5', kind: 'command', detail: 'python: exit 0', createdAt: String(seconds(-2)) }, { id: '4', kind: 'command', detail: 'pytest: exit 1', createdAt: String(seconds(-6)) },
+    { id: '3', kind: 'signal', detail: 'scan: it tried 400 different destinations in a minute', createdAt: String(seconds(-9)) }, { id: '2', kind: 'running', createdAt: String(seconds(-18)) }, { id: '1', kind: 'creating', createdAt: String(seconds(-19)) },
+  ] },
+  'SandboxService/ListSandboxDestinations': { destinations: [
+    { to: 'pypi.org', port: 443, allowed: true, attempts: '12', sentBytes: '48200', lastAt: String(seconds(-5)) }, { to: 'a-tracker-with-a-very-long-name.telemetry.example.com', port: 443, attempts: '1', lastAt: String(seconds(-7)) },
+  ] },
   'SandboxService/GetSandboxPlace': { nodeName: 'fra-1', tier: 'gvisor' },
   'SandboxService/ListSandboxAgents': { agents: [
     { id: 'aider', name: 'Aider', version: '0.86.2', license: 'Apache-2.0', about: { en: 'Edits the files of a Git repository with you, and commits each change.', es: 'Edita contigo los archivos de un repositorio de Git y guarda cada cambio.' }, providers: [{ name: 'OpenAI', secret: 'OPENAI_API_KEY' }, { name: 'Anthropic', secret: 'ANTHROPIC_API_KEY' }] },
@@ -174,7 +182,7 @@ export const PAGES = {
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
-  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */

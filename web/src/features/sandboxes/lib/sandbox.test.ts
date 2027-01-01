@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { above, inside, lines, nameOf, parseSecrets, templateLabel, timeLeft } from './sandbox.ts'
+import { above, eventText, inside, lines, nameOf, parseSecrets, templateName, timeLeft } from './sandbox.ts'
 
 const now = 1_800_000_000_000
 const left = (seconds: number) => timeLeft(BigInt(now / 1000 + seconds), now)
@@ -13,9 +13,25 @@ test('the time left uses the biggest unit that fits', () => {
   assert.deepEqual(left(7 * 86_400), { key: 'sandboxes.leftDays2', n: 7 })
 })
 
-test('a template of the CLI that has no name of its own is an empty one', () => {
-  assert.equal(templateLabel('python'), 'sandboxes.python')
-  assert.equal(templateLabel('container'), 'sandboxes.blank')
+const t = (key: string, values?: Record<string, string | number>) => [key, ...Object.values(values ?? {})].join(' ')
+
+test('a template of the CLI that has no name of its own is an empty one, and one of yours has its name', () => {
+  assert.equal(templateName(t, 'python'), 'sandboxes.python')
+  assert.equal(templateName(t, 'container'), 'sandboxes.blank')
+  assert.equal(templateName(t, 'tools@2'), 'tools@2')
+})
+
+test('what happened, in words', () => {
+  const say = (kind: string, detail = '') => eventText(t, (cause) => `<${String(cause)}>`, { kind, detail })
+  assert.equal(say('command', 'python: exit 0'), 'sandboxes.activity.ran python')
+  assert.equal(say('command', 'a: b: exit 3'), 'sandboxes.activity.ranCode a: b 3')
+  assert.equal(say('command', 'sleep: it reached its limit of time'), 'sandboxes.activity.ranLong sleep')
+  assert.equal(say('signal', 'scan: it tried 400 different destinations in a minute'), 'sandboxes.activity.scan')
+  assert.equal(say('signal', 'new: something'), 'new: something')
+  assert.equal(say('paused'), 'sandboxes.state.paused')
+  assert.equal(say('pausing', 'nobody used it'), 'sandboxes.state.pausing: sandboxes.activity.idle')
+  assert.equal(say('failed', 'it wrote more than its disk'), 'sandboxes.state.failed: <it wrote more than its disk>')
+  assert.equal(say('other'), 'other')
 })
 
 test('what a person writes in several lines', () => {
