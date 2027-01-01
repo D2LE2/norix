@@ -124,6 +124,14 @@
 
 - **The output of a short command in a micro-VM is not lost when the server is very busy** (#808): the command ended well and with an empty output, because nobody had had time to read it.
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
+- **A backup of a volume is of one instant** (#798). Before, an app that wrote during the backup could leave a database such as SQLite that could not be opened, and the backup looked good. Now an app with up to 1 GB stops for a moment while its files are copied. Update the agents, and make a new backup.
+- **Each service of the catalog comes back from a backup with its data** (#798), and a test checks it every night. It found these:
+  - Flowise kept its files outside of its volume, so they were lost with each update.
+  - The installation of Gitea could not be finished. If you have it, delete its variable `GITEA__security__INSTALL_LOCK` and deploy it again.
+  - Nextcloud made a user of its own in PostgreSQL, which is not in the backups, so it could not enter after a restore in a new server.
+  - In Ghost without an email server, nobody could enter a second time.
+  - Metabase never ended its first start: Java used a quarter of its memory, and it needs more. If you have it, add the variable `JAVA_OPTS` with `-XX:MaxRAMPercentage=55` and deploy it again.
+  - A service could start before its new database answered, and some of them ended there as a failed deploy: Ghost, for example. Now the service waits, and a database is `ready` only when it answers. Update the agents.
 - **Many micro-VMs at once on a rented server of Amazon do not end by themselves** (#802). When one moved from a processor to another, the processor could refuse to go on with it. There, each one now stays in its own. Other servers do not change. Tried in CI, on the machines of Amazon that it has.
 - With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.

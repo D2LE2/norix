@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::Duration;
 use tracing::warn;
 
 use crate::client::{DesiredManagedDatabase, ObservedManagedDatabase};
@@ -140,7 +141,7 @@ impl Runtime {
             }
             return Ok(ObservedManagedDatabase {
                 id: desired.id.clone(),
-                status: "ready".into(),
+                status: self.database_status(&name, &cid).await,
                 container_id: cid,
                 message,
                 host_port: desired.host_port,
@@ -163,18 +164,49 @@ impl Runtime {
             bail!("docker run managed db failed: {}", out.trim());
         }
         let cid = out.trim().chars().take(64).collect::<String>();
-        // Brief wait so engines can accept connections before we mark ready.
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        // Some are ready this fast. For the others, the next heartbeat looks again.
+        tokio::time::sleep(Duration::from_secs(2)).await;
         Ok(ObservedManagedDatabase {
             id: desired.id.clone(),
-            status: "ready".into(),
+            status: self.database_status(&name, &cid).await,
             container_id: cid,
             message: String::new(),
             host_port: desired.host_port,
             ..Default::default()
         })
     }
+
+    /// The first start of MySQL takes half a minute. An app that starts before it answers can end, and
+    /// then it is a failed deploy (#798). Each container is asked only until it answers once.
+    async fn database_status(&self, name: &str, id: &str) -> String {
+        static ANSWERED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+        let known = |add: bool| {
+            let mut answered = ANSWERED.lock().unwrap_or_else(|error| error.into_inner());
+            let answered = answered.get_or_insert_default();
+            if add {
+                answered.insert(id.to_string());
+            }
+            answered.contains(id)
+        };
+        if known(false) {
+            return "ready".into();
+        }
+        let args = ["exec", name, "sh", "-c", ANSWERS].map(String::from);
+        let asked = tokio::time::timeout(Duration::from_secs(5), self.engine_capture(&args, None));
+        if !matches!(asked.await, Ok(Ok((true, _)))) {
+            return "provisioning".into();
+        }
+        known(true);
+        "ready".into()
+    }
 }
+
+/// By TCP: while they prepare their data, these images run a server that only listens on a socket.
+const ANSWERS: &str = r#"if [ -n "$POSTGRES_USER" ]; then exec pg_isready -q -h 127.0.0.1
+elif [ -n "$MYSQL_USER" ]; then
+  client=mysql; command -v mariadb >/dev/null && client=mariadb
+  MYSQL_PWD="$MYSQL_PASSWORD" exec $client -h 127.0.0.1 -u"$MYSQL_USER" -e 'select 1' "$MYSQL_DATABASE"
+else redis-cli -h 127.0.0.1 ping | grep -q PONG; fi"#;
 
 pub(crate) fn network_of(desired: &DesiredManagedDatabase) -> Result<String> {
     match desired.network_name.trim() {
