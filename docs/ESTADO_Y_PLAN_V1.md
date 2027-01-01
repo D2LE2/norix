@@ -22,7 +22,7 @@ Norix está en **versión candidata**: el camino normal funciona y está probado
 | Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** ([#476](https://github.com/D2LE2/norix/issues/476)) |
 | Sandboxes (beta) | En una micro-VM, en gVisor o en un contenedor, con las mismas pruebas de ataque en los tres ([modelo de amenazas](./threat-model-sandboxes.md)) |
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
-| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 118 MiB ([medición](./user/es/footprint.md)) |
+| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 124 MiB ([medición](./user/es/footprint.md)) |
 
 ### Qué falta para la v1.0.0
 

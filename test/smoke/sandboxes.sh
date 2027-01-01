@@ -352,7 +352,8 @@ until_is 0 there
 SECOND_PORT=$((CP_PORT + 1))
 start_cp "$SECOND_PORT"
 on_second() { env NORIX_API="http://127.0.0.1:$SECOND_PORT" "$NORIX_CLI_BIN" sandbox "$@"; }
-created() { on_second create --project "$NORIX_SANDBOX_PROJECT" --name both --memory-mb 128 >/dev/null 2>&1 && echo yes; }
+# Only a node takes one with a variable: without it, this would end up in Docker of the panel.
+created() { on_second create --project "$NORIX_SANDBOX_PROJECT" --name both --memory-mb 128 --env ON=node >/dev/null 2>&1 && echo yes; }
 until_is yes created
 on_second exec --id both -- sh -c 'echo kept >/root/file; sync'
 on_second cp "$WORK/big" both:/root/big || fail "send a file through the second panel"
