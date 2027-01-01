@@ -46,7 +46,10 @@ struct State {
     /// Who looks. 0: nobody.
     viewer: u64,
     viewers: u64,
-    readers: usize,
+    /// What is still read, to ask whether something is left in it.
+    readers: Vec<RawFd>,
+    /// The ones that have a part in the hand.
+    busy: usize,
     wrote: Option<Instant>,
     code: Option<i32>,
     ended: Option<Instant>,
@@ -90,11 +93,11 @@ impl Running {
                 ended: Some(Instant::now()),
                 ..State::default()
             }),
-            ..Self::new(program, 0, None, 0)
+            ..Self::new(program, 0, None, Vec::new())
         }
     }
 
-    fn new(program: Program, pid: i32, input: Option<File>, readers: usize) -> Self {
+    fn new(program: Program, pid: i32, input: Option<File>, readers: Vec<RawFd>) -> Self {
         Self {
             pid,
             keep: program.keep,
@@ -154,7 +157,8 @@ impl Running {
     }
 
     /// Waits for the next part of the output, or for the end. A program that it left behind can have the same
-    /// output open for ever, so after its end only what comes at once counts.
+    /// output open for ever, so after its end only what comes at once counts, and what is already there: with a
+    /// busy processor, nobody had time to read it yet.
     pub fn next(&self, viewer: u64) -> Event {
         const QUIET: Duration = Duration::from_millis(100);
         let mut state = lock(&self.state);
@@ -182,10 +186,11 @@ impl Running {
             let mut wait = Duration::from_secs(3600);
             if let (Some(code), Some(ended)) = (state.code, state.ended) {
                 let last = state.wrote.map_or(ended, |wrote| wrote.max(ended));
-                if state.readers == 0 || last.elapsed() >= QUIET {
+                let left = || state.busy > 0 || state.readers.iter().any(|fd| has_data(*fd));
+                if state.readers.is_empty() || last.elapsed() >= QUIET && !left() {
                     return Event::Ended(code);
                 }
-                wait = QUIET - last.elapsed().min(QUIET);
+                wait = QUIET.saturating_sub(last.elapsed()).max(QUIET / 10);
             }
             state = self
                 .changed
@@ -248,6 +253,11 @@ fn entry(fd: RawFd, events: libc::c_short) -> libc::pollfd {
         events,
         revents: 0,
     }
+}
+
+fn has_data(fd: RawFd) -> bool {
+    let mut one = entry(fd, libc::POLLIN);
+    unsafe { libc::poll(&mut one, 1, 0) > 0 && one.revents & libc::POLLIN != 0 }
 }
 
 fn set_size(fd: RawFd, rows: u16, columns: u16) {
@@ -479,26 +489,36 @@ impl Table {
         if let Some(input) = &input {
             unsafe { libc::fcntl(input.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
         }
-        let count = readers.len();
-        let running = Arc::new(Running::new(program, child.id() as i32, input, count));
+        let open = readers.iter().map(|(_, from)| from.as_raw_fd()).collect();
+        let running = Arc::new(Running::new(program, child.id() as i32, input, open));
         for (kind, mut from) in readers {
             let running = Arc::clone(&running);
             crate::thread(move || {
                 let mut buffer = vec![0; PART];
                 loop {
-                    match from.read(&mut buffer) {
-                        Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                        // A terminal is the same file for its input, that does not wait.
-                        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            let mut one = entry(from.as_raw_fd(), libc::POLLIN);
-                            unsafe { libc::poll(&mut one, 1, -1) };
-                        }
-                        Ok(count @ 1..) => running.wrote(kind, &buffer[..count]),
+                    let mut one = entry(from.as_raw_fd(), libc::POLLIN);
+                    if unsafe { libc::poll(&mut one, 1, -1) } < 0 {
+                        continue;
+                    }
+                    lock(&running.state).busy += 1;
+                    let read = from.read(&mut buffer);
+                    if let Ok(count @ 1..) = read {
+                        running.wrote(kind, &buffer[..count]);
+                    }
+                    lock(&running.state).busy -= 1;
+                    match read {
+                        Ok(1..) => {}
+                        Err(error)
+                            if matches!(
+                                error.kind(),
+                                io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
+                            ) => {}
                         // A terminal ends with an error when nobody has it open.
                         _ => break,
                     }
                 }
-                lock(&running.state).readers -= 1;
+                let fd = from.as_raw_fd();
+                lock(&running.state).readers.retain(|one| *one != fd);
                 running.changed.notify_all();
             });
         }
@@ -617,6 +637,35 @@ pub fn c_string(text: &str) -> io::Result<CString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The program ended, and the processor had no time yet for who reads its output.
+    #[test]
+    fn the_last_output_is_not_lost_with_a_busy_processor() {
+        let (from, mut to) = io::pipe().unwrap();
+        to.write_all(b"late").unwrap();
+        let open = vec![from.as_raw_fd()];
+        let one = Arc::new(Running::new(Program::default(), 1, None, open));
+        {
+            let mut state = lock(&one.state);
+            (state.code, state.ended) = (Some(0), Some(Instant::now()));
+        }
+        let viewer = one.look(0);
+        let reader = Arc::clone(&one);
+        let late = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            lock(&reader.state).busy += 1;
+            let mut buffer = [0; 4];
+            (&from).read_exact(&mut buffer).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            reader.wrote(norix_guest::DATA, &buffer);
+            lock(&reader.state).busy -= 1;
+            from
+        });
+        assert!(matches!(one.next(viewer), Event::Output(_, data) if data == b"late"));
+        // `to` is still open, as by a program that the first one left behind.
+        assert!(matches!(one.next(viewer), Event::Ended(0)));
+        drop((late.join(), to));
+    }
 
     #[test]
     fn the_user_of_an_image() {
