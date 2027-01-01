@@ -38,6 +38,17 @@ func TestSandboxActivity(t *testing.T) {
 	a, b := seed("a"), seed("b")
 	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, "running", ""))
 
+	// Its micro-VM ended by itself: everybody sees it, and it is not a new one (#802).
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, db.SandboxRestarting, "its micro-VM ended by itself"))
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, "running", "")) // Of before.
+	if item, err := db.GetSandbox(ctx, pools.app, a.org, a.sandbox); err != nil || item.State != "creating" || item.Generation != 2 || item.StateMessage != "its micro-VM ended by itself" {
+		t.Errorf("one that starts again: %+v %v", item, err)
+	}
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 2, "running", ""))
+	if item, _ := db.GetSandbox(ctx, pools.app, a.org, a.sandbox); item.State != "running" || item.StateMessage != "" {
+		t.Errorf("one that started again: %+v", item)
+	}
+
 	save := func(use db.SandboxUse) []string {
 		t.Helper()
 		stopped, err := db.SaveSandboxUse(ctx, pools.app, a.org, a.node, use)

@@ -900,6 +900,9 @@ impl Sandboxes {
             if item.identity {
                 (crate::identity::prepare(&item.id).await).context("its identity")?;
             }
+            if let Some(why) = self.vms.ended(&item.id).await {
+                self.report(item, "restarting", why);
+            }
             let place = match &network {
                 Some(network) => Some((network.as_ref(), network.address(&item.id).await?)),
                 None => None,
@@ -1114,6 +1117,14 @@ impl Sandboxes {
                 self.end(item, name, problem).await;
             }
             self.tell_use(using).await;
+        }
+    }
+
+    /// Something failed in this sandbox. If its micro-VM ended, it starts again now, and not with the next look.
+    pub(crate) async fn look_again(self: &Arc<Self>, id: &str) {
+        let item = self.list.lock().await.get(id).cloned();
+        if let Some(item) = item.filter(|item| item.want == "run" && item.tier == MICROVM) {
+            self.watch_vm(&item).await;
         }
     }
 

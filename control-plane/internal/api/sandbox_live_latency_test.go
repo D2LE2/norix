@@ -73,6 +73,18 @@ func TestLiveSandboxLatency(t *testing.T) {
 			say(how, all)
 		}
 		one("blank") // The image.
+		if rounds, _ := strconv.Atoi(os.Getenv("NORIX_LAB_ROUNDS")); rounds > 0 {
+			id := s.do("BuildSandboxTemplate", with(object{"name": name, "steps": []string{"true"}, "egressMode": "deny"}))["template"].(object)["id"]
+			for s.do("GetSandboxTemplate", object{"id": id})["template"].(object)["state"] == "building" {
+				time.Sleep(300 * time.Millisecond)
+			}
+			for n := range rounds {
+				fmt.Println("round", n, time.Now().UTC().Format(time.TimeOnly))
+				s.many(file, with(object{"template": name}))
+				time.Sleep(25 * time.Second) // The limit of requests in a minute.
+			}
+			return
+		}
 		measure("cold", "blank", func() {})
 
 		id := s.do("BuildSandboxTemplate", with(object{"name": name, "steps": []string{"true"}, "egressMode": "deny"}))["template"].(object)["id"]

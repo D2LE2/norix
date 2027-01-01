@@ -46,7 +46,7 @@ const STOP_TIME: Duration = Duration::from_secs(5);
 pub(crate) const WRITE_TIME: Duration = Duration::from_secs(120);
 /// The only folder that the hypervisor can change. Root never trusts what is there.
 pub(crate) const RUN: &str = "run";
-/// In the folder of one that got its volumes, its network and its identity.
+/// In the folder of one that got its volumes, its network and its identity, until somebody stops it.
 const MET: &str = "met";
 /// In the folder of one with volumes.
 const WITH_VOLUMES: &str = "volumes";
@@ -221,6 +221,17 @@ fn version_of(text: &str) -> Option<u32> {
     version.split('.').next()?.parse().ok()
 }
 
+/// Without its socket, or with one that nobody reads, there is no hypervisor.
+fn silent(error: std::io::Error) -> anyhow::Error {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound};
+    match error.kind() {
+        NotFound | ConnectionRefused => {
+            anyhow!("the micro-VM does not answer: it is starting, or it ended")
+        }
+        _ => error.into(),
+    }
+}
+
 /// A socket of the hypervisor. Its folder is of the hypervisor, and somebody who controls it can leave a link there
 /// to the socket of another sandbox: this one is only its own. The path works while the file is open.
 pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)> {
@@ -234,8 +245,8 @@ pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)>
         let path = format!("/proc/self/fd/{}", file.as_raw_fd());
         std::io::Result::Ok((file, PathBuf::from(path)))
     };
-    let (folder, path) = open(&dir.join(RUN), libc::O_DIRECTORY)?;
-    let (file, path) = open(&path.join(name), 0)?;
+    let (folder, path) = open(&dir.join(RUN), libc::O_DIRECTORY).map_err(silent)?;
+    let (file, path) = open(&path.join(name), 0).map_err(silent)?;
     let about = file.metadata()?;
     ensure!(
         about.file_type().is_socket() && about.uid() == folder.metadata()?.uid(),
@@ -254,7 +265,7 @@ impl Call {
     async fn start(dir: &Path, request: &Request) -> Result<Self> {
         let connect = async {
             let (_open, path) = socket(dir, "vsock")?;
-            let mut socket = UnixStream::connect(path).await?;
+            let mut socket = UnixStream::connect(path).await.map_err(silent)?;
             let hello = format!("CONNECT {}\n", norix_guest::PORT);
             socket.write_all(hello.as_bytes()).await?;
             let (read, write) = socket.into_split();
@@ -911,15 +922,27 @@ impl Vms {
         }
     }
 
+    /// Why one that nobody stopped is not running any more, for a person (#802).
+    pub(crate) async fn ended(&self, id: &str) -> Option<String> {
+        if !self.folder(id).join(MET).exists() {
+            return None;
+        }
+        // Since the server started.
+        let args = ["-b", "-u", &unit(id), "-n", "15", "-o", "cat", "--no-pager"];
+        let log = clean(
+            &run("journalctl", &args, None, true)
+                .await
+                .unwrap_or_default(),
+        );
+        warn!(id, %log, "a micro-VM ended by itself");
+        Some(why_it_ended(&log).into())
+    }
+
     /// The last lines of its console.
     async fn last_words(&self, id: &str) -> String {
         let args = ["-u", &unit(id), "-n", "15", "-o", "cat", "--no-pager"];
         let text = run("journalctl", &args, None, true).await;
-        let text = text.unwrap_or_default();
-        text.lines()
-            .map(|line| line.chars().filter(|c| !c.is_control()).take(200).collect())
-            .collect::<Vec<String>>()
-            .join(" | ")
+        clean(&text.unwrap_or_default())
     }
 
     /// Its programs end, and its files stay.
@@ -959,6 +982,7 @@ impl Vms {
 
     /// At once.
     pub(crate) async fn halt(&self, id: &str) {
+        let _ = std::fs::remove_file(self.folder(id).join(MET));
         let _ = run("systemctl", &["kill", "-s", "KILL", &unit(id)], None, true).await;
         let _ = run("systemctl", &["stop", &unit(id)], None, true).await;
         let _ = run("ip", &["link", "delete", &tap(id)], None, true).await;
@@ -1170,6 +1194,25 @@ impl Vms {
     }
 }
 
+/// The console of a guest, in one line.
+fn clean(text: &str) -> String {
+    text.lines()
+        .map(|line| line.chars().filter(|c| !c.is_control()).take(200).collect())
+        .collect::<Vec<String>>()
+        .join(" | ")
+}
+
+/// Its own programs can write in the console, so this is only to explain it.
+fn why_it_ended(log: &str) -> &'static str {
+    if log.contains("result 'oom-kill'") {
+        "its micro-VM used more memory than it can, and it starts again"
+    } else if log.contains("norix-vm-") {
+        "its micro-VM ended by itself, and it starts again"
+    } else {
+        "the server started again, and the sandbox too"
+    }
+}
+
 /// The files of a container that never ran, in a disk.
 async fn make_disk(container: &str, work: &Path) -> Result<()> {
     let (tar, files, disk) = (work.join("tar"), work.join("files"), work.join("disk"));
@@ -1263,6 +1306,11 @@ mod tests {
         let listen = tokio::net::UnixListener::bind(other.join(RUN).join("vsock")).unwrap();
         std::os::unix::fs::symlink("../../other/run/vsock", one.join(RUN).join("vsock")).unwrap();
         assert!(socket(&one, "vsock").is_err());
+        let missing = socket(&one, "nothing").unwrap_err();
+        assert_eq!(
+            format!("{missing:#}"),
+            "the micro-VM does not answer: it is starting, or it ended"
+        );
         let short = Duration::from_millis(200);
         assert!(ask(&one, &Request::Hello, short).await.is_err());
         assert!(timeout(short, listen.accept()).await.is_err());
@@ -1271,6 +1319,15 @@ mod tests {
         let (gone, came) = tokio::join!(UnixStream::connect(path), listen.accept());
         assert!(gone.is_ok() && came.is_ok());
         std::fs::remove_dir_all(all).unwrap();
+    }
+
+    #[test]
+    fn why_a_micro_vm_ended() {
+        let killed = clean("hello\nnorix-vm-a.service: Main process exited, code=killed\n");
+        assert!(why_it_ended(&killed).contains("by itself"));
+        let memory = clean("norix-vm-a.service: Failed with result 'oom-kill'.");
+        assert!(why_it_ended(&memory).contains("memory"));
+        assert!(why_it_ended(&clean("-- No entries --")).contains("the server"));
     }
 
     #[test]

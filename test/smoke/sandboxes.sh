@@ -161,7 +161,13 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
 # Another session: each one has its own limit of requests in a minute.
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
-(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
+(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 50m ${GO_TEST_ARGS:-}) || LAB_BAD=1
+echo "=== vendor $(cat /sys/class/dmi/id/sys_vendor) $(nproc) $(uname -r)"; echo "=== ended by themselves: $(grep -ac 'ended by itself' "$WORK/agent.log")"
+grep -a 'ended by itself\|did not start' "$WORK/agent.log" | head -20 | sed 's/\x1b\[[0-9;]*m//g'
+for id in $(grep -a 'ended by itself' "$WORK/agent.log" | sed 's/\x1b\[[0-9;]*m//g' | grep -o 'id="[^"]*"' | cut -d'"' -f2 | head -5); do echo "=== $id"; journalctl -u "norix-vm-$id" --no-pager -o short-precise | tail -60; done
+echo "=== kernel"; journalctl -k --no-pager | tail -40
+[[ -z "${LAB_BAD:-}" ]] || fail "the tests failed"
+exit 0
 
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
@@ -332,7 +338,9 @@ if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
   log "a program in the background goes on without the agent"
   # As when the server starts again: the hypervisor is gone.
   systemctl kill -s KILL "norix-vm-$ID"
+  ! cli exec --id stays -- true >"$WORK/ended" 2>&1 && ! grep -q 'os error' "$WORK/ended" || fail "a command without its micro-VM: $(cat "$WORK/ended")"
   until_is kept run 'cat /root/file'
+  [[ "$(sql "select count(*) from sandbox_events where sandbox_id='$ID' and kind='creating' and detail like 'its micro-VM ended by itself%'")" == 1 ]] || fail "nobody knows that it ended: $(sql "select kind, detail from sandbox_events where sandbox_id='$ID'")"
   log "a micro-VM that was lost starts again with its files"
   # The agent ends in the middle of something (#794): nothing stays frozen, or half done.
   run 'head -c 80000000 /dev/urandom >/root/large; echo before >/root/state; sync' >/dev/null
