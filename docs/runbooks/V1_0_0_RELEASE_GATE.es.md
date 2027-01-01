@@ -46,7 +46,7 @@ Nadie de fuera del proyecto ha revisado la seguridad. El README lo dice.
 
 | Criterio | Evidencia | Estado |
 |---|---|---|
-| Un comando corre en un nodo, en gVisor, desde el panel, la API, la CLI, los dos SDK y el MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | lista |
+| Un comando corre en un nodo, en gVisor, desde el panel, la API, la CLI, los dos SDK y el MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), job *Sandboxes in containers and gVisor*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | lista |
 | Nunca menos aislamiento del pedido | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | lista |
 | Sin permiso: ni internet, ni panel, ni nodos, ni otros sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | lista |
 | Código hostil, en CI, en contenedor, gVisor y micro-VM | `TestLiveHostile…`, [modelo de amenazas](../threat-model-sandboxes.es.md) | lista |
@@ -106,6 +106,7 @@ Multi-node E2E (#37)
 Patroni failover (#52)
 PostgreSQL migrations and RLS
 Railpack example builds (#18)
+Sandboxes in containers and gVisor (#389)
 Sandboxes in micro-VMs (#391)
 Screenshots of every page (#601)
 SDKs of the sandboxes (#416)

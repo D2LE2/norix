@@ -46,7 +46,7 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), job *Multi-node E2E*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
+| A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/52962115205), job *Sandboxes in containers and gVisor*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | Never less isolation than was asked | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | ready |
 | Without permission: no internet, panel, nodes or other sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | ready |
 | Hostile code, in CI, in a container, gVisor and a micro-VM | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md) | ready |
@@ -106,6 +106,7 @@ Multi-node E2E (#37)
 Patroni failover (#52)
 PostgreSQL migrations and RLS
 Railpack example builds (#18)
+Sandboxes in containers and gVisor (#389)
 Sandboxes in micro-VMs (#391)
 Screenshots of every page (#601)
 SDKs of the sandboxes (#416)
