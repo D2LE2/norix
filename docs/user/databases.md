@@ -1,6 +1,6 @@
 # Databases
 
-**Databases** manages **app database instances** (PostgreSQL, MySQL, MariaDB, Redis) that Norix runs as containers on a worker node.
+**Databases** manages **app database instances** (PostgreSQL, MySQL, MariaDB, Redis) that Norix runs as containers on a worker node. CI does the whole cycle with the four engines on amd64 and on arm64.
 
 ## Create
 

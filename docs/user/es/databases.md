@@ -1,6 +1,6 @@
 # Bases de datos
 
-**Databases** gestiona instancias de **bases de datos de app** (PostgreSQL, MySQL, MariaDB, Redis) que Norix ejecuta como contenedores en un worker.
+**Databases** gestiona instancias de **bases de datos de app** (PostgreSQL, MySQL, MariaDB, Redis) que Norix ejecuta como contenedores en un worker. La CI hace el ciclo completo con los cuatro motores en amd64 y en arm64.
 
 ## Crear
 
