@@ -131,6 +131,17 @@ func TestSandboxPolicies(t *testing.T) {
 		t.Errorf("a rule without exceptions: %q", no)
 	}
 
+	// Without internet: the one that asks for nothing can be created, and the one that asks for an address cannot.
+	set(db.SandboxPolicy{EgressMode: "deny"})
+	closed := db.SandboxAsk{ProjectID: shop, Template: "python", EgressMode: "restricted"}
+	if no := check(closed); no != "" {
+		t.Errorf("without internet: %q", no)
+	}
+	closed.EgressAllow = []string{"pypi.org:443"}
+	if no := check(closed); !strings.Contains(no, "deny at most") {
+		t.Errorf("an address, without internet: %q", no)
+	}
+
 	set(db.SandboxPolicy{})
 	set(db.SandboxPolicy{ProjectID: lab})
 	if left, _ := db.ListSandboxPolicies(ctx, pools.app, org); len(left) != 0 {

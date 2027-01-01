@@ -166,6 +166,13 @@ const RPC: Record<string, unknown> = {
   ] },
   'SandboxService/ListSandboxVolumes': { volumes: [volume('v1', 'data', { usedBy: 'try-script' }), volume('v2', 'old'), volume('v3', 'models', { tier: 'microvm', sizeMb: 20480 })] },
   'SandboxService/ListSandboxPolicies': {},
+  'SandboxService/ListSandboxApprovals': { approvals: [
+    { id: 'ap1', projectId: 'p1', email: 'luis@example.com', wants: 'python, require-gvisor, internet open', state: 'pending', createdAt: String(seconds(-5)) },
+    { id: 'ap2', projectId: 'p2', email: 'eva@example.com', wants: 'tools@2, best-available, internet restricted a-long-name-of-a-server.example.com:443 pypi.org:443', state: 'approved', createdAt: String(seconds(-90)) },
+  ] },
+  'SandboxService/GetSandboxLimits': { limits: { mode: 'watch', connections: 1000, destinations: 300 } },
+  'SandboxService/ListSandboxUsage': ({ by }: { by?: string }) => ({ usage: (by === 'day' ? [{ day: '2026-12-18' }, { day: '2026-12-19' }] : by === 'sandbox' ? [{ sandboxId: 'sb1', sandboxName: 'try-script', projectId: 'p1' }, { sandboxId: 'sb9', sandboxName: '=a-name-that-is-a-formula()', projectId: 'p2' }] : [{ projectId: 'p1' }, { projectId: 'gone' }])
+    .map((item, i) => ({ ...item, runningSeconds: 44_640 / (i * 20 + 1), cpuSeconds: 7320 / (i * 9 + 1), memoryGbHours: 6.2 / (i + 1), sentBytes: '48200000', receivedBytes: '2100000000' })) }),
   'SandboxService/GetSandboxMetrics': { metrics: { cpuPercent: 38.2, memoryBytes: String(312 * 1048576), diskBytes: String(1900 * 1048576), sentBytes: '48200', receivedBytes: String(21 * 1048576) } },
   'SandboxService/ListSandboxEvents': { days: 30, events: [
     { id: '5', kind: 'command', detail: 'python: exit 0', createdAt: String(seconds(-2)) }, { id: '4', kind: 'command', detail: 'pytest: exit 1', createdAt: String(seconds(-6)) },
@@ -203,7 +210,7 @@ export const PAGES = {
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
-  sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+  sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Sandboxes → Usage and Rules** in the panel (#451): what was used in 30 days by project, sandbox or day, with a CSV; the rules of the organization, the requests that wait for an owner, and what to do with a sandbox that abuses the network.
 - **Sandboxes → Saved** in the panel (#451): templates with their output while they are prepared, copies and volumes, and new sandboxes from them. The form of a sandbox also has a volume, and a pause when nobody uses it. When the rules of the organization say no, it says what to change, and asks an owner only if you want. In the API, `do_not_ask` does the same.
 - **Choose the isolation of a sandbox in the panel** (#342): the strongest that there is, only a micro-VM, or never a simple container. The page of a node says which ones it has.
 - **The page of a sandbox does more** (#451): pause and continue, duplicate, make a copy, what it uses now, what happened and where it went on the internet, and a name of yours for a port. [Guide](docs/user/sandboxes.md#copies).
@@ -120,6 +121,7 @@
 
 ### Fixed
 
+- With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
 - **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.
 - The rest of the review of the sandboxes (#794). A sandbox starts from an image only through a template; the last three good versions of a template stay, also after builds that failed; closing the internet of a sandbox is always possible; and the sandboxes of a lost node that came from a template start from it again.

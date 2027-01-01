@@ -338,7 +338,7 @@ norix sandbox volume rm data
 
 ## Qué ha pasado y cuánto usa
 
-En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. Lo que se escribe en la terminal no se guarda nunca.
+En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que se escribe en la terminal no se guarda nunca.
 
 ```bash
 norix sandbox events --id lab              # sus estados, sus comandos y lo que fue raro
@@ -356,6 +356,8 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # dónde arra
 
 ### Límites de la red
 
+En el panel, una persona propietaria elige en **Sandboxes → Reglas** qué hacer si un sandbox abusa de la red: avisar, frenarlo o pararlo. Los números se cambian con la CLI.
+
 Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa cuando uno lo parece, en sus eventos:
 
 | Señal | Cuándo |
@@ -368,6 +370,8 @@ Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa 
 `norix sandbox limits` los muestra, y un administrador los cambia para toda la organización: `norix sandbox limits --mode limit --connections 200 --mbit 50`. El modo `watch`, el de por defecto, solo avisa; `limit` además rechaza lo que se pasa; `stop` además para el sandbox. Una señal no es una prueba: un rastreador web se parece a un escaneo.
 
 ## Reglas de la organización
+
+En el panel, solo para propietarios: **Sandboxes → Reglas**. Son para todos los proyectos; las de un solo proyecto se escriben con la CLI. Si las reglas no permiten lo que alguien pide, el formulario dice qué cambiar, con **Pedir permiso** si dejas que se pida. La petición sale en **Reglas**, donde una persona propietaria la permite un día o la rechaza.
 
 Un propietario puede decir cómo pueden ser los sandboxes, para todos los proyectos o, además, para uno. Valen para todas las personas, también para los propietarios:
 
