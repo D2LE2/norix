@@ -31,6 +31,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 4c. [Rolling updates](./rolling-updates.md) — start-before-stop, maxSurge / maxUnavailable
 4d. [Probes](./probes.md) — liveness / readiness HTTP·TCP·exec
 4g. [Scheduled jobs](./cron-jobs.md) — run a command at a time, with history and retries
+4h. [Apps that stop without visits](./idle-apps.md) — and wake up with the next one
 4e. [Persistent volumes](./volumes.md) — named Docker mounts, sticky node, backup/delete
 5. [Nodes & agents](./nodes-agents.md) — workers, key to add a node, updates
 5a. [Faster reconcile](./faster-reconcile.md) — WatchDesired long-poll vs check-in (#44)

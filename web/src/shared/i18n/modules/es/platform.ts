@@ -39,6 +39,7 @@ export const es: Record<keyof typeof en, string> = {
   'notify.event.exportLate': 'La auditoría o los logs no llegan fuera',
   'notify.event.replicaLate': 'La réplica de una base de datos no recibe datos',
   'notify.event.jobFail': 'Falló una tarea programada',
+  'notify.event.wakeFail': 'Una app dormida no pudo despertar',
   'notify.event.deployOk': 'Se desplegó una app',
   'notify.kind.slack': 'Slack',
   'notify.kind.discord': 'Discord',
