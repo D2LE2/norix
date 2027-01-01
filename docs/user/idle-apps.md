@@ -64,6 +64,7 @@ With the option on, Norix also refuses a volume or more replicas, and the [autos
 ## What to know
 
 - The traffic of these apps goes through the agent. When the agent starts again, as in an update, their open connections are cut, and the new ones wait about a second.
+- The app gets its visits from the server itself. Behind Caddy nothing changes: the address of the visitor is in `X-Forwarded-For`. Somebody who uses the port of the app, and not its domain, does not appear with their address.
 - **With a firewall such as `ufw`**, the port of the app needs a rule to be reached from outside: the ports of Docker skip the firewall, and this one does not. A domain works without it.
 - Another app that calls it by the name of its container does not wake it. Use its domain.
 - Everybody who can reach the app can wake it. That never costs more than the app always on, because its limits are the same. Each app takes up to 4,096 connections at once, and all of them together 8,192 on a node.

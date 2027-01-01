@@ -709,7 +709,7 @@ impl<E: Engine> Doors<E> {
         let mut moved = door.moved.subscribe();
         let mut deadline = None;
         let mut waiting = None;
-        let (mut heard, mut looked) = (false, false);
+        let mut heard = false;
         loop {
             moved.borrow_and_update();
             match door.enter(self.times.retry, self.most) {
@@ -717,12 +717,7 @@ impl<E: Engine> Doors<E> {
                     let visit = Visit(&door);
                     let Ok(mut app) = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await else {
                         drop(visit);
-                        // Docker gives another port to a container that starts again by itself.
-                        if looked || !self.look_again(&door).await {
-                            return refuse(visitor).await;
-                        }
-                        looked = true;
-                        continue;
+                        return refuse(visitor).await;
                     };
                     drop(waiting.take());
                     let _ = (visitor.set_nodelay(true), app.set_nodelay(true));
@@ -757,15 +752,6 @@ impl<E: Engine> Doors<E> {
                 }
             }
         }
-    }
-
-    async fn look_again(&self, door: &Door) -> bool {
-        let id = door.state().saved.container.clone();
-        let Ok((port, _)) = self.engine.running(&id).await else {
-            return false;
-        };
-        door.state().inner = Some(port);
-        true
     }
 }
 
