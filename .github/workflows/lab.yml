@@ -28,7 +28,7 @@ jobs:
           (cd cli && cargo build -q && cp target/debug/norix ../bin/norix) &
           wait; ls -la bin
       - run: sudo ./scripts/microvm/fetch.sh
-      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$PWD/latency.md" NORIX_SANDBOX_EXAMPLES=1 RUN=TestLiveHostileAnswers ./test/smoke/sandboxes.sh
+      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$PWD/latency.md" RUN="TestLiveSandbox(Templates|Volumes|Fork|Pause)" ./test/smoke/sandboxes.sh
       - run: cat latency.md
         if: always()
   containers:
@@ -53,4 +53,4 @@ jobs:
           wait; ls -la bin
       - if: contains(matrix.tier, 'gvisor')
         run: sudo ./scripts/install-gvisor.sh
-      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=${{ matrix.tier }}" NORIX_SANDBOX_EXAMPLES=1 RUN=TestLiveHostileAnswers ./test/smoke/sandboxes.sh
+      - run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=${{ matrix.tier }}" RUN="TestLiveSandbox(Templates|Volumes|Fork|Pause)" ./test/smoke/sandboxes.sh
