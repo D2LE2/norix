@@ -36,6 +36,10 @@
   ["sandbox","One sandbox","Un sandbox","A terminal inside it. A coding agent can work there.","Una terminal dentro. Ahí puede trabajar un agente de programación."],
   ["sandbox-files","Files of a sandbox","Archivos de un sandbox","Look at them, download them and send yours.","Míralos, descárgalos y envía los tuyos."],
   ["sandbox-internet","Internet of a sandbox","Internet de un sandbox","Closed, until you say which names it can reach.","Cerrado, hasta que dices a qué nombres puede llegar."],
+  ["sandbox-activity","Activity of a sandbox","Actividad de un sandbox","What ran, and where it went on the internet or could not go.","Qué se ejecutó, y adónde salió en internet o no pudo salir."],
+  ["sandboxes-saved","What is saved","Lo guardado","Templates, copies and volumes: what stays when a sandbox ends.","Plantillas, copias y volúmenes: lo que se queda cuando un sandbox termina."],
+  ["sandbox-template","A template","Una plantilla","Your packages installed once, with the output of each step.","Tus paquetes instalados una vez, con la salida de cada paso."],
+  ["sandboxes-rules","Rules","Reglas","What the sandboxes can be, and who asks for something else.","Qué pueden ser los sandboxes, y quién pide otra cosa."],
   ["functions","Wasm functions","Funciones Wasm","Small functions with limits. Experimental.","Funciones pequeñas con límites. Experimental."]]},
  {"en":"People and settings","es":"Personas y ajustes","items":[
   ["sign-in","Sign in","Inicio de sesión","Password, and a second factor if you turn it on.","Contraseña, y segundo factor si lo activas."],

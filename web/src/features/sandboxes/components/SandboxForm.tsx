@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { SandboxAgent } from '../../../gen/v1/sandbox_pb'
+import type { SandboxAgent, SandboxPolicy, SandboxSnapshot, SandboxVolume } from '../../../gen/v1/sandbox_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { FormField } from '../../../shared/ui/Form'
@@ -13,28 +13,59 @@ import { PasswordInput } from '../../../shared/ui/PasswordInput'
 import { ProjectField } from '../../../shared/ui/ProjectField'
 import { MaturityTag } from '../../../shared/ui/StatusBadge'
 import { Options } from '../../outside/components/parts'
+import { leastIsolation, ruleProblem, type RuleProblem } from '../lib/rules'
 import { DURATIONS, lines, parseSecrets, TEMPLATES } from '../lib/sandbox'
-import { createSandbox, getPlace, listAgents } from '../services/sandboxes-api'
+import { groupTemplates, type Template } from '../lib/saved'
+import { createSandbox, getPlace, listAgents, listPolicies, listSnapshots, listTemplates, listVolumes } from '../services/sandboxes-api'
 import { NetworkFields, type Network } from './NetworkFields'
+import { Choice } from './SandboxCopies'
+import type { StartFrom } from './SavedPage'
 
+const GUIDE = 'https://github.com/D2LE2/norix/blob/main/docs/user/sandboxes.md#micro-vms'
 const EXAMPLES = { name: 'lab', also: 'github.com:443', secret: 'API_KEY=…' }
 const MEMORY = ['256', '512', '1024', '2048']
-const IDLE = ['0', '900', '3600']
+const IDLE = ['900', '3600']
+const ISOLATIONS = ['', 'require-microvm', 'require-gvisor'] as const
 /** Without a choice, the server uses this one, or the one of the agent. */
 const DEFAULT_MEMORY = '512'
 
+/** The form is longer than its window, and the answer is at its end. */
+const show = (item: HTMLElement | null) => item?.scrollIntoView({ block: 'nearest' })
+
+type Place = { node: string; tier: string } | { problem: string; noMicrovm: boolean }
+type Saved = { templates: Template[]; copies: SandboxSnapshot[]; volumes: SandboxVolume[]; policies: SandboxPolicy[] }
+const NOTHING: Saved = { templates: [], copies: [], volumes: [], policies: [] }
+
+/** Where it would start now. `undefined`: do not ask. */
+function usePlace(asked: { memoryMb: number; network: boolean; agent: string; isolation: string } | undefined) {
+  const { apiError } = useLocale()
+  const [place, setPlace] = useState<Place | null>(null)
+  const key = asked ? JSON.stringify(asked) : ''
+  useEffect(() => {
+    let old = false
+    if (!key) return
+    getPlace(JSON.parse(key)).then(
+      ({ nodeName, tier }) => { if (!old) setPlace({ node: nodeName, tier }) },
+      (cause) => { if (!old) setPlace({ problem: apiError(cause), noMicrovm: /no node can run a micro-VM/.test(String(cause)) }) },
+    )
+    return () => { old = true }
+  }, [key, apiError])
+  return place
+}
+
 /** For code, or for a coding agent (#647): each one shows only its fields. */
-export function SandboxForm({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
+export function SandboxForm({ projects, from, onClose }: { projects: Project[]; from?: StartFrom; onClose: () => void }) {
   const { t, locale, apiError } = useLocale()
   const navigate = useNavigate()
   const [purpose, setPurpose] = useState('code')
   const [name, setName] = useState('')
-  const [projectId, setProjectId] = useState(projects[0].id)
-  const [template, setTemplate] = useState('python')
+  const [projectId, setProjectId] = useState(from?.projectId ?? projects[0].id)
+  const [template, setTemplate] = useState(from ? 'saved' : 'python')
+  const [savedValue, setSavedValue] = useState(from?.value ?? '')
   const [network, setNetwork] = useState<Network>({ mode: 'none', addresses: '' })
   const [duration, setDuration] = useState('')
   const [memory, setMemory] = useState('')
-  const [cpu, setCpu] = useState('1')
+  const [cpu, setCpu] = useState('')
   const [idle, setIdle] = useState('0')
   const [secrets, setSecrets] = useState('')
   const [agents, setAgents] = useState<SandboxAgent[]>([])
@@ -42,7 +73,11 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
   const [providerName, setProvider] = useState('')
   const [key, setKey] = useState('')
   const [also, setAlso] = useState(EXAMPLES.also)
-  const [place, setPlace] = useState<{ node: string; tier: string } | { problem: string } | null>(null)
+  const [stays, setStays] = useState<Saved | null>(null)
+  const [isolation, setIsolation] = useState('')
+  const [volumeId, setVolumeId] = useState('')
+  const [folder, setFolder] = useState('/data')
+  const [rule, setRule] = useState<RuleProblem | null>(null)
   const [wrong, setWrong] = useState<{ network?: string; secrets?: string }>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,19 +91,53 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
   useEffect(() => {
     listAgents().then(setAgents, (cause) => setError(apiError(cause)))
   }, [apiError])
-  const chosen = forAgent ? agent?.id : ''
   useEffect(() => {
-    let old = false
-    if (chosen === undefined) return
-    getPlace({ memoryMb: Number(memory), network: reaches, agent: chosen }).then(
-      ({ nodeName, tier }) => { if (!old) setPlace({ node: nodeName, tier }) },
-      (cause) => { if (!old) setPlace({ problem: apiError(cause) }) },
+    // Without them, the form still makes a sandbox.
+    Promise.all([listTemplates(), listSnapshots(), listVolumes(), listPolicies()]).then(
+      ([templates, copies, volumes, policies]) => setStays({ templates: groupTemplates(templates), copies: copies.filter((item) => item.state === 'ready'), volumes, policies }),
+      () => setStays(NOTHING),
     )
-    return () => { old = true }
-  }, [chosen, memory, reaches, apiError])
+  }, [])
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  const loading = !!from && !stays
+  // What is saved of this project, and the one that was chosen.
+  const { templates: allTemplates, copies: allCopies, volumes: allVolumes, policies } = stays ?? NOTHING
+  const templates = allTemplates.filter((item) => item.usable && item.newest.projectId === projectId)
+  const copies = allCopies.filter((item) => item.projectId === projectId)
+  const savedOptions = [
+    ...templates.map((item) => ({ value: `t:${item.newest.name}`, label: t('sandboxes.whichTemplate', { name: item.newest.name }) })),
+    ...copies.map((item) => ({ value: `c:${item.id}`, label: t('sandboxes.whichCopy', { name: item.name }) })),
+  ]
+  const hasSaved = savedOptions.length > 0
+  // The other project may have nothing saved.
+  const starts = template === 'saved' && !hasSaved && !loading ? 'python' : template
+  const startsSaved = !forAgent && starts === 'saved'
+  const which = savedOptions.some((item) => item.value === savedValue) ? savedValue : savedOptions[0]?.value ?? ''
+  const fromTemplate = startsSaved ? templates.find((item) => `t:${item.newest.name}` === which)?.usable : undefined
+  const fromCopy = startsSaved ? copies.find((item) => `c:${item.id}` === which) : undefined
+  const saved = fromTemplate ?? fromCopy
+  const savedNodes = fromCopy?.nodeNames.length ? fromCopy.nodeNames : saved ? [saved.nodeName] : []
+  // With its programs inside, its size is the one that it had.
+  const fixedSize = !!fromCopy?.memory || fromTemplate?.tier === 'microvm'
+
+  const least = leastIsolation(policies, projectId)
+  const wanted = least && (isolation === '' || least === 'require-microvm') ? least : isolation
+  const chosen = forAgent ? agent?.id : ''
+  const ask = (level: string) => (chosen === undefined ? undefined : { memoryMb: Number(memory), network: reaches, agent: chosen, isolation: level })
+  const best = usePlace(ask(''))
+  const strict = usePlace(wanted ? ask(wanted) : undefined)
+  const free: Place | null = wanted ? strict : best
+  const tier = saved?.tier || (free && 'tier' in free ? free.tier : '')
+  const volumes = allVolumes.filter((item) => item.projectId === projectId && item.state === 'ready' && !item.usedBy && (item.tier === 'microvm') === (tier === 'microvm') && (!saved || savedNodes.includes(item.nodeName)))
+  const volume = volumes.find((item) => item.id === volumeId)
+  // What is saved and a volume are already in a node.
+  const place: Place | null = saved && tier ? { node: volume?.nodeName ?? savedNodes[0] ?? '', tier } : volume && tier ? { node: volume.nodeName, tier } : startsSaved ? null : free
+  const pauses = tier === 'microvm'
+
+  async function submit(event?: FormEvent) {
+    event?.preventDefault()
+    // The button for it sends the request to the owners.
+    const doNotAsk = !!event
     const kept = parseSecrets(secrets)
     const found = {
       network: !forAgent && network.mode === 'some' && !lines(network.addresses).length ? t('sandboxes.net.empty') : undefined,
@@ -78,22 +147,28 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
     if (found.network || !kept) return
     setBusy(true)
     setError('')
+    setRule(null)
     try {
       const made = await createSandbox({
-        projectId, name: name.trim(), ttlSeconds: Number(time), memoryMb: Number(memory), cpu: Number(cpu), idleTimeoutSeconds: Number(idle),
+        projectId, name: name.trim(), ttlSeconds: Number(time), memoryMb: fixedSize ? 0 : Number(memory), cpu: fixedSize ? 0 : Number(cpu) || (saved ? 0 : 1), idleTimeoutSeconds: Number(idle), doNotAsk,
+        idleAction: idle !== '0' && pauses ? 'pause' : '', volumes: volume ? [{ volume: volume.id, path: folder.trim() }] : [],
+        // Only a micro-VM can pause, so it has to be one.
+        isolation: saved ? '' : wanted || (idle !== '0' && pauses ? 'require-microvm' : ''),
         ...(forAgent && agent && provider
           ? { agent: agent.id, egressAllow: lines(also), secrets: { ...kept, [provider.secret]: key.trim() } }
-          : { template, egressMode: network.mode === 'all' ? 'open' : 'restricted', egressAllow: network.mode === 'some' ? lines(network.addresses) : [], secrets: kept }),
+          : { ...(fromCopy ? { snapshotId: fromCopy.id } : { template: fromTemplate?.name ?? starts }), egressMode: network.mode === 'all' ? 'open' : 'restricted', egressAllow: network.mode === 'some' ? lines(network.addresses) : [], secrets: kept }),
       })
       navigate(`/sandboxes/${made.id}`)
     } catch (cause) {
-      setError(apiError(cause))
+      const problem = ruleProblem(t, cause)
+      setRule(problem)
+      setError(problem ? '' : apiError(cause))
       setBusy(false)
     }
   }
 
   const strong = !!place && 'tier' in place && place.tier !== 'container'
-  const where = !place ? '' : 'problem' in place ? place.problem : strong ? t(place.tier === 'microvm' ? 'sandboxes.where.microvm' : 'sandboxes.where.gvisor', { node: place.node }) : place.node ? t('sandboxes.where.container', { node: place.node }) : t('sandboxes.where.panel')
+  const where = !place ? '' : 'problem' in place ? place.problem : strong ? t(place.tier === 'microvm' ? 'sandboxes.where.microvm' : 'sandboxes.where.gvisor', { node: place.node }) : saved ? t('sandboxes.where.saved', { node: place.node }) : place.node ? t('sandboxes.where.container', { node: place.node }) : t('sandboxes.where.panel')
   const refused = !!place && 'problem' in place
 
   return (
@@ -108,7 +183,12 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
       <ProjectField projects={projects} value={projectId} onChange={setProjectId} disabled={busy} />
       {!forAgent ? (
         <>
-          <Options name="template" title={t('sandboxes.starts')} value={template} onChange={setTemplate} disabled={busy} options={TEMPLATES.map((item) => ({ value: item.value, label: t(item.label) }))} />
+          <Options name="template" title={t('sandboxes.starts')} value={starts} onChange={setTemplate} disabled={busy} options={[...TEMPLATES.map((item) => ({ value: item.value as string, label: t(item.label) })), ...(hasSaved || loading ? [{ value: 'saved', label: t('sandboxes.saved') }] : [])]} />
+          {startsSaved && hasSaved ? (
+            <FormField label={t('sandboxes.which')}>
+              {(field) => <FormSelect id={field.id} className="w-full" value={which} onValueChange={setSavedValue} disabled={busy} options={savedOptions} />}
+            </FormField>
+          ) : null}
           <NetworkFields value={network} onChange={setNetwork} disabled={busy} error={wrong.network} />
         </>
       ) : agent && provider ? (
@@ -142,24 +222,57 @@ export function SandboxForm({ projects, onClose }: { projects: Project[]; onClos
         <summary className="cursor-pointer text-sm font-[650]">{t('sandboxes.more')}</summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <FormField label={t('sandboxes.memory')}>
-            {(field) => <FormSelect id={field.id} value={memory || (forAgent ? 'agent' : DEFAULT_MEMORY)} onValueChange={(value) => setMemory(value === 'agent' ? '' : value)} disabled={busy} className="w-full" options={[...(forAgent ? [{ value: 'agent', label: t('sandboxes.memoryDefault') }] : []), ...MEMORY.map((value) => ({ value, label: `${value} MB` }))]} />}
+            {(field) => <FormSelect id={field.id} value={(!fixedSize && memory) || (forAgent || saved ? 'same' : DEFAULT_MEMORY)} onValueChange={(value) => setMemory(value === 'same' ? '' : value)} disabled={busy || fixedSize} className="w-full" options={[...(forAgent || saved ? [{ value: 'same', label: t(forAgent ? 'sandboxes.memoryDefault' : 'sandboxes.sameSize') }] : []), ...MEMORY.map((value) => ({ value, label: `${value} MB` }))]} />}
           </FormField>
           <FormField label={t('sandboxes.cpus')}>
-            {(field) => <FormSelect id={field.id} value={cpu} onValueChange={setCpu} disabled={busy} className="w-full" options={['1', '2', '4'].map((value) => ({ value, label: value }))} />}
+            {(field) => <FormSelect id={field.id} value={(!fixedSize && cpu) || (saved ? 'same' : '1')} onValueChange={(value) => setCpu(value === 'same' ? '' : value)} disabled={busy || fixedSize} className="w-full" options={[...(saved ? [{ value: 'same', label: t('sandboxes.sameCpus') }] : []), ...['1', '2', '4'].map((value) => ({ value, label: value }))]} />}
           </FormField>
-          <FormField label={t('sandboxes.idle')} span>
-            {(field) => <FormSelect id={field.id} value={idle} onValueChange={setIdle} disabled={busy} className="w-full" options={IDLE.map((value) => ({ value, label: t(`sandboxes.idle.${value}` as MessageKey) }))} />}
+          <FormField label={t('sandboxes.idle2')} span>
+            {(field) => <FormSelect id={field.id} value={idle} onValueChange={setIdle} disabled={busy} className="w-full" options={[{ value: '0', label: t('sandboxes.idle2.0') }, ...IDLE.map((value) => ({ value, label: t(`sandboxes.idle2.${pauses ? 'pause' : 'stop'}${value}` as MessageKey) }))]} />}
           </FormField>
+          {volumes.length ? (
+            <>
+              <FormField label={t('sandboxes.volume')}>
+                {(field) => <FormSelect id={field.id} value={volume?.id ?? 'none'} onValueChange={(value) => setVolumeId(value === 'none' ? '' : value)} disabled={busy} className="w-full" options={[{ value: 'none', label: t('sandboxes.volumeNone') }, ...volumes.map((item) => ({ value: item.id, label: item.name }))]} />}
+              </FormField>
+              {volume ? (
+                <FormField label={t('sandboxes.volumeFolder')}>
+                  {(field) => <Input {...field} required autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-mono" disabled={busy} value={folder} onChange={(event) => setFolder(event.target.value)} />}
+                </FormField>
+              ) : null}
+            </>
+          ) : null}
           <FormField label={t('sandboxes.secrets')} help={t('sandboxes.secretsHelp')} error={wrong.secrets} span>
             {(field) => <Textarea {...field} rows={2} autoComplete="off" spellCheck={false} className="font-mono" placeholder={EXAMPLES.secret} disabled={busy} value={secrets} onChange={(event) => setSecrets(event.target.value)} />}
           </FormField>
+          {/* What is saved has its own isolation. */}
+          {saved ? null : (
+            <fieldset className="flex flex-col gap-4 md:col-span-full">
+              <legend className="mb-4 text-sm font-medium text-fg-dim">{t('sandboxes.isolation')}</legend>
+              {ISOLATIONS.map((value) => {
+                const weak = (least === 'require-microvm' && value !== least) || (!!least && value === '')
+                const now = value === '' && best && 'tier' in best && best.node ? t('sandboxes.iso.bestNow', { tier: t(`sandboxes.tier.${best.tier}` as MessageKey), node: best.node }) : ''
+                const note = weak ? t('sandboxes.iso.rule') : value === '' ? now : t(value === 'require-microvm' ? 'sandboxes.iso.microvmNote' : 'sandboxes.iso.gvisorNote')
+                return <Choice key={value} type="radio" name="isolation" label={t(value === '' ? 'sandboxes.iso.best' : value === 'require-microvm' ? 'sandboxes.iso.microvm' : 'sandboxes.iso.gvisor')} note={note} checked={wanted === value} onChange={() => setIsolation(value)} disabled={busy || weak} />
+              })}
+            </fieldset>
+          )}
         </div>
       </details>
-      <p role="status" className={`min-h-6 text-sm ${refused ? 'text-err' : strong ? 'text-fg-dim' : 'text-warn-text'}`}>{busy ? t('sandboxes.creating') : where}</p>
-      {error ? <p role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
+      <p role="status" className={`min-h-6 text-sm ${refused ? 'text-err' : strong ? 'text-fg-dim' : 'text-warn-text'}`}>
+        {busy ? t('sandboxes.creating') : where}
+        {!busy && place && 'problem' in place && place.noMicrovm ? <> <a href={GUIDE} target="_blank" rel="noreferrer" className="text-brand-text underline">{t('sandboxes.iso.how')}</a></> : null}
+      </p>
+      {error ? <p ref={show} role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
+      {rule ? (
+        <div ref={show} role="alert" className="flex flex-col items-start gap-4 rounded-2xl bg-err-wash p-4 text-sm">
+          <p className="[overflow-wrap:anywhere]">{t('rule.no', { what: rule.what })} {t(rule.state === 'askable' ? 'rule.askable' : rule.state === 'asked' ? 'rule.asked' : rule.state === 'refused' ? 'rule.refused' : 'rule.change')}</p>
+          {rule.state === 'askable' ? <Button type="button" variant="outline" disabled={busy} onClick={() => void submit()}>{t('rule.ask')}</Button> : null}
+        </div>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>
-        <Button type="submit" disabled={busy || !name.trim() || refused || (forAgent && !agent)}>{t(forAgent ? 'sandboxes.goOpen' : 'sandboxes.go2')}</Button>
+        <Button type="submit" disabled={busy || !name.trim() || refused || (startsSaved && !saved) || (forAgent && !agent)}>{t(forAgent ? 'sandboxes.goOpen' : 'sandboxes.go2')}</Button>
       </DialogFooter>
     </form>
   )

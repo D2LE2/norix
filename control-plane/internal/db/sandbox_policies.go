@@ -34,6 +34,7 @@ type SandboxAsk struct {
 	Isolation   string
 	EgressMode  string
 	EgressAllow []string // Also the hosts of its credentials.
+	DoNotAsk    bool     // Only say that it is not permitted.
 }
 
 type SandboxApproval struct {
@@ -132,7 +133,9 @@ func (p SandboxPolicy) refuses(ask SandboxAsk) (why []string) {
 		why = append(why, fmt.Sprintf("%s is not one of the templates: %s", ask.Template, strings.Join(p.Templates, ", ")))
 	}
 	open := map[string]int{"deny": 0, "restricted": 1, "open": 2}
-	if open[ask.EgressMode] > open[p.EgressMode] {
+	// Restricted to nothing is how a sandbox without internet is asked for, also when nobody says a mode.
+	nothing := ask.EgressMode == "restricted" && len(ask.EgressAllow) == 0
+	if open[ask.EgressMode] > open[p.EgressMode] && !nothing {
 		why = append(why, fmt.Sprintf("the internet can be %s at most", p.EgressMode))
 	}
 	if p.EgressMode == "restricted" && len(p.EgressAllow) > 0 || p.EgressMode == "deny" {
@@ -265,6 +268,9 @@ func CheckSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			return nil
 		case good && state == "refused":
 			refused = SandboxProblemf(SandboxPolicyRefuses, "the rules of the organization do not permit it, and an owner said no: %s", reason)
+			return nil
+		case !good && ask.DoNotAsk:
+			refused = SandboxProblemf(SandboxPolicyRefuses, "the rules of the organization do not permit it: %s. An owner can accept it, and nobody asked yet", reason)
 			return nil
 		case !good:
 			if err := tx.QueryRow(ctx, `INSERT INTO sandbox_approvals (organization_id, project_id, user_id, email, wants, mark) VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)

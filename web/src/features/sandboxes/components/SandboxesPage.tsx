@@ -1,10 +1,8 @@
-import '../../../shared/i18n/sandboxes'
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bot, Boxes, Plus, SquareTerminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Role } from '../../../gen/v1/auth_pb'
 import { SandboxState, type Sandbox } from '../../../gen/v1/sandbox_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
@@ -13,17 +11,19 @@ import { useRefresh } from '../../../shared/lib/useRefresh'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
-import { MaturityTag, StatusBadge } from '../../../shared/ui/StatusBadge'
-import { sessionStore } from '../../auth/services/session'
+import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { listProjects } from '../../projects/services/projects-api'
-import { stateOf, templateLabel, timeLeft } from '../lib/sandbox'
+import { stateOf, templateName, timeLeft } from '../lib/sandbox'
 import { listAgents, listSandboxes } from '../services/sandboxes-api'
 import { SandboxForm } from './SandboxForm'
+import { SandboxTabs, useRole } from './SandboxTabs'
+import type { StartFrom } from './SavedPage'
 
 type Data = { sandboxes: Sandbox[]; available: boolean; hosted: boolean; projects: Project[]; agents: Record<string, string> }
 
 export function SandboxesPage() {
   const { t, apiError } = useLocale()
+  const navigate = useNavigate()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
@@ -40,23 +40,20 @@ export function SandboxesPage() {
   }, [apiError])
   useRefresh(refresh, 5000)
 
-  const role = sessionStore.getUser()?.role
-  const isAdmin = role === Role.OWNER || role === Role.ADMIN
+  const { isAdmin } = useRole()
+  // From what is saved, the form opens with it.
+  const from = (useLocation().state as { from?: StartFrom } | null)?.from
   const canCreate = isAdmin && !!data?.available && data.projects.length > 0
+  const open = canCreate && (creating || !!from)
+  const close = () => {
+    setCreating(false)
+    if (from) navigate('/sandboxes', { replace: true })
+  }
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="nx-title">{t('nav.sandboxes')}</h1>
-            <MaturityTag level="beta" />
-          </div>
-          <p className="text-sm text-fg-dim">{t('sandboxes.subtitle')}</p>
-        </div>
-        {canCreate && data.sandboxes.length ? (
-          <Button type="button" size="lg" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('sandboxes.create')}</Button>
-        ) : null}
-      </header>
+    <SandboxTabs
+      subtitle={t('sandboxes.subtitle')}
+      action={canCreate && data.sandboxes.length ? <Button type="button" size="lg" onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />{t('sandboxes.create')}</Button> : null}
+    >
       {error ? <ErrorState what={t('nav.sandboxes')} message={error} onRetry={() => void refresh()} /> : null}
       {!data ? (
         error ? null : <LoadingRows rows={3} columns={4} />
@@ -83,7 +80,7 @@ export function SandboxesPage() {
                         <span className="nx-tile" aria-hidden>{item.agent ? <Bot /> : <SquareTerminal />}</span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="block group-hover:underline">{item.name}</span>
-                          <span className="block text-xs font-normal text-fg-dim">{[item.agent ? data.agents[item.agent] ?? item.agent : t(templateLabel(item.template)), data.projects.find((project) => project.id === item.projectId)?.name].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-xs font-normal text-fg-dim">{[item.agent ? data.agents[item.agent] ?? item.agent : templateName(t, item.template), data.projects.find((project) => project.id === item.projectId)?.name].filter(Boolean).join(' · ')}</span>
                         </span>
                       </Link>
                     </td>
@@ -115,9 +112,9 @@ export function SandboxesPage() {
       ) : (
         <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.none')} description={t(isAdmin ? 'sandboxes.noneHint' : 'sandboxes.noneMember')} actionLabel={canCreate ? t('sandboxes.create') : undefined} onAction={() => setCreating(true)} />
       )}
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">{creating && data ? <SandboxForm projects={data.projects} onClose={() => setCreating(false)} /> : null}</DialogContent>
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">{open ? <SandboxForm projects={data.projects} from={from} onClose={close} /> : null}</DialogContent>
       </Dialog>
-    </section>
+    </SandboxTabs>
   )
 }

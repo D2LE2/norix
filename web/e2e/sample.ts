@@ -8,7 +8,7 @@ const seconds = (minutes: number) => Math.floor(NOW.getTime() / 1000) + minutes 
 const PROJECTS = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Internal tools' }]
 const ENVIRONMENTS = [{ id: 'e1', projectId: 'p1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', projectId: 'p1', name: 'Staging', slug: 'staging', isolated: true }]
 const NODES = [
-  { id: 'n1', name: 'fra-1', status: 'online', lastSeenAt: ago(0), role: 'worker', zone: 'eu', labels: { disk: 'ssd' }, cpuUsagePercent: 20, memoryFreeMb: '2400', diskFreeMb: '2970', diskTotalMb: '81920', diskAlert: 'critical', diskUse: { dataMb: '21400', imagesMb: '16900', removableMb: '17600' }, capabilities: { dockerSocket: true, memoryTotalMb: '4000', cpuCores: 2, hostname: 'fra-1', agentVersion: '1.0.0' } },
+  { id: 'n1', name: 'fra-1', status: 'online', lastSeenAt: ago(0), role: 'worker', zone: 'eu', labels: { disk: 'ssd' }, cpuUsagePercent: 20, memoryFreeMb: '2400', diskFreeMb: '2970', diskTotalMb: '81920', diskAlert: 'critical', diskUse: { dataMb: '21400', imagesMb: '16900', removableMb: '17600' }, capabilities: { dockerSocket: true, memoryTotalMb: '4000', cpuCores: 2, hostname: 'fra-1', agentVersion: '1.0.0' }, sandboxTiers: ['container', 'gvisor'] },
   { id: 'n2', name: 'a-node-with-a-very-long-name-that-has-to-fit', status: 'offline', lastSeenAt: ago(95), role: 'worker', zone: 'eu', cpuUsagePercent: 0, memoryFreeMb: '900', capabilities: { dockerSocket: true, memoryTotalMb: '2000', cpuCores: 2, hostname: 'fra-2', agentVersion: '0.9.0' } },
 ]
 const image = (name: string, mb: number, app = '') => ({ name, sizeBytes: String(mb * 1048576), freesBytes: String(mb * 1048576), ...(app ? { appId: app, appName: 'web' } : {}) })
@@ -105,6 +105,18 @@ const SANDBOXES = [
   sandbox('sb3', 'report', 25, { template: 'go', tier: 'container', nodeName: NODES[1].name, state: 'SANDBOX_STATE_STOPPED' }),
   sandbox('sb4', 'old', 120, { state: 'SANDBOX_STATE_FAILED', stateMessage: 'it wrote more than its disk' }),
 ]
+const template = (id: string, name: string, version: number, state: string, minutes: number, more = {}) => ({
+  id, projectId: 'p1', name, version, state, base: 'python', steps: ['pip install pandas', 'mkdir /root/work'], tier: 'microvm', cpu: 1, memoryMb: 512, diskMb: 5120, nodeName: 'fra-1', createdAt: String(seconds(-minutes)), ...more,
+})
+const TEMPLATES = [
+  template('t3', 'tools', 2, 'building', 1), template('t2', 'tools', 1, 'ready', 5000),
+  template('t5', 'web', 2, 'failed', 30, { base: 'image:node:24-slim', steps: ['npm install -g serve', 'serve --version --wrong'], message: 'the command 2 ended with the code 1' }), template('t4', 'web', 1, 'ready', 9000),
+]
+const LOGS: Record<string, string> = {
+  t3: '$ pip install pandas\nCollecting pandas\n', t5: '$ npm install -g serve\nadded 84 packages in 6s\n$ serve --version --wrong\nerror: unknown option --wrong\n', t2: '$ pip install pandas\nSuccessfully installed pandas\n$ mkdir /root/work\n',
+}
+const snapshot = (id: string, name: string, more = {}) => ({ id, projectId: 'p1', name, sandboxId: 'sb1', nodeName: 'fra-1', nodeNames: ['fra-1'], state: 'ready', tier: 'microvm', cpu: 1, memoryMb: 1024, diskMb: 5120, sizeBytes: String(1200 * 1048576), expiresAt: String(seconds(29 * 1440)), ...more })
+const volume = (id: string, name: string, more = {}) => ({ id, projectId: 'p1', name, nodeName: 'fra-1', tier: 'container', sizeMb: 1024, state: 'ready', ...more })
 const RPC: Record<string, unknown> = {
   'MetricsService/ListLogDrains': { drains: DRAINS },
   'AuditService/ListAuditEvents': { more: true, events: [audit(9, 2, 'Ana', 'workload.deployed', 'web'), audit(8, 40, 'Luis', 'application_variable.upsert', 'mailer'), audit(7, 95, '', 'edge.active'), audit(6, 300, 'Ana', 'user.invited', 'eva@example.com'), audit(5, 400, 'Ana', 'something.new', 'orders')] },
@@ -145,6 +157,30 @@ const RPC: Record<string, unknown> = {
   },
 'SandboxService/ListSandboxes': { available: true, sandboxes: SANDBOXES },
   'SandboxService/GetSandbox': { sandbox: SANDBOXES[0], portsAvailable: true },
+  'SandboxService/ListSandboxTemplates': { templates: TEMPLATES },
+  'SandboxService/GetSandboxTemplate': ({ id }: { id: string }) => ({ template: { ...TEMPLATES.find((item) => item.id === id), log: LOGS[id] } }),
+  'SandboxService/ListSandboxPools': { pools: [{ projectId: 'p1', template: 'web', size: 2, ready: 1, memoryMb: 512 }] },
+  'SandboxService/ListSandboxSnapshots': { snapshots: [
+    snapshot('c1', 'ready', { memory: true, outside: true }), snapshot('c2', 'before-the-change-of-the-database', { tier: 'gvisor', expiresAt: String(seconds(300)) }),
+    snapshot('c3', 'another', { state: 'creating', nodeNames: [] }), snapshot('c4', 'broken', { state: 'failed', nodeNames: [], message: 'the node of the sandbox does not answer' }),
+  ] },
+  'SandboxService/ListSandboxVolumes': { volumes: [volume('v1', 'data', { usedBy: 'try-script' }), volume('v2', 'old'), volume('v3', 'models', { tier: 'microvm', sizeMb: 20480 })] },
+  'SandboxService/ListSandboxPolicies': {},
+  'SandboxService/ListSandboxApprovals': { approvals: [
+    { id: 'ap1', projectId: 'p1', email: 'luis@example.com', wants: 'python, require-gvisor, internet open', state: 'pending', createdAt: String(seconds(-5)) },
+    { id: 'ap2', projectId: 'p2', email: 'eva@example.com', wants: 'tools@2, best-available, internet restricted a-long-name-of-a-server.example.com:443 pypi.org:443', state: 'approved', createdAt: String(seconds(-90)) },
+  ] },
+  'SandboxService/GetSandboxLimits': { limits: { mode: 'watch', connections: 1000, destinations: 300 } },
+  'SandboxService/ListSandboxUsage': ({ by }: { by?: string }) => ({ usage: (by === 'day' ? [{ day: '2026-12-18' }, { day: '2026-12-19' }] : by === 'sandbox' ? [{ sandboxId: 'sb1', sandboxName: 'try-script', projectId: 'p1' }, { sandboxId: 'sb9', sandboxName: '=a-name-that-is-a-formula()', projectId: 'p2' }] : [{ projectId: 'p1' }, { projectId: 'gone' }])
+    .map((item, i) => ({ ...item, runningSeconds: 44_640 / (i * 20 + 1), cpuSeconds: 7320 / (i * 9 + 1), memoryGbHours: 6.2 / (i + 1), sentBytes: '48200000', receivedBytes: '2100000000' })) }),
+  'SandboxService/GetSandboxMetrics': { metrics: { cpuPercent: 38.2, memoryBytes: String(312 * 1048576), diskBytes: String(1900 * 1048576), sentBytes: '48200', receivedBytes: String(21 * 1048576) } },
+  'SandboxService/ListSandboxEvents': { days: 30, events: [
+    { id: '5', kind: 'command', detail: 'python: exit 0', createdAt: String(seconds(-2)) }, { id: '4', kind: 'command', detail: 'pytest: exit 1', createdAt: String(seconds(-6)) },
+    { id: '3', kind: 'signal', detail: 'scan: it tried 400 different destinations in a minute', createdAt: String(seconds(-9)) }, { id: '2', kind: 'running', createdAt: String(seconds(-18)) }, { id: '1', kind: 'creating', createdAt: String(seconds(-19)) },
+  ] },
+  'SandboxService/ListSandboxDestinations': { destinations: [
+    { to: 'pypi.org', port: 443, allowed: true, attempts: '12', sentBytes: '48200', lastAt: String(seconds(-5)) }, { to: 'a-tracker-with-a-very-long-name.telemetry.example.com', port: 443, attempts: '1', lastAt: String(seconds(-7)) },
+  ] },
   'SandboxService/GetSandboxPlace': { nodeName: 'fra-1', tier: 'gvisor' },
   'SandboxService/ListSandboxAgents': { agents: [
     { id: 'aider', name: 'Aider', version: '0.86.2', license: 'Apache-2.0', about: { en: 'Edits the files of a Git repository with you, and commits each change.', es: 'Edita contigo los archivos de un repositorio de Git y guarda cada cambio.' }, providers: [{ name: 'OpenAI', secret: 'OPENAI_API_KEY' }, { name: 'Anthropic', secret: 'ANTHROPIC_API_KEY' }] },
@@ -174,7 +210,7 @@ export const PAGES = {
   databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
-  sandboxes: '/sandboxes', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+  sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. `change` edits each answer. */
@@ -186,7 +222,7 @@ export async function openSample(page: Page, { theme = 'light', locale = 'en', c
     const rpc = /\/v1\.(\w+\/\w+)$/.exec(path)?.[1]
     const json = rpc ? RPC[rpc] : REST[path.replace(/^\/(api\/)?/, '')]
     if (json === undefined) missing.add(rpc ?? path)
-    return route.fulfill({ json: change(json ?? {}, rpc ?? path) })
+    return route.fulfill({ json: change((typeof json === 'function' ? json(route.request().postDataJSON()) : json) ?? {}, rpc ?? path) })
   })
   // The terminal of a sandbox, with something in it.
   await page.routeWebSocket(/\/api\/sandboxes\/[^/]+\/terminal$/, (socket) => {

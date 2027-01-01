@@ -244,6 +244,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		Volumes:          mountsFromProto(request.GetVolumes()),
 		Credentials:      credentialsFromProto(request.GetCredentials()),
 		IdleAction:       request.GetIdleAction(),
+		DoNotAsk:         request.GetDoNotAsk(),
 	}, request.GetSecrets())
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)

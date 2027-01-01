@@ -41,11 +41,11 @@ Each row says what shows it. To check it again, open the last run of `main`, and
 | Usage by project, sandbox and day | ✅ | `TestSandboxActivity` (#444) |
 | Many: 5000 rows, several panels, neighbours | ✅ simulated | `TestManySandboxesInTheDatabase`, `TestLiveSandboxNeighbours` (#433, #445, #446) |
 | CLI, SDKs and Terraform with everything | ✅ | `every_procedure_exists_in_the_api`, the live tests of the SDKs, `TestAccNorixSandboxes` (#474, #450, #477) |
-| The panel with everything | ❌ | The screens wait for a yes (#451, #342) |
+| The panel with everything | ✅ | `sandboxes.spec.ts`, `sandbox-saved.spec.ts` and `sandbox-rules.spec.ts`; the ones called `with a real node` use a real panel and node, in a container (#451, #342) |
 | A security review by people from outside | ❌ | The [brief](../security/SANDBOX_REVIEW_BRIEF.md) is ready (#476) |
 | Real servers with KVM | ❌ | Only the machines of CI until now |
 
-**Result: it is in 1.0.0 as Beta.** It cannot be Stable while one of the three last rows is open.
+**Result: it is in 1.0.0 as Beta.** It cannot be Stable while one of the two last rows is open.
 
 ## Not part of it
 

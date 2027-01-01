@@ -130,6 +130,7 @@ Motion: 150ms of colour, and 1px when you press. `prefers-reduced-motion` stops 
 - Resource pages call `useResourceChrome({...})` to register: title, status,
   actions (top bar HUD from `xl`, in-flow header below), and the resource menu
   (sidebar). Never add a second tab row for main destinations.
+  Sandboxes is the exception: its list has four tabs, approved in #451 (`SandboxTabs`).
 
 ## 4. Components (`src/shared/ui`)
 
@@ -139,7 +140,7 @@ Motion: 150ms of colour, and 1px when you press. `prefers-reduced-motion` stops 
 - `StatusBadge`: a 10px square and the word, no pill. The square breathes while busy.
   Colour is never the only signal: the text always says the state.
 - `DataTable` (`nx-table` classes) — 40px header, 64px rows, row action at the
-  far right; under 640px rows become stacked cards using `data-label`.
+  far right; when the card is under 640px rows become stacked cards using `data-label`, so the table goes in a `LayerCard flush`.
 - `ResourceEmpty` — icon tile 48px, 16px title, one line of description (max 28rem),
   one primary action. No dashed border inside a card.
 - `ConfirmDestructiveDialog` — consequences listed, type-to-confirm name,

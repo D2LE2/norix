@@ -82,6 +82,14 @@ func TestSandboxPolicies(t *testing.T) {
 	set(db.SandboxPolicy{ProjectID: lab, Isolation: "require-microvm", Approvals: true})
 	ask := good
 	ask.ProjectID, ask.Isolation = lab, "require-gvisor"
+	quiet := ask
+	quiet.DoNotAsk = true
+	if no := check(quiet); !strings.Contains(no, "nobody asked yet") {
+		t.Errorf("without asking: %q", no)
+	}
+	if none, err := db.ListSandboxApprovals(ctx, pools.app, org); err != nil || len(none) != 0 {
+		t.Errorf("a request that nobody made: %+v %v", none, err)
+	}
 	if no := check(ask); !strings.Contains(no, "require-microvm") || !strings.Contains(no, "An owner can accept it") {
 		t.Errorf("in the project: %q", no)
 	}
@@ -105,6 +113,9 @@ func TestSandboxPolicies(t *testing.T) {
 	if no := check(ask); no != "" {
 		t.Errorf("after a yes: %q", no)
 	}
+	if no := check(quiet); no != "" {
+		t.Errorf("after a yes, without asking: %q", no)
+	}
 	more := ask
 	more.EgressAllow = append(slices.Clone(ask.EgressAllow), "files.pythonhosted.org:443")
 	if no := check(more); no == "" {
@@ -118,6 +129,17 @@ func TestSandboxPolicies(t *testing.T) {
 	ask.Template = "node"
 	if no := check(ask); strings.Contains(no, "An owner can accept it") {
 		t.Errorf("a rule without exceptions: %q", no)
+	}
+
+	// Without internet: the one that asks for nothing can be created, and the one that asks for an address cannot.
+	set(db.SandboxPolicy{EgressMode: "deny"})
+	closed := db.SandboxAsk{ProjectID: shop, Template: "python", EgressMode: "restricted"}
+	if no := check(closed); no != "" {
+		t.Errorf("without internet: %q", no)
+	}
+	closed.EgressAllow = []string{"pypi.org:443"}
+	if no := check(closed); !strings.Contains(no, "deny at most") {
+		t.Errorf("an address, without internet: %q", no)
 	}
 
 	set(db.SandboxPolicy{})

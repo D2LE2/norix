@@ -44,7 +44,7 @@ norix sandbox kill --id lab
 | `container` | El kernel del servidor, con menos permisos y el filtro de Docker | No |
 | `microvm` (beta) | Una máquina virtual: un Linux solo para ese sandbox y, alrededor, un hipervisor sin permisos | Sí, lo mejor |
 
-Lo pides al crear el sandbox (`isolation`):
+Lo pides al crear el sandbox. En el panel, en **Más opciones**: el más fuerte que haya, solo en una micro-VM, o micro-VM o gVisor. La página de cada nodo dice cuáles tiene. En la CLI y la API, con `isolation`:
 
 | Valor | Recibes |
 |---|---|
@@ -217,6 +217,8 @@ En la API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess`
 
 ## Copias
 
+En el panel, abre el sandbox y elige **Más → Hacer una copia**: su nombre, si guarda también los programas y cuándo se borra. Si Backups tiene un sitio fuera de los nodos, la copia también puede ir ahí.
+
 Una copia (snapshot) te deja preparar un sandbox una vez y arrancar muchos desde ahí. El sandbox sigue:
 
 ```bash
@@ -247,6 +249,8 @@ norix sandbox snapshot rm ready
 
 ### Pausar
 
+En el panel, **Pausar** es el botón principal de un sandbox en una micro-VM, y después **Continuar**. **Parar** está en el menú de al lado.
+
 `norix sandbox pause --id lab` guarda su memoria en el disco y libera la del nodo. `norix sandbox resume --id lab` sigue donde estaba, con sus programas en segundo plano, sus terminales con nombre y su dirección. Los comandos que alguien esperaba, y las conexiones con el exterior, terminan.
 
 - Su tiempo (`ttl_seconds`) sigue contando. Cuando acaba, el sandbox se elimina.
@@ -255,9 +259,13 @@ norix sandbox snapshot rm ready
 
 ### Fork
 
+En el panel, **Más → Duplicar**, con cuántos quieres y si tienen sus programas o solo sus archivos.
+
 `norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
 
 ## Plantillas
+
+En el panel, **Sandboxes → Guardado → Nueva plantilla**: con qué empieza y sus pasos, uno por línea. Su página enseña la salida mientras se prepara. Si un paso falla, dice cuál, y se sigue usando la versión de antes. **Cambiar** prepara la versión siguiente, y **Tener algunos listos** guarda [sandboxes ya listos](#sandboxes-ya-listos). Para usarla, pulsa allí **Crear un sandbox**, o elige **Algo guardado** en el formulario de uno nuevo.
 
 Una plantilla es con lo que empieza un sandbox, hecho una vez: tus paquetes, tus archivos, y en una micro-VM también un programa que ya está en marcha.
 
@@ -309,6 +317,8 @@ La CI lo mide en cada cambio, 15 veces cada uno, y falla si es mucho más lento.
 
 ## Volúmenes
 
+En el panel, **Sandboxes → Guardado → Nuevo volumen**. Después elígelo en **Más opciones** al crear un sandbox. La lista dice quién usa cada uno; los que nadie usa se pueden duplicar y borrar.
+
 Un volumen tiene archivos que se quedan cuando un sandbox termina:
 
 ```bash
@@ -328,6 +338,8 @@ norix sandbox volume rm data
 
 ## Qué ha pasado y cuánto usa
 
+En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que se escribe en la terminal no se guarda nunca.
+
 ```bash
 norix sandbox events --id lab              # sus estados, sus comandos y lo que fue raro
 norix sandbox destinations --id lab        # a dónde fue en internet; --denied: a dónde no pudo ir
@@ -344,6 +356,8 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # dónde arra
 
 ### Límites de la red
 
+En el panel, una persona propietaria elige en **Sandboxes → Reglas** qué hacer si un sandbox abusa de la red: avisar, frenarlo o pararlo. Los números se cambian con la CLI.
+
 Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa cuando uno lo parece, en sus eventos:
 
 | Señal | Cuándo |
@@ -356,6 +370,8 @@ Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa 
 `norix sandbox limits` los muestra, y un administrador los cambia para toda la organización: `norix sandbox limits --mode limit --connections 200 --mbit 50`. El modo `watch`, el de por defecto, solo avisa; `limit` además rechaza lo que se pasa; `stop` además para el sandbox. Una señal no es una prueba: un rastreador web se parece a un escaneo.
 
 ## Reglas de la organización
+
+En el panel, solo para propietarios: **Sandboxes → Reglas**. Son para todos los proyectos; las de un solo proyecto se escriben con la CLI. Si las reglas no permiten lo que alguien pide, el formulario dice qué cambiar, con **Pedir permiso** si dejas que se pida. La petición sale en **Reglas**, donde una persona propietaria la permite un día o la rechaza.
 
 Un propietario puede decir cómo pueden ser los sandboxes, para todos los proyectos o, además, para uno. Valen para todas las personas, también para los propietarios:
 
@@ -406,7 +422,7 @@ Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu domin
 
 El proxy que instala Norix consigue un certificado para cada dirección en su primera visita, así que esa tarda unos segundos. La autoridad pública da 50 nuevos por semana para cada dominio: si necesitas más, usa un proxy tuyo con un certificado para `*.sandbox.example.com`.
 
-**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. Al cerrar el puerto, el nombre queda libre. Cuando el sandbox termina, se queda 30 días con tu organización: mientras no quites el DNS, lo que responda ahí parecería tuyo. Quítalo cuando dejes de usar el nombre.
+**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. Al cerrar el puerto, el nombre queda libre. Cuando el sandbox termina, se queda 30 días con tu organización: mientras no quites el DNS, lo que responda ahí parecería tuyo. Quítalo cuando dejes de usar el nombre. En el panel, **Abrir un puerto → Usar un nombre tuyo**.
 
 Si el proxy es tuyo, envía todos esos nombres al panel con su `Host`. Con Caddy, `on_demand_tls` puede preguntar a `http://<panel>/api/sandbox-domains/ask` antes de hacer un certificado: el panel dice que sí solo para un puerto que está abierto.
 

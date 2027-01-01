@@ -1149,8 +1149,10 @@ type CreateSandboxRequest struct {
 	// stop (when it is empty), or pause: with its programs, and only in a micro-VM.
 	IdleAction string `protobuf:"bytes,17,opt,name=idle_action,json=idleAction,proto3" json:"idle_action,omitempty"`
 	// They have to be in the same node, without another sandbox that has them.
-	Volumes       []*SandboxMount      `protobuf:"bytes,18,rep,name=volumes,proto3" json:"volumes,omitempty"`
-	Credentials   []*SandboxCredential `protobuf:"bytes,19,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	Volumes     []*SandboxMount      `protobuf:"bytes,18,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	Credentials []*SandboxCredential `protobuf:"bytes,19,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	// When the rules do not permit it, only say so. Without this, the owners also get a request.
+	DoNotAsk      bool `protobuf:"varint,20,opt,name=do_not_ask,json=doNotAsk,proto3" json:"do_not_ask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1316,6 +1318,13 @@ func (x *CreateSandboxRequest) GetCredentials() []*SandboxCredential {
 		return x.Credentials
 	}
 	return nil
+}
+
+func (x *CreateSandboxRequest) GetDoNotAsk() bool {
+	if x != nil {
+		return x.DoNotAsk
+	}
+	return false
 }
 
 type CreateSandboxResponse struct {
@@ -5820,8 +5829,10 @@ func (x *ListSandboxEventsRequest) GetLimit() int32 {
 }
 
 type ListSandboxEventsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Events        []*SandboxEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Events []*SandboxEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// How many days they stay.
+	Days          int32 `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5861,6 +5872,13 @@ func (x *ListSandboxEventsResponse) GetEvents() []*SandboxEvent {
 		return x.Events
 	}
 	return nil
+}
+
+func (x *ListSandboxEventsResponse) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
 }
 
 // Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.
@@ -7724,7 +7742,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"`\n" +
 	"\x15ListSandboxesResponse\x12)\n" +
 	"\tsandboxes\x18\x01 \x03(\v2\v.v1.SandboxR\tsandboxes\x12\x1c\n" +
-	"\tavailable\x18\x02 \x01(\bR\tavailable\"\xb6\x06\n" +
+	"\tavailable\x18\x02 \x01(\bR\tavailable\"\xd4\x06\n" +
 	"\x14CreateSandboxRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -7750,7 +7768,9 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\vidle_action\x18\x11 \x01(\tR\n" +
 	"idleAction\x12*\n" +
 	"\avolumes\x18\x12 \x03(\v2\x10.v1.SandboxMountR\avolumes\x127\n" +
-	"\vcredentials\x18\x13 \x03(\v2\x15.v1.SandboxCredentialR\vcredentials\x1a6\n" +
+	"\vcredentials\x18\x13 \x03(\v2\x15.v1.SandboxCredentialR\vcredentials\x12\x1c\n" +
+	"\n" +
+	"do_not_ask\x18\x14 \x01(\bR\bdoNotAsk\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
@@ -8074,9 +8094,10 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\x18ListSandboxEventsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"E\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"Y\n" +
 	"\x19ListSandboxEventsResponse\x12(\n" +
-	"\x06events\x18\x01 \x03(\v2\x10.v1.SandboxEventR\x06events\"\xc1\x01\n" +
+	"\x06events\x18\x01 \x03(\v2\x10.v1.SandboxEventR\x06events\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\"\xc1\x01\n" +
 	"\x12SandboxDestination\x12\x0e\n" +
 	"\x02to\x18\x01 \x01(\tR\x02to\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x18\n" +
