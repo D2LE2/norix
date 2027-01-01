@@ -35,6 +35,11 @@ class App(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # Python keeps only 5 that wait. With 100 at once, Linux then leaves some without an answer, also without Norix.
+    request_queue_size = 128
+
+
 def websocket(host, port, seconds):
     """Says something at the start and after `seconds`, through Caddy. The frames only have to come back as they are."""
     context = ssl._create_unverified_context()
@@ -58,4 +63,4 @@ else:
     if os.environ.get("ONLY_ONCE"):
         os.mkdir("/ran")  # The second time it fails.
     time.sleep(float(os.environ.get("SLOW", "0")))
-    ThreadingHTTPServer(("", 80), App).serve_forever()
+    Server(("", 80), App).serve_forever()

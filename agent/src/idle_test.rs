@@ -520,10 +520,12 @@ async fn real_containers_sleep_and_wake_up() {
 
     // Norix did not stop it, so it starts again, as any other app.
     docker(&format!("stop -t 1 {}", up()));
+    let mut again = false;
     for _ in 0..20 {
         apply(app.clone()).await;
+        again |= !up().is_empty(); // Two seconds later it sleeps.
     }
-    assert_ne!(up(), "");
+    assert!(again);
     assert!(get(app.host_port).await.contains("200 OK"));
 
     asleep(app.clone()).await;

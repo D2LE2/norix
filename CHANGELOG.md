@@ -149,6 +149,7 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
   - In Ghost without an email server, nobody could enter a second time.
   - Metabase never ended its first start: Java used a quarter of its memory, and it needs more. If you have it, add the variable `JAVA_OPTS` with `-XX:MaxRAMPercentage=55` and deploy it again.
   - A service could start before its new database answered, and some of them ended there as a failed deploy: Ghost, for example. Now the service waits, and a database is `ready` only when it answers. Update the agents.
+- **Many micro-VMs at once on a rented server of Amazon do not end by themselves** (#802). When one moved from a processor to another, the processor could refuse to go on with it. There, each one now stays in its own. Other servers do not change. Tried in CI, on the machines of Amazon that it has.
 - With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
 - **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.
