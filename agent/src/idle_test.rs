@@ -267,6 +267,12 @@ async fn who_says_nothing_wakes_nobody() {
     sleep(Duration::from_millis(500)).await;
     drop(silent);
     assert_eq!((home.phase(), home.fake.starts()), (Phase::Asleep, 0));
+
+    // And it does not take the place of who wants the app.
+    let silent = (0..WAITING).map(|_| TcpStream::connect(("127.0.0.1", home.port)));
+    let silent = futures_util::future::join_all(silent).await;
+    assert!(home.get().await.ends_with("ok"));
+    drop(silent);
 }
 
 #[tokio::test]
@@ -373,7 +379,19 @@ async fn the_panel_wakes_it_changes_its_time_and_turns_it_off() {
     home.doors.sync(&exists, &[], &[wanted.clone()]).await;
     assert_eq!(home.phase(), Phase::Asleep);
 
+    // A broken app is not tried in each message of the panel.
+    home.fake.with(|e| (e.broken, e.starts) = (true, 0));
+    home.get().await;
+    home.until(Phase::Failed).await;
     wanted.idle_seconds = 0;
+    for _ in 0..20 {
+        home.doors.sync(&exists, &[], &[wanted.clone()]).await;
+        sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(home.fake.starts(), 1);
+
+    home.fake.with(|e| e.broken = false);
+    sleep(SHORT.retry).await;
     home.doors.sync(&exists, &[], &[wanted.clone()]).await;
     home.until(Phase::Awake).await;
     sleep(Duration::from_millis(1500)).await;
@@ -499,6 +517,14 @@ async fn real_containers_sleep_and_wake_up() {
     assert_eq!(i32::from(inner), app.host_port + 9000);
     docker(&format!("restart -t 1 {}", up()));
     assert!(docker(&format!("port {} 80", up())).ends_with(&format!(":{inner}")));
+
+    // Norix did not stop it, so it starts again, as any other app.
+    docker(&format!("stop -t 1 {}", up()));
+    for _ in 0..20 {
+        apply(app.clone()).await;
+    }
+    assert_ne!(up(), "");
+    assert!(get(app.host_port).await.contains("200 OK"));
 
     asleep(app.clone()).await;
     app.surge_host_port = free();

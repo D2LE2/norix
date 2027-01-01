@@ -26,7 +26,7 @@ use crate::client::{DesiredWorkload, ObservedIdle};
 use crate::fsutil::write_private;
 use crate::runtime::Runtime;
 
-/// Connections that can wait for one sleeping app. The next ones get the page at once.
+/// Visits that can wait for one sleeping app. The next ones get the page at once.
 const WAITING: usize = 1000;
 /// Connections of all these apps together: each one has up to 16 KB in the memory of the agent.
 const ROOM: usize = 8192;
@@ -110,6 +110,8 @@ struct Door {
     state: Mutex<State>,
     moved: watch::Sender<()>,
     waiting: AtomicUsize,
+    /// Its connections, also the ones that wait or get the page: no app leaves the others without room.
+    room: Arc<Semaphore>,
     /// Who starts or stops the container.
     turn: tokio::sync::Mutex<()>,
     listener: Mutex<Option<JoinHandle<()>>>,
@@ -132,7 +134,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Door {
-    fn new(saved: Saved, phase: Phase) -> Arc<Self> {
+    fn new(saved: Saved, phase: Phase, room: usize) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
                 saved,
@@ -146,6 +148,7 @@ impl Door {
             }),
             moved: watch::channel(()).0,
             waiting: AtomicUsize::new(0),
+            room: Arc::new(Semaphore::new(room)),
             turn: tokio::sync::Mutex::new(()),
             listener: Mutex::new(None),
         })
@@ -175,10 +178,9 @@ impl Door {
     }
 
     /// A visit that gets `Go` is already counted: the app cannot stop until it leaves.
-    fn enter(&self, retry: Duration, most: usize) -> Answer {
+    fn enter(&self, retry: Duration) -> Answer {
         let mut state = self.state();
         match (state.phase, state.inner) {
-            (Phase::Awake, _) if state.open >= most => Answer::Refuse,
             (Phase::Awake, Some(port)) => {
                 state.open += 1;
                 Answer::Go(port)
@@ -228,8 +230,10 @@ pub(crate) struct Doors<E: Engine = Containers> {
     past: Mutex<HashMap<String, Saved>>,
     /// Each connection uses two files of the agent, which needs some for itself.
     room: Arc<Semaphore>,
-    /// For one app, so that it does not leave the others without room.
+    /// For one app.
     most: usize,
+    /// Two tasks that write the file at once would spoil it.
+    writing: Mutex<()>,
     /// Something that the panel should know now.
     pub changed: Notify,
 }
@@ -283,7 +287,8 @@ impl<E: Engine> Doors<E> {
             doors: Mutex::default(),
             past: Mutex::default(),
             room: Arc::new(Semaphore::new(room)),
-            most: room / 2,
+            most: room / 4,
+            writing: Mutex::default(),
             changed: Notify::new(),
         }
     }
@@ -314,6 +319,7 @@ impl<E: Engine> Doors<E> {
 
     /// The file is written again when something that matters after a restart changes.
     fn save(&self) {
+        let writing = lock(&self.writing);
         let saved: Vec<Saved> = self
             .all()
             .iter()
@@ -329,14 +335,16 @@ impl<E: Engine> Doors<E> {
         if let Err(error) = result {
             warn!(%error, "could not save which apps are asleep");
         }
+        drop(writing);
         self.changed.notify_one();
     }
 
     async fn restore(self: &Arc<Self>) {
-        let saved: Vec<Saved> = std::fs::read(&self.file)
-            .ok()
-            .and_then(|raw| serde_json::from_slice(&raw).ok())
-            .unwrap_or_default();
+        let raw = std::fs::read(&self.file).unwrap_or_else(|_| b"[]".into());
+        let saved: Vec<Saved> = serde_json::from_slice(&raw).unwrap_or_else(|error| {
+            warn!(%error, "could not read which apps are asleep");
+            Vec::new()
+        });
         for mut app in saved {
             let (port, id) = (app.port, app.container.clone());
             let inner = self.engine.running(&id).await.ok().map(|(inner, _)| inner);
@@ -357,7 +365,7 @@ impl<E: Engine> Doors<E> {
     /// Listens on the port of the app.
     fn open(self: &Arc<Self>, saved: Saved, phase: Phase, inner: Option<u16>) -> Result<()> {
         let port = crate::runtime::checked_port(saved.port)?;
-        let door = Door::new(saved, phase);
+        let door = Door::new(saved, phase, self.most);
         door.state().inner = inner;
         let listener = listen(port).with_context(|| format!("port {port} is already in use"))?;
         let task = tokio::spawn(Arc::clone(self).receive(listener, Arc::clone(&door)));
@@ -481,7 +489,8 @@ impl<E: Engine> Doors<E> {
                 if item.action == "run" {
                     state.last = Instant::now();
                 }
-                let ask = item.wake > wake || item.idle_seconds <= 0;
+                let again = (state.failed).is_none_or(|at| at.elapsed() >= self.times.retry);
+                let ask = item.wake > wake || item.idle_seconds <= 0 && again;
                 let sleeps = matches!(state.phase, Phase::Asleep | Phase::Failed);
                 if ask {
                     state.last = Instant::now();
@@ -680,19 +689,23 @@ impl<E: Engine> Doors<E> {
             if began.elapsed() >= self.times.give_up {
                 bail!("it does not answer");
             }
-            sleep(self.times.poll).await;
+            // A start that takes long is not worth ten checks in each second.
+            let slow = began.elapsed() >= self.times.poll * 100;
+            sleep(self.times.poll * if slow { 10 } else { 1 }).await;
         }
     }
 
     async fn receive(self: Arc<Self>, listener: TcpListener, door: Arc<Door>) {
         loop {
             match listener.accept().await {
-                Ok((visitor, _)) => match Arc::clone(&self.room).try_acquire_owned() {
-                    Ok(room) => {
+                Ok((visitor, _)) => {
+                    let room = [&door.room, &self.room]
+                        .map(|room| Arc::clone(room).try_acquire_owned().ok());
+                    if let [Some(own), Some(all)] = room {
+                        let room = [own, all];
                         tokio::spawn(Arc::clone(&self).serve(visitor, Arc::clone(&door), room));
                     }
-                    Err(_) => drop(visitor),
-                },
+                }
                 // Too many open files, for example.
                 Err(_) => sleep(Duration::from_millis(100)).await,
             }
@@ -703,7 +716,7 @@ impl<E: Engine> Doors<E> {
         self: Arc<Self>,
         mut visitor: TcpStream,
         door: Arc<Door>,
-        _room: OwnedSemaphorePermit,
+        _room: [OwnedSemaphorePermit; 2],
     ) {
         keep_alive(&visitor);
         let mut moved = door.moved.subscribe();
@@ -712,7 +725,7 @@ impl<E: Engine> Doors<E> {
         let mut heard = false;
         loop {
             moved.borrow_and_update();
-            match door.enter(self.times.retry, self.most) {
+            match door.enter(self.times.retry) {
                 Answer::Go(port) => {
                     let visit = Visit(&door);
                     let Ok(mut app) = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await else {
@@ -725,19 +738,19 @@ impl<E: Engine> Doors<E> {
                     return;
                 }
                 Answer::Refuse => return refuse(visitor).await,
+                Answer::Ask | Answer::Wait if !heard => {
+                    let first = timeout(self.times.silence, visitor.peek(&mut [0])).await;
+                    if !matches!(first, Ok(Ok(1))) {
+                        return;
+                    }
+                    heard = true;
+                }
                 Answer::Ask | Answer::Wait if waiting.is_none() => {
                     if door.waiting.fetch_add(1, Ordering::Relaxed) >= WAITING {
                         door.waiting.fetch_sub(1, Ordering::Relaxed);
                         return refuse(visitor).await;
                     }
                     waiting = Some(Waiting(&door.waiting));
-                }
-                Answer::Ask if !heard => {
-                    let first = timeout(self.times.silence, visitor.peek(&mut [0])).await;
-                    if !matches!(first, Ok(Ok(1))) {
-                        return;
-                    }
-                    heard = true;
                 }
                 Answer::Ask => self.knock(&door),
                 Answer::Wait => {
