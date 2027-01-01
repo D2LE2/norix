@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
+use tokio::net::TcpStream;
 use tokio::process::Command;
 use tracing::{info, warn};
 
@@ -215,16 +216,27 @@ pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<Strin
     args
 }
 
+/// The label with the port of an app that stops without visits: see [`crate::idle`].
+const DOOR: &str = "norix.port";
+
 /// The part of the `run` argv that defines the workload; input of [`spec_hash`].
 fn build_spec_argv(desired: &DesiredWorkload) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "--restart".into(),
         "unless-stopped".into(),
         "-p".into(),
-        format!("{}:{}", desired.host_port, desired.container_port.max(1)),
+        if desired.idle_seconds > 0 {
+            // Its door has the port of the app. Docker gives another one in each start.
+            format!("127.0.0.1::{}", desired.container_port.max(1))
+        } else {
+            format!("{}:{}", desired.host_port, desired.container_port.max(1))
+        },
         "--memory".into(),
         format!("{}m", desired.memory_limit_mb.max(64)),
     ];
+    if desired.idle_seconds > 0 {
+        args.extend(["--label".into(), format!("{DOOR}={}", desired.host_port)]);
+    }
     if desired.cpu_shares > 0 {
         args.push("--cpu-shares".into());
         args.push(desired.cpu_shares.to_string());
@@ -451,6 +463,7 @@ impl<R: CommandRunner> Runtime<R> {
                     log_lines: vec!["skipped wasm workload in container reconcile".into()],
                     ready: true,
                     probe_status_json: "{}".into(),
+                    idle: None,
                 });
                 continue;
             }
@@ -482,11 +495,33 @@ impl<R: CommandRunner> Runtime<R> {
                         log_lines: vec![format!("reconcile error: {error}")],
                         ready: false,
                         probe_status_json: "{}".into(),
+                        idle: None,
                     });
                 }
             }
         }
+        self.sync_doors(desired).await;
         observed
+    }
+
+    async fn sync_doors(&self, desired: &[DesiredWorkload]) {
+        let Some(doors) = crate::idle::doors() else {
+            return;
+        };
+        if doors.none() && desired.iter().all(|item| item.idle_seconds <= 0) {
+            return;
+        }
+        // What this cycle left.
+        let Ok(inventory) = self.scan_containers().await else {
+            return;
+        };
+        let exists: Vec<String> = inventory.iter().map(|one| one.id.clone()).collect();
+        let there: Vec<(String, i32, String)> = inventory
+            .into_iter()
+            .filter(|one| one.door && one.observed.state == ContainerState::Running)
+            .map(|one| (one.replica_id, one.host_port, one.id))
+            .collect();
+        doors.sync(&exists, &there, desired).await;
     }
 
     /// Lists every Norix workload container on the node, stopped ones included.
@@ -571,8 +606,12 @@ impl<R: CommandRunner> Runtime<R> {
             self.finish_interrupted_cutover(&mut containers, &name)
                 .await?;
         }
+        if let Some(asleep) = self.asleep(desired, &mut containers).await {
+            return Ok(asleep);
+        }
         let duplicates = containers.duplicate_message();
         let mut observed = self.apply_decision(desired, &name, &containers).await?;
+        observed.idle = crate::idle::doors().and_then(|doors| doors.report(observed.host_port));
         if let Some(message) = duplicates {
             warn!(replica = %desired.id, %message, "duplicate containers for one replica");
             observed.message = if observed.message.is_empty() {
@@ -582,6 +621,37 @@ impl<R: CommandRunner> Runtime<R> {
             };
         }
         Ok(observed)
+    }
+
+    /// An app that sleeps without visits is as it has to be, and so is one that is waking up. None for the
+    /// others, and for the orders that the app has to be awake for.
+    async fn asleep(
+        &self,
+        desired: &DesiredWorkload,
+        containers: &mut ReplicaContainers,
+    ) -> Option<ObservedWorkload> {
+        use crate::idle::Phase;
+        let doors = crate::idle::doors()?;
+        let current = containers.main.first_mut().filter(|one| one.door)?;
+        let phase = doors.phase(current.host_port)?;
+        // It woke up after the scan.
+        let late = phase == Phase::Awake && current.observed.state == ContainerState::Stopped;
+        if desired.action == "stop" || phase == Phase::Awake && !late {
+            return None;
+        }
+        if desired.action == "run" && current.observed.generation != desired.desired_generation {
+            if doors.wake_for_deploy(current.host_port).await {
+                current.observed.state = ContainerState::Running;
+            }
+            return None;
+        }
+        let mut observed = observed_as(
+            &current.with_published_port(desired),
+            "running",
+            &current.id,
+        );
+        observed.idle = doors.report(current.host_port);
+        Some(observed)
     }
 
     /// The agent may die in the middle of an update, when no container has the canonical name.
@@ -830,6 +900,7 @@ impl<R: CommandRunner> Runtime<R> {
         name: &str,
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
+        close_doors(containers).await;
         self.remove_extra(containers).await?;
         for container in &containers.main {
             if container.observed.state != ContainerState::Stopped {
@@ -856,6 +927,7 @@ impl<R: CommandRunner> Runtime<R> {
         name: &str,
         containers: &ReplicaContainers,
     ) -> Result<ObservedWorkload> {
+        close_doors(containers).await;
         for container in containers.all() {
             self.remove_container(&container.id).await?;
             if self.inspect_any(&container.id).await?.is_some() {
@@ -1139,12 +1211,26 @@ impl<R: CommandRunner> Runtime<R> {
             (crate::identity::prepare(workload_id).await).context("the identity of the app")?;
         }
         let args = build_run_argv(desired, name);
+        let doors = crate::idle::doors();
+        if let Some(doors) = doors {
+            if desired.idle_seconds > 0 {
+                doors.prepare(desired).await?;
+            } else {
+                doors.close(desired.host_port).await;
+            }
+        }
 
         let output = self.runner.exec(&args).await?;
+        let id = output.stdout.trim().to_string();
+        if let Some(doors) = doors.filter(|_| desired.idle_seconds > 0) {
+            if !output.success || doors.attach(desired.host_port, &id).await.is_err() {
+                doors.close(desired.host_port).await;
+            }
+        }
         if !output.success {
             bail!("run failed: {}", output.stderr.trim());
         }
-        Ok(output.stdout.trim().to_string())
+        Ok(id)
     }
 
     async fn remove_container(&self, name: &str) -> Result<()> {
@@ -1292,6 +1378,8 @@ pub(crate) struct ScannedContainer {
     pub replica_id: String,
     pub observed: ObservedContainer,
     pub host_port: i32,
+    /// It has a door: its port is not one of Docker.
+    door: bool,
     pub restart_count: i32,
     created: String,
 }
@@ -1310,6 +1398,7 @@ impl ScannedContainer {
             "" => workload_id.clone(),
             value => value.to_string(),
         };
+        let door: i32 = label(info, DOOR).parse().unwrap_or(0);
         Self {
             id: text("Id"),
             name: text("Name").trim_start_matches('/').to_string(),
@@ -1321,7 +1410,8 @@ impl ScannedContainer {
                 image: config_image(info).to_string(),
                 spec_hash: label(info, "norix.spec_hash").to_string(),
             },
-            host_port: published_port(info),
+            host_port: if door > 0 { door } else { published_port(info) },
+            door: door > 0,
             restart_count: info
                 .get("RestartCount")
                 .and_then(|value| value.as_i64())
@@ -1410,6 +1500,7 @@ fn observed_as(desired: &DesiredWorkload, status: &str, container_id: &str) -> O
         log_lines: Vec::new(),
         ready: true,
         probe_status_json: "{}".into(),
+        idle: None,
     }
 }
 
@@ -1600,12 +1691,63 @@ async fn surge_ready<R: CommandRunner>(
             .context("readiness"),
         _ => {
             readiness_check(
-                desired.host_port,
+                crate::idle::behind(desired.host_port),
                 desired.container_port,
                 &desired.readiness_path,
             )
             .await
         }
+    }
+}
+
+async fn close_doors(containers: &ReplicaContainers) {
+    for container in containers.all().filter(|one| one.door) {
+        if let Some(doors) = crate::idle::doors() {
+            doors.close(container.host_port).await;
+        }
+    }
+}
+
+/// Whether an app that wakes up can take its first visit. The port alone says nothing: Docker accepts a
+/// connection before the app listens, and then closes it.
+pub(crate) async fn answers(runtime: &Runtime, app: &crate::idle::Saved, port: u16) -> bool {
+    let Ok(spec) = crate::probes::parse_probe_spec(&app.probe_spec_json) else {
+        return false;
+    };
+    let desired = DesiredWorkload {
+        host_port: port.into(),
+        ..Default::default()
+    };
+    let path = app.readiness_path.trim();
+    match spec.readiness.r#type.trim().to_ascii_lowercase().as_str() {
+        "exec" => crate::probes::run_probe(runtime, &spec.readiness, &desired, &app.container)
+            .await
+            .is_ok(),
+        "http" if path.is_empty() || path.starts_with('/') => {
+            let url = format!("http://127.0.0.1:{port}/{}", path.trim_start_matches('/'));
+            let client = reqwest::Client::builder().timeout(Duration::from_secs(3));
+            let Ok(client) = client.build() else {
+                return false;
+            };
+            match client.get(&url).send().await {
+                Ok(response) => response.status().as_u16() < 500,
+                // It may not speak HTTP, or be slow with this page.
+                Err(_) => stays_open(port).await,
+            }
+        }
+        _ => stays_open(port).await,
+    }
+}
+
+async fn stays_open(port: u16) -> bool {
+    let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await else {
+        return false;
+    };
+    let mut first = [0];
+    let read = tokio::io::AsyncReadExt::read(&mut stream, &mut first);
+    match tokio::time::timeout(Duration::from_millis(150), read).await {
+        Ok(read) => matches!(read, Ok(1)),
+        Err(_) => true,
     }
 }
 
@@ -1638,7 +1780,6 @@ pub(crate) fn checked_port(port: i32) -> Result<u16> {
 }
 
 async fn tcp_ready(host_port: i32) -> Result<()> {
-    use tokio::net::TcpStream;
     match TcpStream::connect(("127.0.0.1", checked_port(host_port)?)).await {
         Ok(_) => Ok(()),
         Err(err) => bail!("readiness TCP {host_port}: {err}"),
@@ -1781,6 +1922,8 @@ mod tests {
             workload_id: String::new(),
             keep_container: false,
             identity: false,
+            idle_seconds: 0,
+            wake: 0,
         }
     }
 
