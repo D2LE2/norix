@@ -1,0 +1,44 @@
+# Only in the lab branch: it is never merged.
+name: Lab
+on:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+jobs:
+  arm64:
+    name: Databases and services on arm64 (#739)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+
+      - name: Back up, restore and connect with every engine
+        run: |
+          mkdir -p control-plane/internal/webui/dist
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          ./test/smoke/managed-databases.sh
+
+      - name: Start every template
+        if: always()
+        working-directory: control-plane
+        env:
+          NORIX_TEST_TEMPLATES: "1"
+        run: go test ./internal/apptemplates -run TestEveryTemplateStarts -v -timeout 40m
