@@ -269,7 +269,8 @@ var backupServices = map[string]backupService{
 		setup: func(s *liveService) {
 			page := s.ask("POST", "/index.php", form{"install": "true", "adminlogin": "ana", "adminpass": servicePassword, "dbtype": "pgsql", "dbuser": s.env["POSTGRES_USER"], "dbpass": s.env["POSTGRES_PASSWORD"], "dbname": s.env["POSTGRES_DB"], "dbhost": s.env["POSTGRES_HOST"], "directory": "/var/www/html/data"})
 			if status := s.in("su", "-s", "/bin/sh", "www-data", "-c", "php occ status"); !strings.Contains(status, "installed: true") {
-				s.Fatalf("%s: %s", status, match(s.T, `(?s)<fieldset class="(?:warning|error)[^>]*>(.*?)</fieldset>|(?s)initial-state-core-config" value="([^"]+)`, page))
+				problem, _ := base64.StdEncoding.DecodeString(match(s.T, `initial-state-core-config" value="([^"]+)`, page))
+				s.Fatalf("%s: %s", status, problem)
 			}
 		},
 		login: func(s *liveService) {
@@ -329,6 +330,7 @@ var backupServices = map[string]backupService{
 		},
 		save: func(s *liveService, value string) {
 			s.ask("POST", "/api/v1/user/admin/saveUser", form{"username": value, "password": servicePassword, "role": "ROLE_USER", "authType": "web", "forceChange": "false"})
+			time.Sleep(5 * time.Second) // Its database, H2, writes the file a moment later.
 		},
 		read: func(s *liveService) map[string]string {
 			return one("configs", s.ask("GET", "/api/v1/proprietary/ui-data/admin-settings", nil))

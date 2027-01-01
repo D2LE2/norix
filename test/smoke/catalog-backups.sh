@@ -59,6 +59,6 @@ wait_nodes_online "$NORIX_TOKEN" 1 60 >/dev/null
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"catalog"}' | jq -r .project.id)"
 if ! (cd "$ROOT/control-plane" && NORIX_TOKEN="$NORIX_TOKEN" NORIX_CATALOG_PROJECT="$PROJECT" \
   go test ./internal/apptemplates -run "TestEveryServiceComesBack/^(${SERVICES:-.*})\$" -parallel "${AT_ONCE:-2}" -count=1 -v -timeout 80m); then
-  for name in cp agent; do echo "--- $name log" >&2; grep -aE 'WARN|ERROR' "$WORK/$name.log" | tail -30 >&2 || true; done
+  for name in cp agent; do echo "--- $name log" >&2; tail -60 "$WORK/$name.log" >&2 || true; done
   exit 1
 fi
