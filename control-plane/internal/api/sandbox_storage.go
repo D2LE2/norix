@@ -42,7 +42,7 @@ func (service SandboxService) storeSnapshot(ctx context.Context, org string, cop
 		return sandboxStreamError(err)
 	}
 	defer stream.Close()
-	var text []byte
+	var lines nodeLines
 	var said struct {
 		Part  int32
 		Etags []string
@@ -56,26 +56,24 @@ func (service SandboxService) storeSnapshot(ctx context.Context, org string, cop
 		if err != nil {
 			return sandboxStreamError(err)
 		}
-		if text = append(text, chunk.Data...); len(text) > 4<<20 {
-			return errors.New("the node answers something else")
-		}
-		line, rest, whole := bytes.Cut(text, []byte("\n"))
-		if !whole {
-			continue // The rest comes later.
-		}
-		text = rest
-		if err := json.Unmarshal(line, &said); err != nil {
-			return errors.New("the node answers something else")
-		}
-		if len(said.Etags) > 0 {
-			continue
-		}
-		address, err := up.Part(said.Part)
+		whole, err := lines.add(chunk.Data)
 		if err != nil {
 			return err
 		}
-		if err := stream.Send(ctx, []byte(address+"\n")); err != nil {
-			return sandboxStreamError(err)
+		for _, line := range whole {
+			if err := json.Unmarshal(line, &said); err != nil {
+				return errors.New("the node answers something else")
+			}
+			if len(said.Etags) > 0 {
+				continue
+			}
+			address, err := up.Part(said.Part)
+			if err != nil {
+				return err
+			}
+			if err := stream.Send(ctx, []byte(address+"\n")); err != nil {
+				return sandboxStreamError(err)
+			}
 		}
 	}
 	if _, err := (sandboxStream{stream, func() {}}).Outcome(ctx); err != nil {
@@ -89,6 +87,23 @@ func (service SandboxService) storeSnapshot(ctx context.Context, org string, cop
 	}
 	done = true
 	return nil
+}
+
+// nodeLines joins what comes in parts, and looks at each byte once.
+type nodeLines struct{ rest []byte }
+
+func (l *nodeLines) add(data []byte) (whole [][]byte, err error) {
+	for {
+		line, more, found := bytes.Cut(data, []byte("\n"))
+		if len(l.rest)+len(line) > 4<<20 {
+			return nil, errors.New("the node answers something else")
+		}
+		l.rest = append(l.rest, line...)
+		if !found {
+			return whole, nil
+		}
+		whole, l.rest, data = append(whole, l.rest), nil, more
+	}
 }
 
 // bringSnapshot gives a copy to one node more, one that could start this sandbox. False: there is none.
