@@ -41,11 +41,11 @@ Cada fila dice qué lo demuestra. Para comprobarlo otra vez, abre la última eje
 | Uso por proyecto, sandbox y día | ✅ | `TestSandboxActivity` (#444) |
 | Muchos: 5000 filas, varios paneles, vecinos | ✅ simulado | `TestManySandboxesInTheDatabase`, `TestLiveSandboxNeighbours` (#433, #445, #446) |
 | La CLI, los SDK y Terraform con todo | ✅ | `every_procedure_exists_in_the_api`, las pruebas de los SDK, `TestAccNorixSandboxes` (#474, #450, #477) |
-| El panel con todo | ❌ | Las pantallas esperan el visto bueno (#451, #342) |
+| El panel con todo | ✅ | `sandboxes.spec.ts`, `sandbox-saved.spec.ts` y `sandbox-rules.spec.ts`; las que dicen `with a real node` usan un panel y un nodo de verdad, en contenedor (#451, #342) |
 | Una revisión de seguridad hecha por personas de fuera | ❌ | El [encargo](../security/SANDBOX_REVIEW_BRIEF.md) está listo (#476) |
 | Servidores de verdad con KVM | ❌ | Hasta ahora, solo las máquinas de la CI |
 
-**Resultado: está en la 1.0.0 como Beta.** No puede ser Estable mientras una de las tres últimas filas siga abierta.
+**Resultado: está en la 1.0.0 como Beta.** No puede ser Estable mientras una de las dos últimas filas siga abierta.
 
 ## Fuera de esto
 
