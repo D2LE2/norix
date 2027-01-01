@@ -390,6 +390,7 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run lint
+          bun test src
           bun run build
           bun run check:size
 
