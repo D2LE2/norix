@@ -1,6 +1,18 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { sandboxClient } from '../../../api/clients'
 import {
+  BuildSandboxTemplateRequestSchema,
+  CreateSandboxVolumeRequestSchema,
+  DeleteSandboxSnapshotRequestSchema,
+  DeleteSandboxTemplateRequestSchema,
+  DeleteSandboxVolumeRequestSchema,
+  GetSandboxTemplateRequestSchema,
+  ListSandboxPoliciesRequestSchema,
+  ListSandboxPoolsRequestSchema,
+  ListSandboxSnapshotsRequestSchema,
+  ListSandboxTemplatesRequestSchema,
+  ListSandboxVolumesRequestSchema,
+  SetSandboxPoolRequestSchema,
   CloseSandboxPortRequestSchema,
   CreateSandboxRequestSchema,
   DeleteSandboxFileRequestSchema,
@@ -67,6 +79,22 @@ export const openPort = async (id: string, port: number, access: string, domain:
 export const closePort = (id: string, port: number) => sandboxClient.closeSandboxPort(create(CloseSandboxPortRequestSchema, { id, port }))
 export const listFiles = (id: string, path: string) => sandboxClient.listSandboxFiles(create(ListSandboxFilesRequestSchema, { id, path }))
 export const deleteFile = (id: string, path: string, recursive: boolean) => sandboxClient.deleteSandboxFile(create(DeleteSandboxFileRequestSchema, { id, path, recursive }))
+
+// What stays when a sandbox ends (#451).
+export const listTemplates = async () => (await sandboxClient.listSandboxTemplates(create(ListSandboxTemplatesRequestSchema))).templates
+/** With its output. */
+export const getTemplate = async (id: string) => (await sandboxClient.getSandboxTemplate(create(GetSandboxTemplateRequestSchema, { id }))).template
+/** It answers at once, and `getTemplate` says how it goes. */
+export const buildTemplate = async (input: MessageInitShape<typeof BuildSandboxTemplateRequestSchema>) => (await sandboxClient.buildSandboxTemplate(create(BuildSandboxTemplateRequestSchema, input))).template
+export const deleteTemplate = (projectId: string, name: string) => sandboxClient.deleteSandboxTemplate(create(DeleteSandboxTemplateRequestSchema, { projectId, name }))
+export const listPools = async () => (await sandboxClient.listSandboxPools(create(ListSandboxPoolsRequestSchema))).pools
+export const setPool = (projectId: string, template: string, size: number) => sandboxClient.setSandboxPool(create(SetSandboxPoolRequestSchema, { pool: { projectId, template, size } }))
+export const listSnapshots = async () => (await sandboxClient.listSandboxSnapshots(create(ListSandboxSnapshotsRequestSchema))).snapshots
+export const deleteSnapshot = (id: string) => sandboxClient.deleteSandboxSnapshot(create(DeleteSandboxSnapshotRequestSchema, { id }))
+export const listVolumes = async () => (await sandboxClient.listSandboxVolumes(create(ListSandboxVolumesRequestSchema))).volumes
+export const createVolume = (input: MessageInitShape<typeof CreateSandboxVolumeRequestSchema>) => sandboxClient.createSandboxVolume(create(CreateSandboxVolumeRequestSchema, input))
+export const deleteVolume = (id: string) => sandboxClient.deleteSandboxVolume(create(DeleteSandboxVolumeRequestSchema, { id }))
+export const listPolicies = async () => (await sandboxClient.listSandboxPolicies(create(ListSandboxPoliciesRequestSchema))).policies
 
 /** The contents go in HTTP, with the session of the person. */
 async function file(id: string, path: string, init: RequestInit, extra = '') {

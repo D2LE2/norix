@@ -1149,8 +1149,10 @@ type CreateSandboxRequest struct {
 	// stop (when it is empty), or pause: with its programs, and only in a micro-VM.
 	IdleAction string `protobuf:"bytes,17,opt,name=idle_action,json=idleAction,proto3" json:"idle_action,omitempty"`
 	// They have to be in the same node, without another sandbox that has them.
-	Volumes       []*SandboxMount      `protobuf:"bytes,18,rep,name=volumes,proto3" json:"volumes,omitempty"`
-	Credentials   []*SandboxCredential `protobuf:"bytes,19,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	Volumes     []*SandboxMount      `protobuf:"bytes,18,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	Credentials []*SandboxCredential `protobuf:"bytes,19,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	// When the rules do not permit it, only say so. Without this, the owners also get a request.
+	DoNotAsk      bool `protobuf:"varint,20,opt,name=do_not_ask,json=doNotAsk,proto3" json:"do_not_ask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1316,6 +1318,13 @@ func (x *CreateSandboxRequest) GetCredentials() []*SandboxCredential {
 		return x.Credentials
 	}
 	return nil
+}
+
+func (x *CreateSandboxRequest) GetDoNotAsk() bool {
+	if x != nil {
+		return x.DoNotAsk
+	}
+	return false
 }
 
 type CreateSandboxResponse struct {
@@ -7733,7 +7742,7 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"`\n" +
 	"\x15ListSandboxesResponse\x12)\n" +
 	"\tsandboxes\x18\x01 \x03(\v2\v.v1.SandboxR\tsandboxes\x12\x1c\n" +
-	"\tavailable\x18\x02 \x01(\bR\tavailable\"\xb6\x06\n" +
+	"\tavailable\x18\x02 \x01(\bR\tavailable\"\xd4\x06\n" +
 	"\x14CreateSandboxRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -7759,7 +7768,9 @@ const file_v1_sandbox_proto_rawDesc = "" +
 	"\vidle_action\x18\x11 \x01(\tR\n" +
 	"idleAction\x12*\n" +
 	"\avolumes\x18\x12 \x03(\v2\x10.v1.SandboxMountR\avolumes\x127\n" +
-	"\vcredentials\x18\x13 \x03(\v2\x15.v1.SandboxCredentialR\vcredentials\x1a6\n" +
+	"\vcredentials\x18\x13 \x03(\v2\x15.v1.SandboxCredentialR\vcredentials\x12\x1c\n" +
+	"\n" +
+	"do_not_ask\x18\x14 \x01(\bR\bdoNotAsk\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +

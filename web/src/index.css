@@ -327,12 +327,13 @@
   .nx-well.nx-well--flush {
     padding: 0;
     overflow: hidden;
+    container-type: inline-size;
   }
   .nx-card-head + .nx-well--flush {
     border-top: 1px solid var(--nx-divider);
   }
 
-  /* Table; stacks into cards under 640px using data-label */
+  /* Table; stacks into cards when its card is under 640px, using data-label */
   .nx-table {
     width: 100%;
     border-collapse: collapse;
@@ -382,7 +383,7 @@
     text-align: right;
     white-space: nowrap;
   }
-  @media (max-width: 639px) {
+  @container (max-width: 639px) {
     .nx-table--stack thead {
       position: absolute;
       width: 1px;

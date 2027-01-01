@@ -2,30 +2,10 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { connectPost, ensureSessionToken, fullStackEnabled, signedIn } from './helpers'
 import { looksGood } from './looks'
-import { NOW, openSample, PAGES } from './sample'
+import { answer, button, main, more, open, refuse, SANDBOX, sent, top, VM, type Options } from './sandbox-page'
+import { PAGES } from './sample'
 
 /** Sandboxes (#415) and their coding agents (#647), from the panel. */
-const main = (page: Page) => page.locator('#main-content')
-const button = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true })
-const top = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).locator('visible=true').first()
-const answer = (page: Page, call: string, json: object) => page.route(`**/v1.SandboxService/${call}`, (route) => route.fulfill({ json }))
-const refuse = (page: Page, call: string, message: string, code = 'invalid_argument') => page.route(`**/v1.SandboxService/${call}`, (route) => route.fulfill({ status: 400, json: { code, message } }))
-const sent = (page: Page, call: string) => page.waitForRequest(new RegExp(`SandboxService/${call}$`)).then((request) => request.postDataJSON())
-const SANDBOX = {
-  id: 'sb1', name: 'lab', projectId: 'p1', template: 'python', state: 'SANDBOX_STATE_RUNNING', status: 'ready', memoryMb: 512, cpu: 1, egressMode: 'restricted', tier: 'gvisor', nodeId: 'n1', nodeName: 'fra-1',
-  expiresAt: String(NOW.getTime() / 1000 + 2460),
-}
-type Options = { role?: number; look?: object; sandbox?: object; answers?: Record<string, object>; ports?: boolean }
-async function open(page: Page, path: string, { role = 1, look = {}, sandbox, answers = {}, ports = true }: Options = {}) {
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await openSample(page, look)
-  await page.addInitScript((value) => localStorage.setItem('norix_session_user', JSON.stringify({ id: 'u1', email: 'ana@example.com', name: 'Ana', role: value })), role)
-  if (sandbox) await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, ...sandbox }, portsAvailable: ports })
-  for (const [call, json] of Object.entries(answers)) await answer(page, call, json)
-  await page.goto(path)
-  await expect(main(page).getByRole('heading').first()).toBeVisible()
-  await expect(main(page).getByRole('status', { name: /Loading|Cargando/ })).toHaveCount(0)
-}
 /** The other side of the terminal, by hand. */
 async function terminal(page: Page) {
   const opened: { socket: WebSocketRoute; first: string; keys: string }[] = []
@@ -68,7 +48,7 @@ test('a sandbox for code is created after correcting an address, and opens its t
   await answer(page, 'CreateSandbox', { sandbox: SANDBOX })
   const created = sent(page, 'CreateSandbox')
   await form.getByRole('button', { name: 'Create' }).click()
-  expect(await created).toEqual({ projectId: 'p1', name: 'lab', template: 'python', ttlSeconds: 3600, cpu: 1, egressMode: 'restricted', egressAllow: ['pypi.org:443'], secrets: { TOKEN: 'abc=1' } })
+  expect(await created).toEqual({ doNotAsk: true, projectId: 'p1', name: 'lab', template: 'python', ttlSeconds: 3600, cpu: 1, egressMode: 'restricted', egressAllow: ['pypi.org:443'], secrets: { TOKEN: 'abc=1' } })
   await expect(page).toHaveURL(/\/sandboxes\/sb1$/)
   await expect(page.getByTestId('sandbox-terminal')).toContainText('python main.py')
 })
@@ -104,7 +84,7 @@ test('a coding agent: only its fields, its key, and its installation is seen and
   await answer(page, 'CreateSandbox', { sandbox: SANDBOX })
   const created = sent(page, 'CreateSandbox')
   await form.getByRole('button', { name: 'Create and open' }).click()
-  expect(await created).toEqual({ projectId: 'p1', name: 'helper', agent: 'aider', ttlSeconds: 86400, cpu: 1, egressAllow: ['github.com:443'], secrets: { OPENAI_API_KEY: 'sk-hidden' } })
+  expect(await created).toEqual({ doNotAsk: true, projectId: 'p1', name: 'helper', agent: 'aider', ttlSeconds: 86400, cpu: 1, egressAllow: ['github.com:443'], secrets: { OPENAI_API_KEY: 'sk-hidden' } })
 
   await expect(main(page)).toContainText('The first time it installs the agent here.')
   await expect.poll(() => opened.length).toBe(1)
@@ -275,19 +255,16 @@ test('one on the server of the panel only promises commands', async ({ page }) =
   await expect(main(page)).not.toContainText('norix sandbox shell')
 })
 
-const VM = { tier: 'microvm' }
-const more = async (page: Page, item: string | RegExp) => {
-  await top(page, /^(More actions|Más acciones)$/).click()
-  await page.getByRole('menuitem', { name: item, exact: true }).click()
-}
 
 test('a micro-VM pauses without a question, and goes on where it was', async ({ page }) => {
   await open(page, '/sandboxes/sb1', { sandbox: VM })
   await refuse(page, 'PauseSandbox', 'it could not be paused, and it goes on: the hypervisor does not answer', 'failed_precondition')
   await top(page, 'Pause').click()
   await expect(page.getByText('It could not be paused, and it goes on.')).toBeVisible()
-  await answer(page, 'PauseSandbox', {})
-  await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, ...VM, state: 'SANDBOX_STATE_PAUSED' } })
+  await page.route('**/v1.SandboxService/PauseSandbox', async (route) => {
+    await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, ...VM, state: 'SANDBOX_STATE_PAUSED' } })
+    await route.fulfill({ json: {} })
+  })
   const paused = sent(page, 'PauseSandbox')
   await top(page, 'Pause').press('Enter')
   expect(await paused).toEqual({ id: 'sb1' })

@@ -180,7 +180,7 @@ function Projects({ projects }: { projects: Home['projects'] }) {
       {projects.length === 0 ? (
         <Nothing>{t('home.noProjects')}</Nothing>
       ) : (
-        <ProjectTable projects={projects} />
+        <div className="@container"><ProjectTable projects={projects} /></div>
       )}
     </Section>
   )
@@ -203,7 +203,7 @@ function Nodes({ nodes }: { nodes: Node[] }) {
       {nodes.length === 0 ? (
         <Nothing>{t('home.noNodes')}</Nothing>
       ) : (
-        <NodeTable nodes={nodes} />
+        <div className="@container"><NodeTable nodes={nodes} /></div>
       )}
     </Section>
   )
