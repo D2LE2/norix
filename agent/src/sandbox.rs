@@ -569,6 +569,7 @@ impl Sandboxes {
     }
 
     pub(crate) async fn wanted(&self, id: &str) -> Result<Wanted> {
+        ensure!(self.recovered.initialized(), "the node is starting");
         let list = self.list.lock().await;
         let wanted = list.get(id).context("this sandbox is not on this node")?;
         ensure!(
@@ -622,12 +623,12 @@ impl Sandboxes {
         Ok(())
     }
 
-    /// The complete list of the panel. Only here a sandbox is removed.
-    pub(crate) async fn sync(self: &Arc<Self>, wanted: Vec<Wanted>) -> Result<()> {
-        self.recovered.get_or_init(|| self.vms.recover()).await;
+    /// What the panel says now. A command that comes after a list uses it at once: one that was ready has the
+    /// variables of who took it (#815).
+    pub(crate) async fn know(&self, wanted: &[Wanted]) -> Result<()> {
         // They are names of files and options of programs.
         let good = |id: &str| id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
-        for item in &wanted {
+        for item in wanted {
             ensure!(
                 item.id.len() == 36
                     && good(&item.id)
@@ -636,8 +637,14 @@ impl Sandboxes {
                 "the panel sent a sandbox with a wrong name"
             );
         }
-        let ids: HashSet<String> = wanted.iter().map(|w| container_name(&w.id)).collect();
         *self.list.lock().await = wanted.iter().map(|w| (w.id.clone(), w.clone())).collect();
+        Ok(())
+    }
+
+    /// Makes the node as the list, which it already knows. Only here a sandbox is removed.
+    pub(crate) async fn sync(self: &Arc<Self>, wanted: Vec<Wanted>) -> Result<()> {
+        self.recovered.get_or_init(|| self.vms.recover()).await;
+        let ids: HashSet<String> = wanted.iter().map(|w| container_name(&w.id)).collect();
         let filter = format!("label={LABEL}={}", self.node_id);
         let format = "{{.Names}} {{.Label \"norix.sandbox_id\"}}";
         let there = docker(&["ps", "-a", "--filter", &filter, "--format", format]).await?;
@@ -1328,10 +1335,9 @@ pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn only_the_image_of_a_template_asks_its_registry() {
+    fn a_node() -> Sandboxes {
         let (reports, _) = mpsc::channel(1);
-        let all = Sandboxes {
+        Sandboxes {
             node_id: "n".into(),
             workdir: std::env::temp_dir(),
             panel: String::new(),
@@ -1346,7 +1352,35 @@ mod tests {
             reports,
             limits: Mutex::default(),
             disks: Mutex::default(),
+        }
+    }
+
+    /// A command that comes just after the list, and before anything was done with it (#815).
+    #[tokio::test]
+    async fn a_command_uses_the_last_list() {
+        let all = a_node();
+        let item = |color: &str| Wanted {
+            id: "0e984725-c51c-4bf4-9960-e1c80e27aba0".into(),
+            want: "run".into(),
+            env: BTreeMap::from([("COLOR".into(), color.into())]),
+            ..Wanted::default()
         };
+        all.know(&[item("")]).await.unwrap();
+        assert!(all.wanted(&item("").id).await.is_err());
+        all.recovered.set(()).unwrap();
+        all.know(&[item("green")]).await.unwrap();
+        assert_eq!(all.wanted(&item("").id).await.unwrap(), item("green"));
+        let bad = Wanted {
+            snapshot: "../x".into(),
+            ..item("red")
+        };
+        assert!(all.know(&[bad]).await.is_err());
+        assert_eq!(all.wanted(&item("").id).await.unwrap(), item("green"));
+    }
+
+    #[tokio::test]
+    async fn only_the_image_of_a_template_asks_its_registry() {
+        let all = a_node();
         for pull in [true, false] {
             let item = Wanted {
                 pull,
