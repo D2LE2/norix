@@ -284,6 +284,12 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			  -- Until it saves the data that is there, the app still has to stop.
 			  AND (o.status IN ('pending', 'running') OR o.status = 'waiting' AND o.safety_id IS NOT NULL)
 		  )
+		  -- The first start of a service of the catalog waits for its database (CreateDatabaseForApp). Without it,
+		  -- some of them end, and that is a failed deploy. Not forever: then the app says what it misses (#798).
+		  AND NOT (wr.desired_action = 'run' AND wr.container_id = '' AND EXISTS (
+			SELECT 1 FROM managed_databases d WHERE d.project_id = w.project_id AND d.node_id = wr.assigned_node_id
+			  AND d.name = w.name || '-db' AND d.status = 'provisioning' AND d.created_at > NOW() - INTERVAL '10 minutes'
+		  ))
 		ORDER BY wr.updated_at`, nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("list desired workloads: %w", err)

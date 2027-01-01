@@ -167,6 +167,12 @@ func (s *liveService) start(use backupService) {
 	for start := time.Now(); ; time.Sleep(time.Second) {
 		if time.Since(start) > 10*time.Minute {
 			logs, _ := exec.Command("docker", "logs", "--tail", "30", s.container).CombinedOutput()
+			about := s.rpc("WorkloadService/ListWorkloads", map[string]any{"projectId": os.Getenv("NORIX_CATALOG_PROJECT")})
+			for _, app := range list(about, "workloads") {
+				if text(app, "id") == s.id {
+					problem += "; the panel says " + text(app, "status") + ": " + text(app, "lastError")
+				}
+			}
 			s.Fatalf("it does not start: %s\n%s", problem, logs)
 		}
 		out, _ := exec.Command("docker", "ps", "-q", "--no-trunc", "--filter", "label=norix.workload_id="+s.id).Output()
