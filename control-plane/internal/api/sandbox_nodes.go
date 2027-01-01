@@ -120,6 +120,9 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 		}
 	case "report":
 		err = db.ReportSandbox(ctx, pool, node.OrganizationID, node.ID, said.Report.ID, said.Report.Generation, said.Report.State, said.Report.Message)
+		if said.Report.State == db.SandboxRestarting {
+			go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID) // Its new generation.
+		}
 	}
 	if said.Type != "use" {
 		sandboxhub.Default.Signal()

@@ -121,6 +121,7 @@
 
 ### Fixed
 
+- **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
 - With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
 - **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.
