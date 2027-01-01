@@ -26,6 +26,9 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				if _, err := db.EndOldSnapshots(ctx, pool, orgID); err != nil {
 					logger.Warn("copies of sandboxes", "org", orgID, "error", err)
 				}
+				if err := db.CleanSandboxStore(ctx, pool, orgID); err != nil {
+					logger.Warn("copies of sandboxes outside", "org", orgID, "error", err)
+				}
 				if _, err := db.StopIdleSandboxes(ctx, pool, orgID); err != nil {
 					logger.Warn("idle sandboxes", "org", orgID, "error", err)
 				}
@@ -35,6 +38,10 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				}
 				for _, item := range moved {
 					logger.Warn("a sandbox starts again in another node, without its files", "sandbox", item.Name, "node", item.NodeName)
+				}
+				// Their nodes get them with their next list.
+				if _, err := db.FillSandboxPools(ctx, pool, orgID, sandboxhub.Default.Nodes()); err != nil {
+					logger.Warn("the sandboxes that are kept ready", "org", orgID, "error", err)
 				}
 				if tick%120 == 0 { // Each hour.
 					if err := db.ForgetOldSandboxActivity(ctx, pool, orgID); err != nil {

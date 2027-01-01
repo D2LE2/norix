@@ -98,7 +98,12 @@ impl ApiClient {
         // Connect answers {"code": "...", "message": "..."}. A proxy in the way answers something else.
         let error: Value = serde_json::from_str(&text).unwrap_or_default();
         if let (Some(code), Some(message)) = (error["code"].as_str(), error["message"].as_str()) {
-            bail!("{message} ({code})");
+            // The reason of a sandbox does not change with the version, so a script can look for it.
+            let reason = error["details"][0]["debug"]["reason"].as_str();
+            match reason.and_then(|it| it.strip_prefix("SANDBOX_ERROR_REASON_")) {
+                Some(reason) => bail!("{message} ({code}, {reason})"),
+                None => bail!("{message} ({code})"),
+            }
         }
         bail!("HTTP {status}: {}", text.trim())
     }

@@ -27,15 +27,7 @@ func TestLiveSandboxActivity(t *testing.T) {
 			}
 			t.Errorf("%s did not come: %s", what, s.do("ListSandboxDestinations", object{}))
 		}
-		destinations := func() string {
-			lines := []string{}
-			list, _ := s.do("ListSandboxDestinations", object{})["destinations"].([]any)
-			for _, it := range list {
-				one := it.(object)
-				lines = append(lines, fmt.Sprint(one["to"], " ", one["port"], " ", one["allowed"]))
-			}
-			return strings.Join(lines, "\n") + "\n"
-		}
+		destinations := func() string { return destinationsOf(s) }
 		until("where it went", func() bool {
 			all := destinations()
 			return strings.Contains(all, "allowed.test 80 true\n") && strings.Contains(all, "not-allowed.test <nil> <nil>\n") && strings.Contains(all, "203.0.113.3 81 <nil>\n")
@@ -80,4 +72,14 @@ func TestLiveSandboxActivity(t *testing.T) {
 		}
 		s.do("SetSandboxLimits", object{"limits": object{"mode": "watch", "connections": 1000, "destinations": 300}})
 	})
+}
+
+func destinationsOf(s *liveSandbox) string {
+	lines := []string{}
+	list, _ := s.do("ListSandboxDestinations", object{})["destinations"].([]any)
+	for _, it := range list {
+		one := it.(object)
+		lines = append(lines, fmt.Sprint(one["to"], " ", one["port"], " ", one["allowed"]))
+	}
+	return strings.Join(lines, "\n") + "\n"
 }

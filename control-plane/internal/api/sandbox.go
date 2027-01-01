@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,6 +61,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		IdentitySubject:    db.SandboxSubject(item),
 		SnapshotId:         item.SnapshotID,
 		Volumes:            mountsToProto(item.Volumes),
+		Credentials:        credentialsToProto(item.Credentials),
 		IdleAction:         item.IdleAction,
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
@@ -67,7 +69,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		out.Agent = ""
 	}
 	for _, port := range item.Ports {
-		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Url: sandboxPortURL(item, port.Port)})
+		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port)})
 	}
 	return out
 }
@@ -99,16 +101,17 @@ func sandboxError(operation string, err error) error {
 }
 
 var sandboxCodes = map[db.SandboxReason]connect.Code{
-	db.SandboxInvalid:     connect.CodeInvalidArgument,
-	db.SandboxNotFound:    connect.CodeNotFound,
-	db.SandboxQuota:       connect.CodeFailedPrecondition, // The one of 1.0.0.
-	db.SandboxNoNode:      connect.CodeFailedPrecondition,
-	db.SandboxIsolation:   connect.CodeFailedPrecondition,
-	db.SandboxNodeOffline: connect.CodeUnavailable,
-	db.SandboxNotRunning:  connect.CodeFailedPrecondition,
-	db.SandboxFileError:   connect.CodeFailedPrecondition,
-	db.SandboxUnsupported: connect.CodeUnimplemented,
-	db.SandboxStart:       connect.CodeFailedPrecondition,
+	db.SandboxInvalid:       connect.CodeInvalidArgument,
+	db.SandboxNotFound:      connect.CodeNotFound,
+	db.SandboxQuota:         connect.CodeFailedPrecondition, // The one of 1.0.0.
+	db.SandboxNoNode:        connect.CodeFailedPrecondition,
+	db.SandboxIsolation:     connect.CodeFailedPrecondition,
+	db.SandboxNodeOffline:   connect.CodeUnavailable,
+	db.SandboxNotRunning:    connect.CodeFailedPrecondition,
+	db.SandboxFileError:     connect.CodeFailedPrecondition,
+	db.SandboxUnsupported:   connect.CodeUnimplemented,
+	db.SandboxStart:         connect.CodeFailedPrecondition,
+	db.SandboxPolicyRefuses: connect.CodePermissionDenied,
 }
 
 func withSandboxReason(err *connect.Error, reason db.SandboxReason) error {
@@ -239,6 +242,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		IdentityAudience: request.GetIdentityAudience(),
 		SnapshotID:       request.GetSnapshotId(),
 		Volumes:          mountsFromProto(request.GetVolumes()),
+		Credentials:      credentialsFromProto(request.GetCredentials()),
 		IdleAction:       request.GetIdleAction(),
 	}, request.GetSecrets())
 	if err != nil {
@@ -254,10 +258,9 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 // create makes the sandbox on a node and waits until it runs. Without a node for it, what 1.0.0 could do still
 // runs on the server of the panel, if the person did not ask for more.
 func (service SandboxService) create(ctx context.Context, identity auth.SessionIdentity, asked db.Sandbox, secrets map[string]string) (db.Sandbox, error) {
-	asked, err := service.sizeOfSnapshot(ctx, identity.OrganizationID, asked)
-	var wanted db.Sandbox
-	if err == nil {
-		wanted, err = db.NormalizeSandbox(asked)
+	asked, wanted, err := service.complete(ctx, identity.OrganizationID, asked)
+	if err == nil && asked.PreparedFor == "" { // The one of a template was looked at before.
+		err = service.checkPolicy(ctx, identity, wanted)
 	}
 	if err == nil && db.SandboxNameReserved(wanted.Name) {
 		err = db.SandboxProblemf(db.SandboxInvalid, "a name cannot start with warm-")
@@ -271,6 +274,9 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			// They are read once, now, and saved encrypted until the sandbox ends (#483).
 			secrets, err = db.SandboxExternalSecrets(ctx, service.pool, identity.OrganizationID, wanted.ProjectID, wanted.Env, secrets)
 		}
+		if err == nil && len(wanted.Credentials) > 0 {
+			err = service.externalCredentials(ctx, identity.OrganizationID, wanted.ProjectID, wanted.Credentials)
+		}
 	}
 	if err != nil {
 		return wanted, sandboxError("create sandbox", err)
@@ -281,7 +287,18 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	}
 	item, err := db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
 	var problem *db.SandboxProblem
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes) > 0
+	if wanted.SnapshotID != "" && err == nil {
+		sandboxCopyThere.Add(1)
+	} else if wanted.SnapshotID != "" && errors.As(err, &problem) && slices.Contains([]db.SandboxReason{db.SandboxNoNode, db.SandboxNodeOffline, db.SandboxIsolation}, problem.Reason) {
+		// The nodes that have the copy cannot take it. Another one can, if the copy is also outside.
+		if brought, bringErr := service.bringSnapshot(ctx, org, wanted); brought {
+			sandboxCopyBrought.Add(1)
+			item, err = db.CreateSandboxOnNode(ctx, service.pool, org, wanted, secrets, sandboxhub.Default.Nodes())
+		} else if bringErr != nil {
+			err = bringErr
+		}
+	}
+	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}
@@ -291,12 +308,21 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 	if teamID, err := db.TeamIDForProject(ctx, service.pool, org, item.ProjectID); err == nil {
 		_ = db.RecordUsage(ctx, service.pool, org, teamID, "sandbox", 1, "count", map[string]string{"sandbox_id": item.ID})
 	}
+	if item.State == db.SandboxRunning && item.NodeID != "" {
+		go service.fillPools(context.WithoutCancel(ctx), org) // Another one, in the place of this.
+	}
 	service.audit(ctx, identity, "created", item, map[string]string{"tier": item.Tier, "node": item.NodeName, "egress": egressForAudit(item.EgressMode, item.EgressAllow)})
 	if item.NodeID == "" {
 		return item, nil
 	}
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
-	item, err = waitSandbox(ctx, service.pool, org, item.ID, db.SandboxCreating, sandboxStart)
+	if item.State == db.SandboxRunning && (item.EgressMode != "restricted" || len(item.EgressAllow)+len(item.Credentials) > 0) {
+		item.Credentials = wanted.Credentials
+		err = applySandboxEgress(ctx, service.pool, item, true) // It was ready, and with nothing open.
+	}
+	if err == nil {
+		item, err = waitSandbox(ctx, service.pool, org, item.ID, db.SandboxCreating, sandboxStart)
+	}
 	if err == nil && item.State == db.SandboxFailed {
 		err = db.SandboxProblemf(db.SandboxStart, "the sandbox could not start: %s", item.StateMessage)
 	}
@@ -423,7 +449,14 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	if err == nil {
 		// With the rules of a new one.
 		item.EgressMode, item.EgressAllow = request.GetEgressMode(), request.GetEgressAllow()
+		// Its credentials do not change, and here they come without their values.
+		credentials := item.Credentials
+		item.Credentials = nil
 		item, err = db.NormalizeSandbox(item)
+		item.Credentials = credentials
+	}
+	if err == nil {
+		err = service.checkPolicy(ctx, identity, item)
 	}
 	if err == nil {
 		err = db.CheckSandboxNetwork(ctx, service.pool, org, item)
@@ -437,7 +470,7 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	service.audit(ctx, identity, "egress", item, map[string]string{"egress": egressForAudit(item.EgressMode, item.EgressAllow)})
 	tellSandboxNode(ctx, service.pool, org, item.NodeID)
 	if item.State == db.SandboxRunning {
-		if err := applySandboxEgress(ctx, service.pool, item); err != nil {
+		if err := applySandboxEgress(ctx, service.pool, item, false); err != nil {
 			return nil, sandboxError("change the network of a sandbox", err)
 		}
 	}
@@ -445,8 +478,14 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 }
 
 // applySandboxEgress returns when the node has the new rules: who closes the network has to know that it is closed.
-func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox) error {
-	stream, err := openSandbox(ctx, pool, item, sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow})
+// Without `credentials`, it keeps the ones that it has.
+func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, credentials bool) error {
+	operation := sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow}
+	if credentials {
+		all := db.ForNode(item.Credentials)
+		operation.Credentials = &all
+	}
+	stream, err := openSandbox(ctx, pool, item, operation)
 	if err != nil {
 		return db.SandboxProblemf(db.SandboxNodeOffline, "saved, but the node %s does not answer: it changes when the node is back", item.NodeName)
 	}
@@ -551,6 +590,11 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 const maxSandboxStdin = 1 << 20
 
 func (service SandboxService) StreamExecSandbox(ctx context.Context, request *paasv1.StreamExecSandboxRequest, out paasv1connect.SandboxServiceStreamExecSandboxServerStream) error {
+	return service.streamExec(ctx, request, request.GetCommand(), out.Send)
+}
+
+// streamExec saves `shown` in the history as the command.
+func (service SandboxService) streamExec(ctx context.Context, request *paasv1.StreamExecSandboxRequest, shown []string, send func(*paasv1.StreamExecSandboxResponse) error) error {
 	identity, err := service.mutator(ctx)
 	if err != nil {
 		return err
@@ -596,7 +640,7 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 		if chunk.Channel == sandboxhub.Stderr {
 			event.Event = &paasv1.StreamExecSandboxResponse_Stderr{Stderr: chunk.Data}
 		}
-		if err := out.Send(event); err != nil {
+		if err := send(event); err != nil {
 			return err
 		}
 	}
@@ -604,8 +648,8 @@ func (service SandboxService) StreamExecSandbox(ctx context.Context, request *pa
 	if err != nil {
 		return sandboxError("run a command", err)
 	}
-	service.saveCommand(ctx, item, request.GetCommand(), outcome)
-	return out.Send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
+	service.saveCommand(ctx, item, shown, outcome)
+	return send(&paasv1.StreamExecSandboxResponse{Event: &paasv1.StreamExecSandboxResponse_Exit{Exit: &paasv1.SandboxExit{Code: outcome.Code, TimedOut: outcome.TimedOut}}})
 }
 
 func (service SandboxService) RunSandbox(ctx context.Context, request *paasv1.RunSandboxRequest) (*paasv1.RunSandboxResponse, error) {

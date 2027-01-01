@@ -45,6 +45,11 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	} else if pruned.Total() > 0 {
 		logger.Info("pruned stored logs", "workload", pruned.Workload, "build", pruned.Build, "segments", pruned.Segments)
 	}
+	if deleted, err := db.PruneAuditEvents(ctx, pool, db.AuditDays()); err != nil {
+		logger.Warn("old events of the audit log", "error", err)
+	} else if deleted > 0 {
+		logger.Info("deleted old events of the audit log", "count", deleted)
+	}
 	_ = db.RetainMetricSamples(ctx, pool, db.MetricRetention)
 
 	orgs, err := db.ListOrganizationIDs(ctx, pool)

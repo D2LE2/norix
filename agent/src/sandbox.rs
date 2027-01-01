@@ -15,6 +15,7 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, Mutex};
 use tracing::{debug, info, warn};
 
+use crate::sandbox_broker::Credential;
 use crate::sandbox_net::{Looked, Network, NETWORK};
 use crate::sandbox_volumes::{Attached, Volumes};
 use crate::sandbox_watch::{group, group_of, shorten, Limits, Sample};
@@ -59,6 +60,8 @@ pub(crate) struct Wanted {
     /// `deny`, `restricted` or `open`.
     pub egress_mode: String,
     pub egress_allow: Vec<String>,
+    #[serde(default)]
+    pub credentials: Vec<Credential>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
     /// It has a token of its own (#491).
@@ -87,6 +90,9 @@ pub(crate) struct Sandboxes {
     busy: Mutex<HashSet<String>>,
     /// Copies that came a moment ago. A list that was made before can arrive after them, and it does not have them.
     fresh_copies: Mutex<HashMap<String, Instant>>,
+    /// Copies that come from outside now.
+    fetching: std::sync::Mutex<HashSet<String>>,
+    recovered: tokio::sync::OnceCell<()>,
     reports: mpsc::Sender<News>,
     limits: Mutex<Limits>,
     /// Bytes that each container wrote, from the last time that somebody measured them.
@@ -136,6 +142,30 @@ async fn docker(args: &[&str]) -> Result<String> {
     engine(args, COMMAND_TIME).await
 }
 
+/// The disk of the server where Docker has its files. Only a whole one can have a limit, and not its parts.
+async fn docker_disk() -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    if crate::vm::disk_speed() == 0 {
+        return None;
+    }
+    let root = docker(&["info", "-f", "{{.DockerRootDir}}"]).await.ok()?;
+    let number = std::fs::metadata(root).ok()?.dev();
+    let (major, minor) = (
+        (number >> 8) & 0xfff,
+        (number & 0xff) | ((number >> 12) & 0xfff00),
+    );
+    let found = std::fs::canonicalize(format!("/sys/dev/block/{major}:{minor}")).ok();
+    let disk = found.map(|path| match path.join("partition").exists() {
+        true => path.parent().map(Into::into).unwrap_or(path),
+        false => path,
+    });
+    let name = disk.and_then(|path| Some(path.file_name()?.to_string_lossy().into_owned()));
+    if name.is_none() {
+        warn!("NORIX_SANDBOX_DISK_MBPS does nothing in the containers of this node: Docker is not on a disk of its own");
+    }
+    name.map(|name| format!("/dev/{}", name.replace('!', "/")))
+}
+
 /// What this node can run (#387). A tier is here only after it ran a container of test.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,9 +176,14 @@ pub(crate) struct Tiers {
     pub gvisor_problem: String,
     pub microvm_version: String,
     pub microvm_problem: String,
+    /// For a person: the isolation, or the layer of one, that this node could have and does not.
+    pub missing: String,
 }
 
 const FRESH_COPY: Duration = Duration::from_secs(120);
+/// The folders that the image says with `VOLUME`. Docker keeps them apart from the files of the container. The ones
+/// of Norix are of another type.
+const IMAGE_VOLUMES: &str = "{{range .Mounts}}{{if eq .Type \"volume\"}}{{.Source}} {{end}}{{end}}";
 const TEST_IMAGE: &str = "alpine:3.20";
 
 static TIERS: std::sync::Mutex<Option<Tiers>> = std::sync::Mutex::new(None);
@@ -171,6 +206,10 @@ async fn detect_tiers(vms: &Vms) {
                 info!(%version, "the sandboxes can use micro-VMs");
                 found.sandbox_tiers.push(MICROVM);
                 found.microvm_version = version;
+                if let Some(missing) = crate::vm::missing_layer() {
+                    warn!("{missing}");
+                    found.missing = missing;
+                }
             }
             Err(error) => {
                 let error = format!("{error:#}");
@@ -179,6 +218,13 @@ async fn detect_tiers(vms: &Vms) {
             }
         }
     }
+    let problems = [
+        &found.gvisor_problem,
+        &found.microvm_problem,
+        &found.missing,
+    ];
+    let problems = problems.into_iter().filter(|text| !text.is_empty());
+    found.missing = problems.cloned().collect::<Vec<_>>().join("; ");
     if let Ok(mut tiers) = TIERS.lock() {
         *tiers = Some(found);
     }
@@ -238,6 +284,23 @@ async fn test_gvisor() -> Result<String> {
     result
 }
 
+/// One copy that comes. It ends also when nobody waits for it any more.
+struct Fetching<'a>(&'a std::sync::Mutex<HashSet<String>>, String);
+
+impl<'a> Fetching<'a> {
+    fn start(all: &'a std::sync::Mutex<HashSet<String>>, name: &str) -> Option<Self> {
+        let mut names = all.lock().unwrap_or_else(|broken| broken.into_inner());
+        names.insert(name.into()).then(|| Self(all, name.into()))
+    }
+}
+
+impl Drop for Fetching<'_> {
+    fn drop(&mut self) {
+        let mut names = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
+        names.remove(&self.1);
+    }
+}
+
 impl Sandboxes {
     pub(crate) async fn new(
         node_id: String,
@@ -255,6 +318,8 @@ impl Sandboxes {
             list: Mutex::default(),
             busy: Mutex::default(),
             fresh_copies: Mutex::default(),
+            fetching: std::sync::Mutex::default(),
+            recovered: tokio::sync::OnceCell::new(),
             reports,
             limits: Mutex::default(),
             disks: Mutex::default(),
@@ -296,6 +361,10 @@ impl Sandboxes {
         }
         *self.network.lock().await = Some(Arc::new(network));
         Ok(())
+    }
+
+    pub(crate) fn has_vm(&self, id: &str) -> bool {
+        self.vms.exists(id)
     }
 
     pub(crate) fn volumes(&self) -> &Volumes {
@@ -356,7 +425,10 @@ impl Sandboxes {
                 let _ = docker(&["stop", "-t", "3", id]).await;
             }
             for (id, _) in self.vms.addresses() {
-                let _ = self.vms.stop(&id).await;
+                // Not one that is paused: it would lose its memory.
+                if self.vms.running(&id).await.unwrap_or(false) {
+                    let _ = self.vms.stop(&id).await;
+                }
             }
         }
     }
@@ -376,7 +448,9 @@ impl Sandboxes {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let done = if item.tier == MICROVM {
-            self.vms.copy(id, name, memory).await
+            self.vms
+                .copy(id, name, memory.then_some(item.memory_mb))
+                .await
         } else {
             self.copy_container(id, name, memory).await
         };
@@ -392,6 +466,15 @@ impl Sandboxes {
     async fn copy_container(&self, id: &str, name: &str, memory: bool) -> Result<Copied> {
         ensure!(!memory, "only a sandbox in a micro-VM can keep its memory");
         let (image, container) = (copy_image(name), container_name(id));
+        // Docker does not put them in the image, and nobody would know it.
+        let volumes = docker(&["inspect", "-f", IMAGE_VOLUMES, &container]).await?;
+        for path in volumes.split_whitespace() {
+            let empty = std::fs::read_dir(path).is_ok_and(|mut files| files.next().is_none());
+            ensure!(
+                empty,
+                "its image keeps files in a volume of its own, and a copy would lose them: use a volume of Norix, or a micro-VM"
+            );
+        }
         let label = format!("LABEL {COPY_LABEL}={}", self.node_id);
         let args = ["commit", "-c", &label, &container, &image];
         engine(&args, START_TIME).await?;
@@ -401,6 +484,58 @@ impl Sandboxes {
         Ok(Copied {
             bytes: size?.parse().unwrap_or(0),
         })
+    }
+
+    /// The program that writes a copy, to keep it outside.
+    pub(crate) fn pack(&self, name: &str, container: bool) -> Result<tokio::process::Child> {
+        if !container {
+            return self.vms.pack(name);
+        }
+        let image = copy_image(name);
+        crate::sandbox_store::pack("docker save \"$1\" | gzip -1", &[image.as_ref()], false)
+    }
+
+    /// Brings a copy that another node made. Two that ask for the same one wait for the same work.
+    pub(crate) async fn fetch(
+        &self,
+        name: &str,
+        container: bool,
+        url: &str,
+        key: &str,
+    ) -> Result<()> {
+        let _one = loop {
+            if let Some(one) = Fetching::start(&self.fetching, name) {
+                break one;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        };
+        self.fetch_one(name, container, url, key).await
+    }
+
+    async fn fetch_one(&self, name: &str, container: bool, url: &str, key: &str) -> Result<()> {
+        self.new_copy(name).await;
+        if !container {
+            return self.vms.fetch(name, url, key).await;
+        }
+        let image = copy_image(name);
+        if docker(&["image", "inspect", "-f", "x", &image])
+            .await
+            .is_ok()
+        {
+            return Ok(());
+        }
+        let into = crate::sandbox_store::pack("gunzip | docker load -q", &[], true)?;
+        crate::sandbox_store::receive(url, key, into).await?;
+        // It has the mark of the node that made it, and only the node with the mark removes it.
+        let work = format!("norix-copy-{name}");
+        let label = format!("LABEL {COPY_LABEL}={}", self.node_id);
+        let done = async {
+            docker(&["create", "--name", &work, &image, "true"]).await?;
+            engine(&["commit", "-c", &label, &work, &image], START_TIME).await
+        };
+        let done = done.await;
+        let _ = docker(&["rm", "-f", &work]).await;
+        done.map(drop)
     }
 
     pub(crate) async fn new_copy(&self, name: &str) {
@@ -451,14 +586,21 @@ impl Sandboxes {
     }
 
     /// The list says it too. This one is for a person who has to know that it is done.
-    pub(crate) async fn set_egress(&self, id: &str, mode: &str, allow: &[String]) -> Result<()> {
-        self.wanted(id).await?;
+    pub(crate) async fn set_egress(
+        &self,
+        id: &str,
+        mode: &str,
+        allow: &[String],
+        credentials: Option<Vec<Credential>>,
+    ) -> Result<()> {
+        let item = self.wanted(id).await?;
+        let credentials = credentials.unwrap_or(item.credentials);
         // A change that began before could have the old addresses.
         while self.busy.lock().await.contains(id) {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         match self.network().await {
-            Some(network) => drop(network.allow(id, mode, allow).await?),
+            Some(network) => drop(network.allow(id, mode, allow, &credentials).await?),
             None if self.vms.exists(id) => {
                 bail!("saved, but the node cannot write its network rules now: it tries again")
             }
@@ -480,6 +622,18 @@ impl Sandboxes {
 
     /// The complete list of the panel. Only here a sandbox is removed.
     pub(crate) async fn sync(self: &Arc<Self>, wanted: Vec<Wanted>) -> Result<()> {
+        self.recovered.get_or_init(|| self.vms.recover()).await;
+        // They are names of files and options of programs.
+        let good = |id: &str| id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+        for item in &wanted {
+            ensure!(
+                item.id.len() == 36
+                    && good(&item.id)
+                    && good(&item.snapshot)
+                    && !item.image.starts_with('-'),
+                "the panel sent a sandbox with a wrong name"
+            );
+        }
         let ids: HashSet<String> = wanted.iter().map(|w| container_name(&w.id)).collect();
         *self.list.lock().await = wanted.iter().map(|w| (w.id.clone(), w.clone())).collect();
         let filter = format!("label={LABEL}={}", self.node_id);
@@ -503,11 +657,26 @@ impl Sandboxes {
                 continue;
             }
             if let Some(network) = self.network().await {
-                network.forget(&id).await;
+                network.close(&id).await;
             }
-            if let Err(error) = self.vms.remove(&id).await {
-                warn!(%error, id, "could not remove a micro-VM: it tries again with the next list");
+            if !self.busy.lock().await.insert(id.clone()) {
+                continue; // The next list tries again.
             }
+            let all = Arc::clone(self);
+            tokio::spawn(async move {
+                match all.vms.remove(&id).await {
+                    // Not before: until it ends, its card can use only its own address.
+                    Ok(()) => {
+                        if let Some(network) = all.network().await {
+                            network.forget(&id).await;
+                        }
+                    }
+                    Err(error) => {
+                        warn!(%error, id, "could not remove a micro-VM: it tries again with the next list")
+                    }
+                }
+                all.busy.lock().await.remove(&id);
+            });
         }
         for item in wanted {
             self.start_change(item).await;
@@ -611,7 +780,12 @@ impl Sandboxes {
         let mut connected = match self.network().await {
             Some(network) => {
                 let allowed = network
-                    .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                    .allow(
+                        &item.id,
+                        &item.egress_mode,
+                        &item.egress_allow,
+                        &item.credentials,
+                    )
                     .await;
                 match allowed {
                     // It is not a reason to end what is running. The next list tries again.
@@ -626,7 +800,7 @@ impl Sandboxes {
             None if attached == Some(NETWORK) => return Ok(""),
             None => {
                 ensure!(
-                    item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
+                    item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                     "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
                 );
                 Vec::new()
@@ -652,7 +826,8 @@ impl Sandboxes {
                     (crate::identity::prepare(&item.id).await).context("its identity")?;
                 }
                 connected.extend(folders);
-                let args = self.run_args(item, &name, connected);
+                let disk = docker_disk().await;
+                let args = self.run_args(item, &name, connected, disk);
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 if let Err(error) = engine(&args, START_TIME).await {
                     let _ = docker(&["rm", "-f", "-v", &name]).await;
@@ -669,10 +844,13 @@ impl Sandboxes {
             return Ok(""); // systemd does not answer: nobody knows how it is.
         };
         if item.want == "pause" && item.expires_at > now() {
-            self.vms.pause(&item.id).await?;
+            self.vms.pause(&item.id, item.memory_mb).await?;
             return Ok("paused");
         }
         if item.want != "run" || item.expires_at <= now() {
+            if let (true, Some(network)) = (item.expires_at <= now(), self.network().await) {
+                network.close(&item.id).await; // It can take its time to stop.
+            }
             if let Err(error) = self.vms.stop(&item.id).await {
                 warn!(%error, id = item.id, "could not stop a micro-VM: it tries again");
                 return Ok("");
@@ -692,7 +870,12 @@ impl Sandboxes {
         let network = self.network().await;
         if let Some(network) = &network {
             let allowed = network
-                .allow(&item.id, &item.egress_mode, &item.egress_allow)
+                .allow(
+                    &item.id,
+                    &item.egress_mode,
+                    &item.egress_allow,
+                    &item.credentials,
+                )
                 .await;
             match allowed {
                 // It is not a reason to end what is running. The next list tries again.
@@ -702,11 +885,12 @@ impl Sandboxes {
                 }
                 other => drop(other?),
             }
-        } else if running {
+        } else if running || self.vms.paused(&item.id) && self.vms.has_card(&item.id) {
+            // One that was paused keeps its memory, and tries again.
             return Ok("");
         } else {
             ensure!(
-                item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty(),
+                item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                 "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
             );
         }
@@ -720,7 +904,7 @@ impl Sandboxes {
             };
             let mut disks = Vec::new();
             for volume in &item.volumes {
-                let alive = |other: &str| !other.is_empty() && self.vms.exists(other);
+                let alive = |other: &str| self.vms.exists(other);
                 disks.push(self.volumes.disk(&volume.id, &item.id, alive).await?);
             }
             self.vms.start(item, place, &disks).await?;
@@ -734,7 +918,13 @@ impl Sandboxes {
         Ok("running")
     }
 
-    fn run_args(&self, item: &Wanted, name: &str, network: Vec<String>) -> Vec<String> {
+    fn run_args(
+        &self,
+        item: &Wanted,
+        name: &str,
+        network: Vec<String>,
+        disk: Option<String>,
+    ) -> Vec<String> {
         let memory = format!("{}m", item.memory_mb);
         let mut args: Vec<String> = [
             "run",
@@ -781,6 +971,11 @@ impl Sandboxes {
         if item.disk_mb > 0 {
             // One file. `watch` looks at all of them together.
             args.extend(["--ulimit".into(), format!("fsize={}", item.disk_mb << 20)]);
+        }
+        if let (speed @ 1.., Some(disk)) = (crate::vm::disk_speed(), disk) {
+            for way in ["--device-read-bps", "--device-write-bps"] {
+                args.extend([way.into(), format!("{disk}:{speed}")]);
+            }
         }
         if item.tier == "gvisor" {
             args.extend(["--runtime".into(), "runsc".into()]);
@@ -924,21 +1119,26 @@ impl Sandboxes {
         let Ok(running) = self.vms.running(&item.id).await else {
             return;
         };
-        if item.expires_at <= now() {
-            if running {
-                if let Some(network) = self.network().await {
-                    network.close(&item.id).await;
+        // Somebody can have given it more time while this looked at the others.
+        let Some(item) = self.list.lock().await.get(&item.id).cloned() else {
+            return;
+        };
+        if running == (item.expires_at <= now()) {
+            // Its time ended, or the server started again, or its kernel stopped.
+            self.start_change(item).await;
+        } else if running && self.vms.left(&item.id) > ((item.memory_mb + 256) << 20) as u64 {
+            // Only the copy of its memory is there, and only for a moment.
+            self.vms.halt(&item.id).await;
+            self.report(&item, "failed", "its hypervisor filled the disk".into());
+        } else if running && item.identity {
+            let all = Arc::clone(self);
+            // One that does not answer does not stop the others.
+            tokio::spawn(async move {
+                let file = crate::identity::file(&item.id);
+                if let Err(error) = all.vms.give_token(&item.id, &file).await {
+                    warn!(error = %format!("{error:#}"), id = item.id, "could not renew the identity of a micro-VM");
                 }
-                let _ = self.vms.stop(&item.id).await;
-            }
-        } else if !running {
-            // The server started again, or its kernel stopped.
-            self.start_change(item.clone()).await;
-        } else if item.identity {
-            let file = crate::identity::file(&item.id);
-            if let Err(error) = self.vms.give_token(&item.id, &file).await {
-                warn!(error = %format!("{error:#}"), id = item.id, "could not renew the identity of a micro-VM");
-            }
+            });
         }
     }
 
@@ -968,9 +1168,14 @@ impl Sandboxes {
             {
                 let name = container_name(&item.id);
                 let format = "{{.State.Running}} {{.State.Pid}} {{.SizeRw}} {{.HostsPath}} {{.HostnamePath}}";
-                let text = engine(&["inspect", "-s", "-f", format, &name], MEASURE_TIME).await;
-                let text = match text {
-                    Ok(text) => text,
+                let measure = async {
+                    let text =
+                        engine(&["inspect", "-s", "-f", format, &name], MEASURE_TIME).await?;
+                    let volumes = docker(&["inspect", "-f", IMAGE_VOLUMES, &name]).await?;
+                    Ok::<_, anyhow::Error>((text, size_of_folders(&volumes).await?))
+                };
+                let (text, apart) = match measure.await {
+                    Ok(found) => found,
                     Err(_) => {
                         // Slow, and not only without an answer: then Docker answers the short question.
                         let short = ["inspect", "-f", "{{.State.Running}}", &name];
@@ -990,7 +1195,7 @@ impl Sandboxes {
                 };
                 slow.remove(&item.id);
                 let bytes = tokio::task::spawn_blocking(move || written(&text)).await;
-                let bytes = bytes.ok().flatten().unwrap_or(0);
+                let bytes = bytes.ok().flatten().map_or(0, |bytes| bytes + apart);
                 let mut disks = self.disks.lock().await;
                 disks.retain(|id, _| list.iter().any(|item| item.id == *id));
                 disks.insert(item.id.clone(), bytes as u64);
@@ -1001,6 +1206,23 @@ impl Sandboxes {
             }
         }
     }
+}
+
+/// Bytes on the disk. A name can go away while it looks, and then `du` ends with an error: the total is there.
+async fn size_of_folders(folders: &str) -> Result<i64> {
+    let folders: Vec<&str> = folders.split_whitespace().collect();
+    if folders.is_empty() {
+        return Ok(0);
+    }
+    let mut command = Command::new("du");
+    let command = command.args(["-s", "-c", "-x", "-B1", "--"]).args(folders);
+    let output = command.stdin(Stdio::null()).kill_on_drop(true).output();
+    let output = tokio::time::timeout(MEASURE_TIME, output).await??;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let total = text.lines().last().and_then(|line| line.split('\t').next());
+    total
+        .and_then(|size| size.parse().ok())
+        .context("could not measure the volumes of an image")
 }
 
 /// Bytes of a running sandbox. Docker keeps its /etc/hosts and /etc/hostname apart from its other files, and
@@ -1078,16 +1300,40 @@ pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
         "for p in /proc/[0-9]*; do grep -qsF '{MARK}={operation}' $p/environ && kill -{signal} ${{p#/proc/}}; done"
     );
     // One without memory can be frozen, and somebody waits for the end.
-    let _ = engine(
-        &["exec", name, "/bin/sh", "-c", &script],
-        Duration::from_secs(10),
-    )
-    .await;
+    // The shell can be another program of the sandbox: nobody reads what it writes.
+    let mut command = Command::new("docker");
+    let command = command.args(["exec", name, "/bin/sh", "-c", &script]);
+    let nothing = command.stdin(Stdio::null()).stdout(Stdio::null());
+    let work = nothing.stderr(Stdio::null()).kill_on_drop(true).status();
+    let _ = tokio::time::timeout(Duration::from_secs(10), work).await;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_that_nobody_waits_for_can_come_again() {
+        let all = std::sync::Mutex::default();
+        let first = Fetching::start(&all, "one").unwrap();
+        assert!(Fetching::start(&all, "one").is_none());
+        assert!(Fetching::start(&all, "two").is_some());
+        drop(first);
+        assert!(Fetching::start(&all, "one").is_some());
+    }
+
+    #[tokio::test]
+    async fn the_volumes_of_an_image_are_measured() {
+        let path = std::env::temp_dir().join(format!("norix-du-{}", std::process::id()));
+        std::fs::create_dir_all(path.join("in")).unwrap();
+        std::fs::write(path.join("in/file"), vec![1; 1 << 20]).unwrap();
+        let size = size_of_folders(&format!("{} ", path.display()))
+            .await
+            .unwrap();
+        assert!((1 << 20..2 << 20).contains(&size), "{size}");
+        assert_eq!(size_of_folders(" ").await.unwrap(), 0);
+        std::fs::remove_dir_all(path).unwrap();
+    }
 
     #[test]
     fn a_deleted_file_that_is_open_counts() {

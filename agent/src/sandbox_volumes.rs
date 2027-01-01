@@ -56,13 +56,8 @@ impl Volumes {
         );
         let note = self.folder(id)?.join("sandbox");
         let before = std::fs::read_to_string(&note).unwrap_or_default();
-        let limit = Instant::now() + SHORT;
-        while before != sandbox && alive(&before) {
-            ensure!(
-                Instant::now() < limit,
-                "another sandbox still uses the volume"
-            );
-            tokio::time::sleep(Duration::from_millis(100)).await;
+        if before != sandbox {
+            gone(&before, alive).await?;
         }
         std::fs::write(&note, sandbox)?;
         Ok(disk)
@@ -75,6 +70,7 @@ impl Volumes {
         mb: u64,
         container: bool,
         from: &str,
+        alive: impl Fn(&str) -> bool,
     ) -> Result<()> {
         let folder = self.folder(id)?;
         if folder.exists() {
@@ -110,6 +106,8 @@ impl Volumes {
                 if container {
                     self.unmount(&from).await?;
                 }
+                let before = std::fs::read_to_string(from.join("sandbox")).unwrap_or_default();
+                gone(&before, alive).await?;
                 let source = from.join("disk");
                 let args = [
                     "--reflink=auto",
@@ -183,6 +181,19 @@ impl Volumes {
     }
 }
 
+/// Waits until the micro-VM that had a volume is not there: it can still write in it.
+async fn gone(sandbox: &str, alive: impl Fn(&str) -> bool) -> Result<()> {
+    let limit = Instant::now() + LONG;
+    while !sandbox.is_empty() && alive(sandbox) {
+        ensure!(
+            Instant::now() < limit,
+            "another sandbox still uses the volume"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Ok(())
+}
+
 async fn mounted(path: &Path) -> bool {
     let path = path.to_string_lossy();
     command("mountpoint", &["-q", &path], SHORT).await.is_ok()
@@ -198,20 +209,35 @@ mod tests {
         let volumes = Volumes::new(&dir);
         let id = |n: u32| format!("{n:08x}-0000-0000-0000-000000000000");
         for bad in ["", "..", "../../etc", "x"] {
-            assert!(volumes.create(bad, 16, false, "").await.is_err());
+            assert!(volumes.create(bad, 16, false, "", |_| false).await.is_err());
             assert!(volumes.delete(bad).await.is_err());
         }
-        volumes.create(&id(1), 16, false, "").await.unwrap();
-        volumes.create(&id(1), 16, false, "").await.unwrap();
+        volumes
+            .create(&id(1), 16, false, "", |_| false)
+            .await
+            .unwrap();
+        volumes
+            .create(&id(1), 16, false, "", |_| false)
+            .await
+            .unwrap();
         assert!(volumes.disk(&id(1), "a", |_| false).await.unwrap().exists());
         assert!(volumes.mount(&id(1)).await.is_err(), "of a micro-VM");
-        volumes.create(&id(2), 16, true, "").await.unwrap();
+        volumes
+            .create(&id(2), 16, true, "", |_| false)
+            .await
+            .unwrap();
         assert!(
             volumes.disk(&id(2), "a", |_| false).await.is_err(),
             "of a container"
         );
-        volumes.create(&id(3), 0, false, &id(1)).await.unwrap();
-        assert!(volumes.create(&id(4), 0, true, &id(1)).await.is_err());
+        volumes
+            .create(&id(3), 0, false, &id(1), |_| false)
+            .await
+            .unwrap();
+        assert!(volumes
+            .create(&id(4), 0, true, &id(1), |_| false)
+            .await
+            .is_err());
         for n in 1..5 {
             volumes.delete(&id(n)).await.unwrap();
         }

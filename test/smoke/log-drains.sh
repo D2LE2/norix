@@ -42,6 +42,7 @@ cleanup() {
   rm -rf "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
+trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
 
 if [[ -z "${NORIX_CP_BIN:-}" ]]; then
   NORIX_CP_BIN="$WORK/norix-control-plane"

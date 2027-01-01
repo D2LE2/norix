@@ -17,6 +17,14 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"the internet\n")
 
+    def do_POST(self):
+        """An API that needs a key (#435). It never says the key."""
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        good = self.headers.get("X-Key") == "the-real-key"
+        self.send_response(200 if good else 401)
+        self.end_headers()
+        self.wfile.write(b"%s %d bytes, for %s\n" % (b"good" if good else b"bad", len(body), self.headers["Host"].encode()))
+
     def log_message(self, *_):
         pass
 

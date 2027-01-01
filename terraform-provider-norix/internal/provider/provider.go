@@ -91,11 +91,15 @@ func (p *norixProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewJoinTokenResource,
 		NewDatabaseResource,
 		NewSharedVariableResource,
+		NewSandboxTemplateResource,
+		NewSandboxPoolResource,
+		NewSandboxPolicyResource,
 	}
 }
 
 func (p *norixProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewNodesDataSource,
+		NewSandboxTemplatesDataSource,
 	}
 }

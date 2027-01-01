@@ -22,16 +22,17 @@ import (
 type SandboxReason int32
 
 const (
-	SandboxInvalid     SandboxReason = 1
-	SandboxNotFound    SandboxReason = 2
-	SandboxQuota       SandboxReason = 3
-	SandboxNoNode      SandboxReason = 4
-	SandboxIsolation   SandboxReason = 5
-	SandboxNodeOffline SandboxReason = 6
-	SandboxNotRunning  SandboxReason = 7
-	SandboxFileError   SandboxReason = 8
-	SandboxUnsupported SandboxReason = 9
-	SandboxStart       SandboxReason = 10
+	SandboxInvalid       SandboxReason = 1
+	SandboxNotFound      SandboxReason = 2
+	SandboxQuota         SandboxReason = 3
+	SandboxNoNode        SandboxReason = 4
+	SandboxIsolation     SandboxReason = 5
+	SandboxNodeOffline   SandboxReason = 6
+	SandboxNotRunning    SandboxReason = 7
+	SandboxFileError     SandboxReason = 8
+	SandboxUnsupported   SandboxReason = 9
+	SandboxStart         SandboxReason = 10
+	SandboxPolicyRefuses SandboxReason = 11
 )
 
 // SandboxProblem says it to a person, and its reason to a program.
@@ -86,7 +87,9 @@ type SandboxChoice struct {
 	Reason string
 }
 
-func (s Sandbox) needsNetwork() bool { return s.EgressMode == "open" || len(s.EgressAllow) > 0 }
+func (s Sandbox) needsNetwork() bool {
+	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0
+}
 
 func (n SandboxNode) best(tiers []string) string {
 	for _, tier := range tiers {
@@ -227,6 +230,9 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		return Sandbox{}, err
 	}
 	sandbox.secrets = string(encrypted)
+	if sandbox.credentialValues, err = credentialValues(sandbox.Credentials); err != nil {
+		return Sandbox{}, err
+	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// One at a time in the organization, or two of them could take the same memory.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
@@ -246,16 +252,40 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 				return err
 			}
 		}
-		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
-		if err != nil {
-			return err
-		}
-		sandbox.NodeID, sandbox.Tier = node.ID, tier
 		// The name of a finished sandbox is free.
 		if _, err := tx.Exec(ctx, `DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
 			sandbox.ProjectID, sandbox.Name); err != nil {
 			return err
 		}
+		ready, found, err := takePrepared(ctx, tx, nodes, sandbox)
+		if err != nil {
+			return nameTaken(err, sandbox.Name)
+		}
+		if found {
+			item = ready
+			return nil
+		}
+		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
+		var problem *SandboxProblem
+		if errors.As(err, &problem) && problem.Reason == SandboxNoNode {
+			if made, roomErr := makeRoom(ctx, tx); roomErr != nil {
+				return roomErr
+			} else if made {
+				if nodes, roomErr = sandboxNodes(ctx, tx, connected); roomErr != nil {
+					return roomErr
+				}
+				if sandbox.SnapshotID != "" {
+					if nodes, roomErr = nodesOfSnapshot(ctx, tx, nodes, &sandbox); roomErr != nil {
+						return roomErr
+					}
+				}
+				node, tier, err = ChooseSandboxNode(nodes, sandbox, HostedMode())
+			}
+		}
+		if err != nil {
+			return err
+		}
+		sandbox.NodeID, sandbox.Tier = node.ID, tier
 		item, err = insertSandbox(ctx, tx, tenantID, sandbox, time.Now().UTC().Add(time.Duration(sandbox.TTLSeconds)*time.Second))
 		return err
 	})
@@ -281,6 +311,7 @@ type WantedSandbox struct {
 	Identity    bool              `json:"identity"`
 	Snapshot    string            `json:"snapshot,omitempty"`
 	Volumes     []SandboxMount    `json:"volumes,omitempty"`
+	Credentials []NodeCredential  `json:"credentials,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -307,8 +338,13 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			if snapshot != "" && item.Tier != SandboxTierMicroVM {
 				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
 			}
+			credentials, err := openCredentials(item)
+			if err != nil {
+				return err
+			}
 			wanted = append(wanted, WantedSandbox{
-				Snapshot: snapshot, Volumes: item.Volumes,
+				Credentials: ForNode(credentials),
+				Snapshot:    snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
@@ -345,10 +381,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor string, network bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500))
 		return err
 	})
 }
@@ -405,6 +441,9 @@ func ChangeSandboxPorts(ctx context.Context, pool *pgxpool.Pool, tenantID, sandb
 		if ports == nil {
 			ports = []SandboxPort{}
 		}
+		if err := setSandboxDomains(ctx, tx, item, ports); err != nil {
+			return err
+		}
 		item.Ports = ports
 		_, err = tx.Exec(ctx, `UPDATE sandboxes SET ports = $2, updated_at = NOW() WHERE id::text = $1`, sandboxID, ports)
 		return err
@@ -442,6 +481,9 @@ func prefixes(texts ...string) (out []netip.Prefix) {
 // NormalizeSandboxEgress checks the addresses that a sandbox can reach, and says which ones are in a private
 // network: only one address with its port can be.
 func NormalizeSandboxEgress(allow []string) (out, private []string, err error) {
+	if allow, err = openPresets(allow); err != nil {
+		return nil, nil, err
+	}
 	if len(allow) > 100 {
 		return nil, nil, fmt.Errorf("%w: at most 100 addresses", ErrInvalidSandbox)
 	}
@@ -533,6 +575,11 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 		return Sandbox{}, err
 	}
 	sandbox.Volumes = mounts
+	if len(sandbox.Credentials) > 0 {
+		if sandbox.Credentials, err = normalizeCredentials(sandbox.Credentials, nil); err != nil {
+			return Sandbox{}, err
+		}
+	}
 	allow, _, err := NormalizeSandboxEgress(sandbox.EgressAllow)
 	sandbox.EgressAllow = allow
 	return sandbox, err

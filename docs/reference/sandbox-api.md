@@ -6,6 +6,61 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 
 ## Methods
 
+### ListSandboxPolicies
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `policies` | `repeated SandboxPolicy` |  |
+
+### SetSandboxPolicy
+
+**You send**
+
+Only an owner. One that permits everything is deleted.
+
+| Field | Type | |
+|---|---|---|
+| `policy` | `SandboxPolicy` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `policy` | `SandboxPolicy` |  |
+
+### ListSandboxApprovals
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `approvals` | `repeated SandboxApproval` |  |
+
+### AnswerSandboxApproval
+
+**You send**
+
+Only an owner. After a yes, the same person can ask for the same thing again.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `approve` | `bool` |  |
+
+**You get**
+
+Nothing.
+
 ### ListSandboxes
 
 **You send**
@@ -29,7 +84,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 |---|---|---|
 | `project_id` | `string` |  |
 | `name` | `string` |  |
-| `template` | `string` |  |
+| `template` | `string` | blank, python, node, go, or one of ListSandboxTemplates: its name, or name@version. |
 | `ttl_seconds` | `int32` |  |
 | `cpu` | `int32` |  |
 | `memory_mb` | `int32` |  |
@@ -45,6 +100,7 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 | `snapshot_id` | `string` | Start from this copy, and not from a template. The size is the one of the copy when it is not here. |
 | `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
 | `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
+| `credentials` | `repeated SandboxCredential` |  |
 
 **You get**
 
@@ -212,6 +268,23 @@ Its files stay, and its programs end.
 |---|---|---|
 | `sandbox` | `Sandbox` |  |
 
+### SetSandboxCredentials
+
+**You send**
+
+All of them: the ones that are not here go away. It works at once, also for the programs that are running.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `credentials` | `repeated SandboxCredential` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox` | `Sandbox` |  |
+
 ### StreamExecSandbox
 
 **You send**
@@ -370,6 +443,7 @@ Nothing.
 | `id` | `string` |  |
 | `port` | `int32` |  |
 | `access` | `string` |  |
+| `domain` | `string` | A name of yours, such as demo.example.com. Its DNS has to point to the server of the panel. |
 
 **You get**
 
@@ -414,6 +488,7 @@ A copy to start other sandboxes from. The sandbox goes on.
 | `name` | `string` |  |
 | `memory` | `bool` | With its programs where they are. Only in a micro-VM without secrets. |
 | `ttl_seconds` | `int32` | When it is deleted. 0: in 30 days. At most 365 days. |
+| `outside` | `bool` | Also send it, encrypted, to the place outside of the nodes that Backups has. |
 
 **You get**
 
@@ -495,6 +570,109 @@ It deletes the files, for ever.
 **You get**
 
 Nothing.
+
+### BuildSandboxTemplate
+
+**You send**
+
+It answers at once, and GetSandboxTemplate says how it goes.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `base` | `string` |  |
+| `steps` | `repeated string` | Commands for sh, one after the other. The first one that fails ends the build. |
+| `start_command` | `string` | A program that is already running in the sandboxes that start from it. Only in a micro-VM. |
+| `ready_command` | `string` | The program is ready when this command ends well. |
+| `isolation` | `string` | As in CreateSandboxRequest, for the build and for what starts from it. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `env` | `map<string, string>` |  |
+| `egress_mode` | `string` | Only for the build. Empty: open, to download packages. |
+| `egress_allow` | `repeated string` |  |
+| `outside` | `bool` | Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `template` | `SandboxTemplate` |  |
+
+### GetSandboxTemplate
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `template` | `SandboxTemplate` |  |
+
+### ListSandboxTemplates
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `templates` | `repeated SandboxTemplate` |  |
+
+### DeleteSandboxTemplate
+
+**You send**
+
+What started from it does not change.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `version` | `int32` | 0: all of them. |
+
+**You get**
+
+Nothing.
+
+### SetSandboxPool
+
+**You send**
+
+Who asks for the same template, isolation and size gets one of these.
+
+| Field | Type | |
+|---|---|---|
+| `pool` | `SandboxPool` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `pool` | `SandboxPool` | With the isolation and the size that it has. They come from the template and from the rules. |
+
+### ListSandboxPools
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `pools` | `repeated SandboxPool` |  |
 
 ### ListSandboxEvents
 
@@ -646,7 +824,7 @@ More sandboxes like this one, that start where it is. It goes on.
 | `idle_timeout_seconds` | `int32` | It stops after this time without a command, a file or a visit. 0: never. |
 | `last_active_at` | `int64` |  |
 | `created_at` | `int64` |  |
-| `egress_allow` | `repeated string` | Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com, 203.0.113.0/24, and with a port after ":". |
+| `egress_allow` | `repeated string` | Addresses that the sandbox can reach with egress_mode "restricted": example.com, *.example.com, 203.0.113.0/24, and with a port after ":". In a request, also a list of Norix: @python, @node, @go, @rust, @alpine, @debian, @ubuntu or @github. |
 | `ports` | `repeated SandboxPort` |  |
 | `disk_mb` | `int32` |  |
 | `secret_names` | `repeated string` | Names of its secrets. The values never come back. |
@@ -657,6 +835,18 @@ More sandboxes like this one, that start where it is. It goes on.
 | `snapshot_id` | `string` | The copy that it started from, or empty. |
 | `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
 | `volumes` | `repeated SandboxMount` |  |
+| `credentials` | `repeated SandboxCredential` | Without their values. |
+
+### SandboxCredential
+
+A key for an API that the sandbox never has. Its programs ask http://<host>.norix:4180, without a key, and the node adds it and asks the API with HTTPS.
+
+| Field | Type | |
+|---|---|---|
+| `host` | `string` | api.example.com. With "http://" the node asks without encryption. |
+| `header` | `string` | Empty: Authorization. |
+| `value` | `string` | All of the header, such as "Bearer …". It never comes back. In SetSandboxCredentials, empty: the one that it has. |
+| `allow` | `repeated string` | What it is for: "POST /v1/chat/*", "* /v1/*". Empty: everything. |
 
 ### SandboxMount
 
@@ -704,6 +894,8 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `disk_mb` | `int32` |  |
 | `expires_at` | `int64` | It is deleted then. |
 | `created_at` | `int64` |  |
+| `node_names` | `repeated string` | The nodes that have it. |
+| `outside` | `bool` | Also in the place outside of the nodes that Backups has, encrypted. Any node with the same isolation can get it. |
 
 ### SandboxState
 
@@ -728,6 +920,7 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `access` | `string` | public: everybody with the address. token: also needs its token. private: a session of the panel. |
 | `url` | `string` |  |
 | `token` | `string` | Only in the answer of ExposeSandboxPort, for "token". |
+| `domain` | `string` | A name of yours that also opens it, or empty. Then `url` has it. |
 
 ### SandboxError
 
@@ -752,6 +945,7 @@ SandboxError goes with the errors of this service, for a program that has to dec
 | `SANDBOX_ERROR_REASON_FILE` |  |
 | `SANDBOX_ERROR_REASON_UNSUPPORTED` |  |
 | `SANDBOX_ERROR_REASON_START` | The node could not start it. The message says why. |
+| `SANDBOX_ERROR_REASON_POLICY` | The rules of the organization do not permit it. The message says if an owner can accept it. |
 
 ### SandboxAgent
 
@@ -820,6 +1014,51 @@ A program that goes on when nobody looks (#394). It ends with its sandbox.
 | `mode` | `uint32` |  |
 | `link` | `string` | Where a symbolic link goes. Only in StatSandboxFile. |
 
+### SandboxTemplate
+
+What sandboxes start with, made once: CreateSandboxRequest.template takes its name, which is its last version, or name@version. A version never changes.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `version` | `int32` |  |
+| `state` | `string` | building, ready or failed. |
+| `message` | `string` | Why it failed. |
+| `base` | `string` | blank, python, node, go, another template, or image: and the name of an image. |
+| `steps` | `repeated string` |  |
+| `start_command` | `string` |  |
+| `ready_command` | `string` |  |
+| `tier` | `string` | The isolation and the size that its sandboxes have. |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `size_bytes` | `int64` |  |
+| `node_name` | `string` |  |
+| `created_at` | `int64` |  |
+| `log` | `string` | The end of the output of its build. Only in GetSandboxTemplate. |
+| `outside` | `bool` |  |
+| `env` | `map<string, string>` | The variables of its build. They are not a secret. Only in GetSandboxTemplate. |
+
+### SandboxPool
+
+Sandboxes that are started before somebody asks for them. They use memory and count in the quota.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `template` | `string` |  |
+| `isolation` | `string` |  |
+| `cpu` | `int32` |  |
+| `memory_mb` | `int32` |  |
+| `disk_mb` | `int32` |  |
+| `size` | `int32` | How many are kept ready. 0: none, and the pool goes away. |
+| `ready` | `int32` |  |
+| `message` | `string` | Why there are fewer than its size. |
+| `hits` | `int64` | How many requests got one that was ready, and how many did not. |
+| `misses` | `int64` |  |
+
 ### SandboxEvent
 
 What happened to a sandbox. It can be read for 30 days, also after its end.
@@ -884,3 +1123,31 @@ What a sandbox uses now.
 | `disk_bytes` | `int64` |  |
 | `sent_bytes` | `int64` | Since it started. |
 | `received_bytes` | `int64` |  |
+
+### SandboxPolicy
+
+What the sandboxes of all the projects can be, or the ones of one project. Both count. It is looked at when somebody asks for something: what is running stays as it is.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: for all the projects. |
+| `isolation` | `string` | The least: empty, require-gvisor or require-microvm. It is also what a sandbox gets when it does not say one. |
+| `templates` | `repeated string` | blank, python, a template of yours, image:ghcr.io/acme/*, agent:*. Empty: any. |
+| `egress_mode` | `string` | The most: open (when it is empty), restricted or deny. |
+| `egress_allow` | `repeated string` | With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any. |
+| `approvals` | `bool` | What is not permitted can be asked to an owner. |
+
+### SandboxApproval
+
+Something that the rules did not permit, and a person asked for.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `email` | `string` |  |
+| `wants` | `string` |  |
+| `state` | `string` | pending, approved or refused. |
+| `answered_by` | `string` |  |
+| `created_at` | `int64` |  |
+| `until` | `int64` | It is forgotten then. A yes is for a day. |

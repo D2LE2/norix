@@ -26,6 +26,12 @@ Before it saves an `s3`, Norix writes, reads and deletes a small file there. The
 
 For what already happened, download it: `GET /api/ops/audit/export` gives the last 10,000 events.
 
+## How long it stays
+
+In the database of Norix, for ever. `NORIX_AUDIT_RETENTION_DAYS=365` in the panel deletes the events older than that, at least 30 days. **One that a destination still waits for is not deleted**, also when that destination is off.
+
+Nobody can change or delete an event from the panel, the API or the CLI: the panel itself only has permission to read and to add. Who has the server can. For a copy that nobody can change, not even with the server, send it to an `s3` with **Object Lock** (or the retention rules of your service), with a key that can only write, read and delete without permission to remove versions. Each file is written once and never again.
+
 ## Each event
 
 ```json

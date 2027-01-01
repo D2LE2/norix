@@ -10,6 +10,13 @@
 | [`hello-wasm`](./hello-wasm/) | **Wasm** function (experimental): `cargo build --release --target wasm32-wasip2` | chosen by Norix |
 | [`compose-multi-service`](./compose-multi-service/) | **Compose** (`docker-compose.yml`): `db` + `api` internal, `web` public | 8081 → 80 |
 
+Sandboxes (Beta):
+
+| Example | What it is |
+|---|---|
+| [`sandbox-agent-demo`](./sandbox-agent-demo/agent.py) | An assistant that writes code, runs its tests, corrects it and starts a server. [Guide](../docs/user/sandbox-agent-demo.md) |
+| [`sandbox-templates`](./sandbox-templates/) | Templates with Python, Node and Rust, ready to build |
+
 The compose example is a Norix **compose stack**, not a single workload. See its [README](./compose-multi-service/README.md) for the variables and public services it needs. CI starts it with `docker compose up --wait` and checks that `api` reaches `db` (#35).
 
 Railpack examples have **no** Dockerfile. Point **Build & deploy from git** at the folder (or a fork) and leave Dockerfile path as `Dockerfile` — Norix falls back to Railpack when markers like `package.json` / `go.mod` / `requirements.txt` / `index.html` are present. Requires `railpack` + BuildKit on the builder node ([docs](../docs/user/deploying.md#railpack-no-dockerfile)).

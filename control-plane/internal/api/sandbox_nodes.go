@@ -61,6 +61,12 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			_, err := agentNode(ctx, systemPool, token)
 			return connect.CodeOf(err) != connect.CodeUnauthenticated
 		})
+		haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
+		defer func() {
+			if !sandboxhub.Default.Here(node.ID) { // It can be back in another connection.
+				haveNode(context.WithoutCancel(ctx), systemPool, node.OrganizationID, node.ID, false)
+			}
+		}()
 		go func() {
 			tick := time.NewTicker(sandboxListEvery)
 			defer tick.Stop()
@@ -69,6 +75,7 @@ func SandboxAgentHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 				case <-ctx.Done():
 					return
 				case <-tick.C:
+					haveNode(ctx, systemPool, node.OrganizationID, node.ID, true)
 					tellSandboxNode(ctx, appPool, node.OrganizationID, node.ID)
 				}
 			}
@@ -85,6 +92,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 		Tiers struct {
 			SandboxTiers  []string `json:"sandboxTiers"`
 			GvisorVersion string   `json:"gvisorVersion"`
+			Missing       string   `json:"missing"`
 		} `json:"tiers"`
 		Network bool `json:"network"`
 		Report  struct {
@@ -101,7 +109,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	var err error
 	switch said.Type {
 	case "hello":
-		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Network)
+		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
 	case "use":
 		var stopped []string
@@ -214,9 +222,13 @@ type sandboxOperation struct {
 	SizeMB         int32             `json:"sizeMb,omitempty"`
 	Container      bool              `json:"container,omitempty"`
 	From           string            `json:"from,omitempty"`
+	Key            string            `json:"key,omitempty"`
+	URL            string            `json:"url,omitempty"`
 	Port           int32             `json:"port,omitempty"`
 	EgressMode     string            `json:"egressMode,omitempty"`
 	EgressAllow    []string          `json:"egressAllow,omitempty"`
+
+	Credentials *[]db.NodeCredential `json:"credentials,omitempty"`
 }
 
 type sandboxOutcome struct {

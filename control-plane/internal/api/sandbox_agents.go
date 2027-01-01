@@ -111,7 +111,7 @@ func openSandboxAgent(ctx context.Context, conn *websocket.Conn, pool *pgxpool.P
 			return sandboxOperation{}, item, err
 		}
 		tellSandboxNode(ctx, pool, item.OrganizationID, item.NodeID)
-		if err := applySandboxEgress(ctx, pool, item); err != nil {
+		if err := applySandboxEgress(ctx, pool, item, false); err != nil {
 			return sandboxOperation{}, item, err
 		}
 	}

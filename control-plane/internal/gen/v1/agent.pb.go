@@ -220,8 +220,10 @@ type Node struct {
 	// The isolation that its sandboxes can have: container, gvisor (#387). Empty: it cannot run them.
 	SandboxTiers  []string `protobuf:"bytes,25,rep,name=sandbox_tiers,json=sandboxTiers,proto3" json:"sandbox_tiers,omitempty"`
 	GvisorVersion string   `protobuf:"bytes,26,opt,name=gvisor_version,json=gvisorVersion,proto3" json:"gvisor_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// What its sandboxes do not have, and why: a better isolation, or one of its layers. Empty: nothing is missing.
+	SandboxProblem string `protobuf:"bytes,27,opt,name=sandbox_problem,json=sandboxProblem,proto3" json:"sandbox_problem,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -432,6 +434,13 @@ func (x *Node) GetSandboxTiers() []string {
 func (x *Node) GetGvisorVersion() string {
 	if x != nil {
 		return x.GvisorVersion
+	}
+	return ""
+}
+
+func (x *Node) GetSandboxProblem() string {
+	if x != nil {
+		return x.SandboxProblem
 	}
 	return ""
 }
@@ -8779,7 +8788,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12*\n" +
 	"\x11cpu_usage_percent\x18\x02 \x01(\x01R\x0fcpuUsagePercent\x12$\n" +
 	"\x0ememory_free_mb\x18\x03 \x01(\x03R\fmemoryFreeMb\x12\x1b\n" +
-	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\x8d\b\n" +
+	"\tkvm_level\x18\x04 \x01(\rR\bkvmLevel\"\xb6\b\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -8810,7 +8819,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x17automatic_image_cleanup\x18\x17 \x01(\bR\x15automaticImageCleanup\x12&\n" +
 	"\bdisk_use\x18\x18 \x01(\v2\v.v1.DiskUseR\adiskUse\x12#\n" +
 	"\rsandbox_tiers\x18\x19 \x03(\tR\fsandboxTiers\x12%\n" +
-	"\x0egvisor_version\x18\x1a \x01(\tR\rgvisorVersion\x1a9\n" +
+	"\x0egvisor_version\x18\x1a \x01(\tR\rgvisorVersion\x12'\n" +
+	"\x0fsandbox_problem\x18\x1b \x01(\tR\x0esandboxProblem\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"b\n" +

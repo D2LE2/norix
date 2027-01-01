@@ -10,6 +10,7 @@
 set -euo pipefail
 
 PG_PORT="${PG_PORT:-15440}"
+S3_PORT="${S3_PORT:-17440}"
 CP_PORT="${CP_PORT:-18337}"
 export NORIX_SANDBOX_TIERS="${NORIX_SANDBOX_TIERS:-container gvisor}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,7 +23,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" CP_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
+PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" CP_PID="" CP2_PID="" DOOR_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -33,11 +34,11 @@ fail() {
 # The micro-VMs of this agent: one folder for each one.
 vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images ! -name snapshots -printf '%f\n' 2>/dev/null || true; }
 cleanup() {
-  for pid in $AGAIN $AGENT_PID $CP_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  for pid in $AGAIN $AGENT_PID $CP_PID $CP2_PID $DOOR_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
-  docker rm -fv "$PG" >/dev/null 2>&1 || true
+  docker rm -fv "$PG" "$S3" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
   nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
@@ -58,6 +59,10 @@ built() { (cd "$ROOT/$1" && cargo build --message-format=json-render-diagnostics
 docker run -d --name "$PG" -e POSTGRES_DB=norix -e POSTGRES_USER=norix -e POSTGRES_PASSWORD=smoke \
   -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
 sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
+# It checks the signature of every request, and keeps the objects as files.
+docker run -d --name "$S3" -p "127.0.0.1:${S3_PORT}:7070" -e ROOT_ACCESS_KEY=smoke -e ROOT_SECRET_KEY=smoke-secret \
+  versity/versitygw:v1.12.0 posix /tmp >/dev/null
+docker exec "$S3" mkdir /tmp/norix
 until_is() {
   local want="$1" got=""; shift
   for _ in $(seq 240); do
@@ -116,20 +121,25 @@ export NORIX_SANDBOX_AGENTS_DIR="$WORK/agents"
 
 SECRETS_KEY="$(openssl rand -hex 32)"
 export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
+# What each one can read and write of the disk in a second.
+export NORIX_SANDBOX_DISK_MBPS=50
 start_cp() {
+  local port="${1:-$CP_PORT}"
   # From an empty directory: the control plane reads the .env of the current one.
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
-    HTTP_ADDR="127.0.0.1:${CP_PORT}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
-    NORIX_PUBLIC_URL=https://panel.example.test \
+    HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB="${PANEL_DISK_MB:-256}" \
+    NORIX_PUBLIC_URL=https://panel.example.test NORIX_E2B=1 \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
+    NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
+    NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke-secret \
     "$NORIX_CP_BIN" >>"$WORK/cp.log" 2>&1) &
-  CP_PID=$!
-  wait_http_ok "$NORIX_CP_URL/healthz" 60
+  if [[ "$port" == "$CP_PORT" ]]; then CP_PID=$!; else CP2_PID=$!; fi
+  wait_http_ok "http://127.0.0.1:${port}/healthz" 60
 }
-start_agent() {
+start_agent() { # start_agent [NAME=value…]
   env NORIX_CONTROL_PLANE_URL="$NORIX_CP_URL" NORIX_JOIN_TOKEN="$JOIN" NORIX_NODE_NAME=one \
-    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=2 NORIX_SANDBOX_DNS=203.0.113.2 "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
+    NORIX_AGENT_WORKDIR="$WORK/agent" NORIX_HEARTBEAT_SECS=2 NORIX_SANDBOX_DNS=203.0.113.2 "$@" "$NORIX_AGENT_BIN" >>"$WORK/agent.log" 2>&1 &
   AGENT_PID=$!
 }
 start_cp
@@ -146,7 +156,7 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
 # Another session: each one has its own limit of requests in a minute.
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
-(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v ${GO_TEST_ARGS:-}) || fail "the tests failed"
+(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
 
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
@@ -188,11 +198,59 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' env NORIX_API="$NORI
 [[ "$(cli agents)" == *"freehand"*"OPENAI_API_KEY or ANTHROPIC_API_KEY"* ]] || fail "agents: $(cli agents)"
 cli snapshot create --id cli --name base >/dev/null
 cli snapshot ls | grep -q "base.*ready.*files" || fail "copies: $(cli snapshot ls)"
-cli create --project "$NORIX_SANDBOX_PROJECT" --name again --snapshot base >/dev/null
+cli snapshot restore base --name again >/dev/null
 [[ "$(cli exec --id again -- sh -c 'wc -c </root/there/big; echo "$COLOR$PASSWORD"')" == "9000000"$'\n'"blue" ]] || fail "from a copy: $(cli exec --id again -- ls -la /root/there)"
 cli kill --id again >/dev/null
+cli files --id cli --make-dir /root/made/inside >/dev/null
+[[ "$(env NORIX_API="$NORIX_CP_URL" "$NORIX_CLI_BIN" --output json sandbox files --id cli --stat /root/made | jq .file.directory)" == true ]] || fail "make a directory"
+! cli files --id cli --rm /root/made 2>"$WORK/refused" && grep -q 'FILE)' "$WORK/refused" || fail "a directory with something inside: $(cat "$WORK/refused")"
+cli files --id cli --rm --recursive /root/made >/dev/null
+# A template (#474): the second version is made with what the first one was.
+cli template build --project "$NORIX_SANDBOX_PROJECT" --name again --env COLOR=red --memory-mb 128 --run 'echo "made $COLOR"' >/dev/null 2>&1
+cli template rebuild --project "$NORIX_SANDBOX_PROJECT" again >/dev/null 2>"$WORK/build"
+grep -q '^made red' "$WORK/build" && [[ "$(cli template show --project "$NORIX_SANDBOX_PROJECT" again)" == *"version: 2"*"made red"* ]] || fail "rebuild: $(cat "$WORK/build")"
+cli template rm --project "$NORIX_SANDBOX_PROJECT" again >/dev/null
 cli snapshot rm base >/dev/null
 [[ -z "$(cli snapshot ls)" ]] || fail "a deleted copy: $(cli snapshot ls)"
+# Outside of the node (#427): encrypted, and a node that lost it gets it again.
+stored() { docker exec "$S3" sh -c 'find /tmp/norix -type f -path "*/sandboxes/*" | wc -l'; }
+cli exec --id cli -- sh -c 'yes "nobody can read this" | head -c 3000000 >/root/plain; sync'
+cli snapshot create --id cli --name far --outside >/dev/null
+[[ "$(cli snapshot ls)" == *far*ready*"and outside"* && "$(stored)" == 1 ]] || fail "outside: $(cli snapshot ls)"
+! docker exec "$S3" sh -c 'cat $(find /tmp/norix -type f -path "*/sandboxes/*")' | grep -qa "nobody can read\|vm.json" || fail "the copy is not encrypted"
+FAR="$(sql "select id from sandbox_snapshots where name='far'")"
+lose() { sql "delete from sandbox_snapshot_nodes where snapshot_id='$FAR'" >/dev/null; until_is 0 copies; }
+lose
+cli create --project "$NORIX_SANDBOX_PROJECT" --name far --snapshot far >/dev/null
+[[ "$(cli exec --id far -- sh -c 'head -c 21 /root/plain; wc -c </root/there/big')" == "nobody can read this"$'\n'"9000000" ]] || fail "from outside: $(cli exec --id far -- ls -la /root)"
+cli kill --id far >/dev/null
+lose
+docker exec "$S3" sh -c 'f=$(find /tmp/norix -type f -path "*/sandboxes/*"); printf x | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null'
+! cli create --project "$NORIX_SANDBOX_PROJECT" --name bad --snapshot far >"$WORK/bad" 2>&1 || fail "a copy that somebody changed"
+grep -q "damaged" "$WORK/bad" || fail "a copy that somebody changed: $(cat "$WORK/bad")"
+cli snapshot rm far >/dev/null
+until_is 0 stored
+if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name alive --memory-mb 128 >/dev/null
+  cli exec --id alive -- sh -c 'echo in memory >/dev/shm/here'
+  cli snapshot create --id alive --name memory --memory --outside >/dev/null
+  FAR="$(sql "select id from sandbox_snapshots where name='memory'")"
+  lose
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name moved --snapshot memory >/dev/null
+  [[ "$(cli exec --id moved -- cat /dev/shm/here)" == "in memory" ]] || fail "a memory from outside"
+  # Its hypervisor opens nothing of what it can see besides its own files (#789), also in the one that came from a memory.
+  [[ -z "$(sql "select sandbox_problem from nodes where name='one'")" ]] || fail "the node has no Landlock: $(sql "select sandbox_problem from nodes")"
+  plug() { curl -s --unix-socket "$WORK/agent/vm/$1/run/api" -X PUT -H 'Content-Type: application/json' -d "{\"path\":\"$2\",\"readonly\":true,\"image_type\":\"Raw\"}" http://vm/api/v1/vm.add-disk; }
+  other="$(sql "select id from sandboxes where name='alive' and state='running'")"
+  for id in "$other" "$(sql "select id from sandboxes where name='moved' and state='running'")"; do
+    answer="$(plug "$id" /cloud-hypervisor)"
+    grep -q "Permission denied" <<<"$answer" || fail "a hypervisor without Landlock: $answer"
+    answer="$(plug "$id" "$WORK/agent/vm/$other/disk")"
+    grep -q "No such file\|Permission denied" <<<"$answer" || fail "a hypervisor opens the disk of another one: $answer"
+  done
+  cli kill --id moved >/dev/null; cli kill --id alive >/dev/null; cli snapshot rm memory >/dev/null
+fi
+log "a copy goes outside and comes back"
 process="$(cli exec --id cli --background -- sh -c 'echo "from behind"; exec sleep 600')"
 until_is "from behind" cli logs --id cli --process "${process:0:6}"
 [[ "$(cli ps --id cli)" == "$process"*running* ]] || fail "background: $(cli ps --id cli)"
@@ -221,8 +279,27 @@ log "the CLI does the same"
 # The SDKs (#416).
 (cd "$ROOT/sdk/python" && NORIX_API="$NORIX_CP_URL" PYTHONPATH=src python3 -m unittest discover tests) >"$WORK/python.log" 2>&1 || fail "Python: $(cat "$WORK/python.log")"
 (cd "$ROOT/sdk/typescript" && NORIX_API="$NORIX_CP_URL" bun test) >"$WORK/typescript.log" 2>&1 || fail "TypeScript: $(cat "$WORK/typescript.log")"
+(cd "$ROOT/sdk/go" && NORIX_API="$NORIX_CP_URL" go test -count=1 ./...) >"$WORK/go.log" 2>&1 || fail "Go: $(cat "$WORK/go.log")"
 until_is 0 there
 log "the SDKs do the same"
+
+# The Terraform provider (#477), where there is one Terraform.
+if [[ "${NORIX_SANDBOX_TERRAFORM:-}" == 1 ]]; then
+  # The test library would download Terraform with a signing key that has expired.
+  (cd "$ROOT/terraform-provider-norix" && env TF_ACC=1 TF_ACC_TERRAFORM_PATH="${TF_ACC_TERRAFORM_PATH:-$(command -v terraform)}" NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$LIVE_TOKEN" \
+    go test ./internal/provider -run TestAccNorixSandboxes -count=1 -v -timeout 10m) >"$WORK/terraform.log" 2>&1 || fail "Terraform: $(cat "$WORK/terraform.log")"
+  until_is 0 there
+  log "Terraform makes the templates, the ready ones and the rules"
+fi
+
+# The SDKs of E2B (#417), as they are published.
+export E2B_API_KEY="$LIVE_TOKEN" E2B_API_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT" E2B_SANDBOX_URL="$NORIX_CP_URL/e2b/$NORIX_SANDBOX_PROJECT"
+(cd "$ROOT/test/e2b" && bun install --frozen-lockfile && bun compat.ts) >"$WORK/e2b-ts.log" 2>&1 || fail "E2B for TypeScript: $(cat "$WORK/e2b-ts.log")"
+python3 -m venv "$WORK/e2b" && "$WORK/e2b/bin/pip" install -q --require-hashes -r "$ROOT/test/e2b/requirements.txt" >"$WORK/e2b-py.log" 2>&1 && \
+  "$WORK/e2b/bin/python" "$ROOT/test/e2b/compat.py" >>"$WORK/e2b-py.log" 2>&1 || fail "E2B for Python: $(cat "$WORK/e2b-py.log")"
+unset E2B_API_KEY E2B_API_URL E2B_SANDBOX_URL
+until_is 0 there
+log "the SDKs of E2B work with Norix"
 
 # The panel and the agent start again, and each one finds what the other has.
 ID="$(rpc SandboxService/CreateSandbox "{\"projectId\":\"$NORIX_SANDBOX_PROJECT\",\"name\":\"stays\",\"memoryMb\":128}" | jq -r .sandbox.id)"
@@ -271,4 +348,65 @@ rpc SandboxService/DestroySandbox "{\"id\":\"$ID\"}" >/dev/null
 [[ "$(there)" == 1 ]] || fail "somebody else removed the container"
 start_agent
 until_is 0 there
+# Two panels (#446). The node is connected to the first one, and the second one reaches its sandboxes through it.
+SECOND_PORT=$((CP_PORT + 1))
+start_cp "$SECOND_PORT"
+on_second() { env NORIX_API="http://127.0.0.1:$SECOND_PORT" "$NORIX_CLI_BIN" sandbox "$@"; }
+# Only a node takes one with a variable: without it, this would end up in Docker of the panel.
+created() { on_second create --project "$NORIX_SANDBOX_PROJECT" --name both --memory-mb 128 --env ON=node >/dev/null 2>&1 && echo yes; }
+until_is yes created
+on_second exec --id both -- sh -c 'echo kept >/root/file; sync'
+on_second cp "$WORK/big" both:/root/big || fail "send a file through the second panel"
+on_second cp both:/root/big "$WORK/back2"
+cmp "$WORK/big" "$WORK/back2" || fail "the file came back different through the second panel"
+[[ "$(cli exec --id both -- cat /root/file)" == kept ]] || fail "through the first panel"
+process="$(on_second exec --id both --background -- sh -c 'while [ ! -e /root/go ]; do sleep 0.2; done; echo after; exit 6')"
+log "the second panel reaches the sandboxes of the first one"
+# The first one is lost, and what is in front of them sends the node to the second one.
+kill -9 "$CP_PID"; wait "$CP_PID" 2>/dev/null || true
+python3 - "$CP_PORT" "$SECOND_PORT" <<'DOOR' &
+import socket, sys, threading
+door = socket.create_server(("127.0.0.1", int(sys.argv[1])), backlog=64)
+def pass_on(one, other):
+    try:
+        while data := one.recv(65536): other.sendall(data)
+    except OSError: pass
+    for end in (one, other):
+        try: end.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+while True:
+    client = door.accept()[0]
+    server = socket.create_connection(("127.0.0.1", int(sys.argv[2])))
+    for pair in ((client, server), (server, client)): threading.Thread(target=pass_on, args=pair, daemon=True).start()
+DOOR
+DOOR_PID=$!
+until_is kept on_second exec --id both -- cat /root/file
+on_second exec --id both -- touch /root/go
+code=0; seen="$(on_second logs --id both --process "$process" -f)" || code=$?
+[[ "$code" == 6 && "$seen" == after ]] || fail "a program after its panel was lost: $code $seen"
+on_second kill --id both >/dev/null
+until_is 0 there
+log "without the first panel: nothing is lost"
+
+# The demo (#418) and the templates to start with (#452), as their guides say, with the real internet.
+if [[ -n "${NORIX_SANDBOX_EXAMPLES:-}" ]]; then
+  # With the disk of always: the small one was for the tests.
+  kill -9 "$AGENT_PID" "$CP2_PID"; wait "$AGENT_PID" "$CP2_PID" 2>/dev/null || true
+  PANEL_DISK_MB=5120 start_cp "$SECOND_PORT"
+  start_agent NORIX_SANDBOX_DNS= NORIX_SANDBOX_DISK_MBPS=0
+  until_is yes created
+  on_second kill --id both >/dev/null
+  export NORIX_API="http://127.0.0.1:$SECOND_PORT" PYTHONPATH="$ROOT/sdk/python/src"
+  python3 "$ROOT/examples/sandbox-agent-demo/agent.py" "$NORIX_SANDBOX_PROJECT" >"$WORK/demo" 2>&1 || fail "the demo: $(cat "$WORK/demo")"
+  grep -q '1 failed' "$WORK/demo" && grep -q '1 passed' "$WORK/demo" && grep -q '"total": 5.0' "$WORK/demo" || fail "the demo: $(cat "$WORK/demo")"
+  log "the demo of an assistant works: $(head -1 "$WORK/demo")"
+  if [[ "$NORIX_SANDBOX_EXAMPLES" == 1 ]]; then # Or "demo", for only that.
+    mkdir "$WORK/bin" && ln -s "$NORIX_CLI_BIN" "$WORK/bin/norix"
+    for starter in "$ROOT"/examples/sandbox-templates/*.sh; do
+      PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
+      log "$(basename "$starter") builds its template"
+    done
+  fi
+  until_is 0 there
+fi
 log "ok"

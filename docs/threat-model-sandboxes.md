@@ -18,7 +18,7 @@ We trust: the administrators of the organization, who can run what they want on 
 | Attack | What stops it | Where | Test |
 |---|---|---|---|
 | Escape with a call to the kernel | gVisor answers the calls. In a container, only seccomp and fewer permissions: it is not enough, and the guide says it | `agent/src/sandbox.rs` | `TestLiveSandboxIsolationIsNeverLower`, `TestLiveHostileCannotGetPower` |
-| Escape from a micro-VM | It has a kernel of its own, and its programs have the same few permissions there. Around it, the hypervisor is another user without permissions, that sees only its two disks, KVM and its network card, with the filter of system calls of Cloud Hypervisor | `agent/src/vm.rs`, `guest/` | `TestLiveHostileCannotGetPower` |
+| Escape from a micro-VM | It has a kernel of its own, and its programs have the same few permissions there. Around it, the hypervisor is another user without permissions, that sees only its two disks, KVM and its network card, with the filter of system calls of Cloud Hypervisor, and with Landlock: of the little that it sees, it opens only its own files, and the kernel and the image only to read | `agent/src/vm.rs`, `guest/` | `TestLiveHostileCannotGetPower`, and the hypervisor that is asked for other files in `test/smoke/sandboxes.sh` |
 | Use the address of another sandbox, from a micro-VM | Its kernel could try. The bridge of the node drops what does not have the address of that card, and does not pass anything between two cards | `sandbox_net.rs` | `a_micro_vm_has_one_address` |
 | Order the guest what to do | It only answers to the host. What it answers is data: sizes have a limit, and its texts are cleaned | `guest/src/boot.rs`, `vm.rs` | `an_answer_of_a_guest_is_only_data`, `random_bytes_do_no_harm` |
 | Get less isolation than was asked | The panel chooses the tier and the agent refuses another one. A node offers gVisor only after it ran a program in it | `sandbox_nodes.go`, `sandbox.rs` | `TestChooseSandboxNode` |
@@ -47,10 +47,11 @@ We trust: the administrators of the organization, who can run what they want on 
 - **Channels through the hardware** (Spectre and others), and to measure what the neighbours do.
 - **The number of files.** Norix limits the bytes and not how many files there are: many empty ones can use all the inodes of the disk of the node.
 - **Cookies between sandboxes.** A page can leave a cookie for the whole domain of the ports with its own code, and the browser sends it to the other sandboxes. It does not see the cookies of the others and does not stop the access of Norix, but the app of another sandbox must not trust a cookie only for being there.
-- **What was allowed.** A sandbox can send anything to an address that you opened, and a CDN has many sites in one address. A proxy that adds the credentials without giving them to the sandbox is planned (#435).
+- **Destinations that nobody sees.** A sandbox that tries thousands of addresses can fill the list of its node for ten minutes, and the new ones of the others are not written down. The rules work the same.
+- **What was allowed.** A sandbox can send anything to an address that you opened, and a CDN has many sites in one address. A key for an API does not have to be inside: the node can add it (#435). What is inside can still use it, for the methods and paths that you allowed.
 - **The agent is root on its node** and talks with Docker. Who controls the panel controls the nodes ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **No review by somebody from outside yet** (#476).
 
-A micro-VM puts two barriers, its kernel and its hypervisor. A new hole in KVM or in the devices of Cloud Hypervisor is still possible, and nobody from outside has looked at it. CI starts real ones with KVM inside the virtual machine of GitHub; it was not tried on real servers yet.
+A micro-VM puts two barriers, its kernel and its hypervisor. A new hole in KVM or in the devices of Cloud Hypervisor is still possible, and nobody from outside has looked at it. Landlock (#789) limits files: not the network, which other rules close, and not a hole in the kernel of the server. A server with a Linux older than 6.2 works without this layer, and its node says so. CI starts real ones with KVM inside the virtual machine of GitHub; it was not tried on real servers yet.
 
 If you find a way out, do not write it in an issue: [SECURITY.md](../SECURITY.md).

@@ -68,7 +68,9 @@ Lo que cambia respecto a un contenedor:
 - Lo que corre [en segundo plano](#programas-en-segundo-plano), o en una terminal con nombre, sigue también cuando el agent del nodo arranca de nuevo, como en una actualización.
 - Dentro no hay IPv6 ni módulos del kernel.
 
-Si el nodo tiene el hipervisor y no ofrece micro-VM, el registro del agent dice por qué: `journalctl -u norix-agent | grep hypervisor`.
+Si el nodo tiene el hipervisor y no ofrece micro-VM, el registro del agent dice por qué: `journalctl -u norix-agent | grep hypervisor`. También lo dice `norix nodes list`, en `sandboxProblem`.
+
+Con Linux 6.2 o posterior, como en Ubuntu 24.04, el hipervisor arranca además con [Landlock](https://docs.kernel.org/userspace-api/landlock.html): aunque alguien lo controle, solo abre los archivos de su micro-VM. Con uno anterior las micro-VM funcionan sin esa capa, y `sandboxProblem` lo dice.
 
 ### Lo que no protege
 
@@ -132,6 +134,9 @@ Un sandbox nuevo no alcanza **nada**: ni internet, ni tus redes, ni el nodo, ni 
 
 En `egress_allow`: `example.com`, `*.example.com` (los nombres por debajo, no él mismo), `203.0.113.7` o `203.0.113.0/24`, y cualquiera de ellos con un puerto, `example.com:443`.
 
+Algunas direcciones van juntas y tienen un nombre: `--allow @python` abre las de PyPI. Hay `@python`, `@node`, `@go`, `@rust`, `@alpine`, `@debian`, `@ubuntu` y `@github`.
+
+- `norix sandbox egress --id lab --allow example.com:443` lo cambia al momento, sin parar nada. Una conexión que ya no se permite termina.
 - Las reglas están en el nodo, fuera del sandbox: sus programas no pueden cambiarlas, hagan lo que hagan dentro.
 - Su único DNS es el de Norix, que no responde a los nombres no permitidos. Así tampoco se pueden sacar datos escondidos en nombres.
 - Un nombre abre las direcciones que tiene. Donde muchos sitios comparten una dirección (una CDN), los demás de esa dirección también quedan abiertos.
@@ -144,6 +149,27 @@ Si el agent no puede escribir estas reglas (se ejecuta en un contenedor, o el no
 `env` son variables normales. `secrets` también son variables, pero Norix las guarda cifradas y no las vuelve a mostrar: solo sus nombres. Llegan a los programas que arrancas, y no están en la imagen, la descripción ni los registros del contenedor.
 
 Un secreto también puede venir [de Vault o AWS](./external-secrets.md). Y para entrar en una nube sin ninguna clave, da al sandbox [un token propio](./workload-identity.md) con `--identity`.
+
+### Claves que el sandbox nunca tiene
+
+Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para la clave de una API, deja que la ponga el nodo:
+
+```bash
+export OPENAI_API_KEY=…        # en tu terminal
+norix sandbox create --project <project-id> --name lab \
+  --credential api.openai.com=OPENAI_API_KEY \
+  --credential-allow "api.openai.com POST /v1/chat/*"
+norix sandbox exec --id lab -- wget -q -O - http://api.openai.com.norix:4180/v1/models
+```
+
+- Dentro, la dirección de la API es `http://<host>.norix:4180`, sin clave. La mayoría de los programas tienen una variable para eso, como `OPENAI_BASE_URL=http://api.openai.com.norix:4180/v1`. El nodo pone la clave y pregunta a la API de verdad con HTTPS. El tramo sin cifrar no sale del servidor.
+- `api.example.com=VARIABLE` envía `Authorization: Bearer …`. Para otra cabecera: `api.example.com=x-api-key:VARIABLE`.
+- `--credential-allow` dice para qué métodos y rutas; sin él, para todo. Una ruta con `..` o con dos barras seguidas se rechaza cuando hay reglas.
+- **La clave no está dentro en ningún sitio**: ni en las variables, ni en los archivos, ni en la memoria, así que se puede hacer una [copia con su memoria](#copias) de este sandbox, y no lleva la clave. Dásela al nuevo. Los otros sandboxes no pueden usarla.
+- Lo que hay dentro sí puede **usarla** mientras está en marcha: las reglas, y los límites de la clave en la API, son lo que frena un abuso. Si una API repite en su respuesta las cabeceras que recibe, la clave vuelve: no lo uses con una así.
+- `norix sandbox credentials --id lab`, con las mismas opciones, las cambia al momento, sin parar nada. Las que no pongas desaparecen.
+- Funciona con cualquier regla de internet, también con `deny`, y las llamadas están en sus [destinos](#qué-ha-pasado-y-cuánto-usa). Solo para un nombre público; con `http://` delante del host, el nodo pregunta sin cifrar.
+- Norix no abre el HTTPS de tus programas, así que no hay ningún certificado en el que confiar. El precio es la otra dirección.
 
 ## Archivos y terminal
 
@@ -201,11 +227,23 @@ norix sandbox snapshot rm ready
 ```
 
 - Tiene **los archivos**, sin los programas. Con `--memory`, en una micro-VM, tiene también los programas donde están en ese momento: el sandbox nuevo sigue desde ahí, en menos tiempo que un arranque.
+- Algunas imágenes, como las de bases de datos, guardan una carpeta en un volumen propio, que Docker deja fuera de la copia. Si hay archivos en él, Norix lo dice y no hace la copia. Una micro-VM no tiene este límite.
 - **Nunca tiene secretos.** No están en los archivos que escribe Norix; lo que escribieron tus programas sí está en la copia. Uno con secretos o con identidad no se puede copiar con su memoria, porque podrían estar en ella. Da a cada sandbox nuevo los suyos.
 - Cada sandbox que sale de una copia es otro ordenador: otro nombre, dirección, tarjeta, reloj y números aleatorios, también cuando salen de la misma memoria. En una micro-VM recibe además otro `machine-id`, y pierde las claves de su servidor SSH. Un programa que guarda números aleatorios en su propia memoria sigue teniendo los mismos: arráncalo después de la copia.
 - Arranca en el nodo donde está la copia, con el mismo aislamiento y el mismo disco, y con `--memory` también con el mismo tamaño.
 - Una copia se elimina a los 30 días, o en `--days`, como mucho 365. Los sandboxes que salieron de ella no cambian. Una organización tiene como mucho 100 copias y 50 GB (`NORIX_SANDBOX_SNAPSHOT_GB`); también cuentan en el disco de la cuota del equipo.
-- **No están cifradas** en el disco del nodo, como tampoco lo están los archivos de los sandboxes.
+- **No están cifradas** en el disco del nodo, como tampoco lo están los archivos de los sandboxes. Lo que sale del nodo sí lo está.
+- **Para guardar una fuera de su nodo, o arrancar desde ella en otro**, añade `--outside`: [abajo](#fuera-del-nodo).
+
+### Fuera del nodo
+
+`--outside`, en `snapshot create` y en `template build`, envía además la copia al sitio que elegiste en **Copias de seguridad** (Cloudflare R2, Amazon S3 u otro que funcione como S3). Entonces:
+
+- Cuando su nodo se pierde, está lleno o en pausa, otro nodo con el mismo aislamiento recibe la copia y arranca el sandbox. La primera vez tarda lo que tarde la descarga. Un nodo que ya la tiene va siempre primero.
+- Una versión nueva de una plantilla que alguien usó en la última semana, o que tiene [sandboxes ya listos](#sandboxes-ya-listos), va a todos los nodos que pueden arrancarla, antes de que alguien lo pida.
+- **Se cifra en el nodo, con una clave que es solo para esa copia** (AES-256-GCM). El panel guarda la clave, cifrada con la suya. Un archivo que alguien cambió o cortó se rechaza. Si pierdes la base de datos del panel o su clave, estas copias no se pueden abrir.
+- Con `--memory`, y en una plantilla de micro-VM, el otro nodo necesita la misma versión del hipervisor y el mismo modelo de procesador, porque la memoria tiene lo que ellos tenían. Norix lo mira y lo dice. Una copia solo de archivos va a cualquier nodo con el aislamiento.
+- Tiene también la imagen del sandbox, así que puede ser grande. Al eliminar la copia se elimina también el archivo.
 
 ### Pausar
 
@@ -218,6 +256,56 @@ norix sandbox snapshot rm ready
 ### Fork
 
 `norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
+
+## Plantillas
+
+Una plantilla es con lo que empieza un sandbox, hecho una vez: tus paquetes, tus archivos, y en una micro-VM también un programa que ya está en marcha.
+
+```bash
+norix sandbox template build --project <project-id> --name tools --from python \
+  --run "apk add git" --run "pip install requests"
+norix sandbox create --project <project-id> --name lab --template tools
+norix sandbox template ls
+norix sandbox template rebuild --project <project-id> tools
+norix sandbox template rm --project <project-id> tools
+```
+
+- `--from` es `blank`, `python`, `node`, `go`, otra plantilla, o una imagen: `image:debian:12-slim`. Solo imágenes públicas.
+- Cada `--run` es un comando para `sh`. El primero que falla termina la preparación, y ves su salida. La preparación tiene todo internet, o solo lo que diga `--allow`; los sandboxes que salen de ella tienen sus propias reglas.
+- **Una versión nunca cambia.** Preparar `tools` otra vez hace la siguiente. `--template tools` es la última que está lista, y `--template tools@2` es siempre esa. Norix guarda las 3 últimas; los sandboxes que salieron de una más vieja no cambian.
+- **En una micro-VM** sus sandboxes siguen desde su memoria. `--start "node server.js" --ready "wget -q -O - localhost:3000"` deja el programa en marcha, y la preparación espera a que el segundo comando termine bien. Un programa que guarda números aleatorios en su memoria tiene los mismos en todos.
+- **No pongas un secreto en una plantilla**: cualquiera que empiece desde ella puede leerlo. Dáselo al sandbox con `--secret`.
+- Tiene el tamaño y el aislamiento de su preparación (`--memory-mb`, `--disk-mb`, `--isolation`). Está en el nodo que la preparó, y sus sandboxes arrancan ahí; con [`--outside`](#fuera-del-nodo), también en otros. Una preparación termina a los 55 minutos.
+
+Tres para empezar, en [`examples/sandbox-templates`](../../../examples/sandbox-templates/). CI las construye. Ejecuta una con tu proyecto, `sh examples/sandbox-templates/python.sh <project-id>`, o cópiala y cámbiala:
+
+| Archivo | Plantilla | Tiene |
+|---|---|---|
+| `python.sh` | `python-tools` | numpy, pandas, requests y pytest |
+| `node.sh` | `node-tools` | TypeScript y tsx |
+| `rust.sh` | `rust-tools` | Cargo, clippy y rustfmt |
+
+### Sandboxes ya listos
+
+`norix sandbox pool set --project <project-id> --template tools --size 2` mantiene dos en marcha. Quien pide un sandbox con la misma plantilla, el mismo aislamiento y el mismo tamaño recibe uno de esos, con su nombre, sus secretos y su internet, y Norix arranca otro en su lugar.
+
+- Usan memoria y cuentan en la cuota del equipo, así que no hay ninguno hasta que lo pides. `--size 0` los termina. Como mucho 32 de cada tipo.
+- `norix sandbox pool ls` dice cuántos están listos, cuántas peticiones recibieron uno (`hits`) y cuántas no (`misses`), y por qué falta alguno.
+- Cuando un nodo no tiene sitio para un sandbox que alguien pide, los que esperan terminan antes.
+- Uno con volúmenes o con identidad arranca siempre desde cero.
+
+### Cuánto tarda en arrancar
+
+Desde la petición hasta la respuesta del primer comando, medido por la CI en un servidor compartido con 4 procesadores y el programa del agent sin optimizar. Un servidor tuyo puede ser más rápido:
+
+| Aislamiento | Cómo arranca | La mitad de las veces, en menos de | 95 de cada 100, en menos de |
+|---|---|---|---|
+| Micro-VM | Desde cero | 308 ms | 358 ms |
+| Micro-VM | Desde una plantilla | 178 ms | 201 ms |
+| Micro-VM | Uno que ya estaba listo | 44 ms | 81 ms |
+| Micro-VM | 10 a la vez, desde una plantilla | 947 ms | 1103 ms |
+
+La CI lo mide en cada cambio, 15 veces cada uno, y falla si es mucho más lento. La tabla de cada ejecución está en el resumen del trabajo *Sandboxes in micro-VMs*.
 
 ## Volúmenes
 
@@ -250,7 +338,7 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # dónde arra
 
 - El nodo cuenta desde fuera, cada 15 segundos, así que nada dentro de un sandbox puede cambiarlo. Ve nombres, direcciones, puertos y tamaños. **No ve lo que dicen**, y los eventos tienen el nombre de cada programa, nunca sus argumentos: puede haber un secreto ahí.
 - Un destino es un nombre cuando el sandbox lo preguntó al DNS de Norix, y una dirección cuando no. Como mucho 2000 por sandbox; muchos a la vez son una línea.
-- Los eventos y los destinos se quedan 30 días (`NORIX_SANDBOX_HISTORY_DAYS`), también después del sandbox. El uso se queda 400 días.
+- Los eventos y los destinos se quedan 30 días (`NORIX_SANDBOX_HISTORY_DAYS`), también después del sandbox, que sale de la lista en el mismo tiempo. El uso se queda 400 días. En diez minutos un nodo apunta 16.384 destinos distintos de todos sus sandboxes, y no los nuevos que vengan después.
 - `/metrics` tiene los sandboxes por estado y aislamiento, y lo que usa cada uno de los que están en marcha, con su id y sin su nombre.
 - Para saber lo que usa un sandbox, el nodo necesita cgroup v2, como tiene cualquier Linux actual. Sin él, solo se cuentan los destinos.
 
@@ -266,6 +354,25 @@ Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa 
 | `bandwidth` | Más megabits de los que elijas. Si no eliges, no hay límite |
 
 `norix sandbox limits` los muestra, y un administrador los cambia para toda la organización: `norix sandbox limits --mode limit --connections 200 --mbit 50`. El modo `watch`, el de por defecto, solo avisa; `limit` además rechaza lo que se pasa; `stop` además para el sandbox. Una señal no es una prueba: un rastreador web se parece a un escaneo.
+
+## Reglas de la organización
+
+Un propietario puede decir cómo pueden ser los sandboxes, para todos los proyectos o, además, para uno. Valen para todas las personas, también para los propietarios:
+
+```bash
+norix sandbox policy set --isolation require-gvisor --egress restricted \
+  --allow @python --allow "*.example.com" --template python --template "image:ghcr.io/acme/*" --approvals
+norix sandbox policy ls
+norix sandbox policy requests
+norix sandbox policy approve <petición>
+```
+
+- Cada opción es un límite: el aislamiento mínimo, las plantillas (`python`, una tuya, `image:…*`, `agent:*`), el máximo de internet (`open`, `restricted` o `deny`) y las únicas direcciones que se pueden abrir, también con una [credencial](#claves-que-el-sandbox-nunca-tiene). `policy set` las escribe todas de nuevo; sin opciones no hay reglas. Con `restricted` y ninguna dirección, cada persona elige las suyas, pero no un rango que sea casi todo internet (más ancho que `/8`).
+- Uno que no dice su aislamiento recibe el de las reglas. Uno que pide menos recibe un error que dice qué regla.
+- `--project` añade reglas para un proyecto. Las de la organización siguen valiendo ahí.
+- Con `--approvals`, lo que no se permite se convierte en una petición para los propietarios. Un sí es para esa persona y esa misma cosa, durante un día; después la persona pide el sandbox otra vez. Si una de las reglas no tiene `--approvals`, nadie puede pedirlo.
+- Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está.
+- Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
 
 ## Agentes de programación
 
@@ -295,8 +402,13 @@ También puede estar el tuyo: un archivo por agente en una carpeta del panel, y 
 Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu dominio>`. Antes, da al panel un dominio solo para esto, con un comodín:
 
 1. En tu DNS, `*.sandbox.example.com` hacia el servidor del panel.
-2. En el proxy del panel, un certificado para `*.sandbox.example.com`, y todo ello hacia el panel con su `Host`.
-3. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` en el panel, y arráncalo de nuevo.
+2. `NORIX_SANDBOX_DOMAIN=sandbox.example.com` en el panel, y arráncalo de nuevo.
+
+El proxy que instala Norix consigue un certificado para cada dirección en su primera visita, así que esa tarda unos segundos. La autoridad pública da 50 nuevos por semana para cada dominio: si necesitas más, usa un proxy tuyo con un certificado para `*.sandbox.example.com`.
+
+**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. Al cerrar el puerto, el nombre queda libre. Cuando el sandbox termina, se queda 30 días con tu organización: mientras no quites el DNS, lo que responda ahí parecería tuyo. Quítalo cuando dejes de usar el nombre.
+
+Si el proxy es tuyo, envía todos esos nombres al panel con su `Host`. Con Caddy, `on_demand_tls` puede preguntar a `http://<panel>/api/sandbox-domains/ask` antes de hacer un certificado: el panel dice que sí solo para un puerto que está abierto.
 
 No uses un nombre por debajo del dominio del panel si puedes elegir: lo que responde ahí es código que nadie ha revisado.
 
@@ -310,7 +422,7 @@ La dirección se cierra con el sandbox. Al cerrar un puerto, o al abrirlo otra v
 
 ## API
 
-Connect JSON en `/api/v1.SandboxService/…`, con los mismos tokens de acceso que el resto del panel. [Todos los métodos y campos](../../reference/sandbox-api.md) (en inglés).
+Connect JSON en `/api/v1.SandboxService/…`, con los mismos tokens de acceso que el resto del panel. [Todos los métodos y campos](../../reference/sandbox-api.md) (en inglés). Un programa que ya usa el SDK de E2B puede [conservar una parte](./e2b-compat.md) (Experimental).
 
 Los errores tienen el código y el mensaje habituales de Connect, y un detalle `v1.SandboxError` con un motivo que no cambia:
 
@@ -325,6 +437,7 @@ Los errores tienen el código y el mensaje habituales de Connect, y un detalle `
 | `NOT_RUNNING` | Arráncalo, o crea otro |
 | `START` | El nodo no pudo arrancarlo: el mensaje dice por qué |
 | `FILE` | El archivo no existe, o no se puede leer o escribir |
+| `POLICY` | Las [reglas de la organización](#reglas-de-la-organización) no lo permiten |
 | `UNSUPPORTED` | No está en esta versión, o no en este nodo |
 
 Solo los propietarios y administradores crean y usan sandboxes. El resto del equipo ve la lista.
@@ -346,6 +459,7 @@ Solo los propietarios y administradores crean y usan sandboxes. El resto del equ
 - `ExecSandbox` termina a los 60 segundos, o a los `timeout_seconds`, como mucho 600. El código de salida es entonces 124. `StreamExecSandbox` no tiene límite si no le das uno.
 - Cuando el cliente se va, su comando termina (una [terminal con nombre](#archivos-y-terminal) no). Para dejar un programa en marcha, arráncalo [en segundo plano](#programas-en-segundo-plano).
 - **Dónde arranca**: en el nodo con el aislamiento más fuerte de los que acepta, y después en el que tiene menos sandboxes. La memoria nunca se promete dos veces. Los procesadores se comparten: un nodo acepta 16 procesadores de sandboxes por cada uno que tiene (`NORIX_SANDBOX_CPU_FACTOR`).
+- **Uno que coge todo lo que puede no para a los demás.** Los procesadores y la memoria tienen su límite en el nodo, y la memoria que deja un programa vuelve al servidor, también desde una micro-VM. La velocidad del disco no tiene límite hasta que pones `NORIX_SANDBOX_DISK_MBPS` en el agent; vale para los sandboxes que arrancan después. En contenedores y gVisor, Docker tiene que estar en un disco o una partición (no en btrfs ni ZFS).
 - La cuota de un equipo (sandboxes, procesadores, memoria) cuenta también los que están parados.
 
 ## Sin un nodo: en el servidor del panel
@@ -364,7 +478,9 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Panel | `NORIX_SANDBOX_CPU_FACTOR` | Procesadores de sandboxes por cada procesador de un nodo (16) |
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | Cuánto se quedan los eventos y los destinos (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |
+| Panel | `NORIX_E2B` | Con `1`, un programa que usa el SDK de E2B puede usar el panel (apagado) |
 | Panel | `NORIX_SANDBOX_AGENTS_DIR` | Una carpeta con tus propios agentes de programación |
+| Agent | `NORIX_SANDBOX_DISK_MBPS` | Megabytes por segundo que cada sandbox puede leer, y escribir, en el disco del nodo. 0, por defecto: sin límite |
 | Agent | `NORIX_SANDBOX_DNS` | El servidor DNS al que pregunta el agent. Sin él, los del nodo |
 
 ## Problemas

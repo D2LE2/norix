@@ -24,6 +24,8 @@ type SandboxSnapshot struct {
 	SandboxID string
 	NodeID    string
 	NodeName  string
+	Nodes     []string // The names of the ones that have it.
+	Outside   bool     // Also in the S3 of the organization.
 	Memory    bool
 	Internal  bool
 	State     string
@@ -51,17 +53,18 @@ const (
 	snapshotTime = 30 * time.Minute
 )
 
-const snapshotColumns = `c.id::text, c.project_id::text, c.name, COALESCE(c.sandbox_id::text, ''), c.node_id::text, n.name, c.memory, c.internal, c.state,
-	c.message, c.size_bytes, c.tier, c.template, c.cpu, c.memory_mb, c.disk_mb, c.env_vars, c.expires_at, c.created_at`
+const snapshotColumns = `c.id::text, c.project_id::text, c.name, COALESCE(c.sandbox_id::text, ''), COALESCE(c.node_id::text, ''), COALESCE(n.name, ''), c.memory, c.internal, c.state,
+	c.message, c.size_bytes, c.tier, c.template, c.cpu, c.memory_mb, c.disk_mb, c.env_vars, c.expires_at, c.created_at, c.stored_key <> '',
+	COALESCE((SELECT array_agg(o.name ORDER BY o.name) FROM sandbox_snapshot_nodes h JOIN nodes o ON o.id = h.node_id WHERE h.snapshot_id = c.id AND h.ready), '{}')`
 
 func querySnapshots(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]SandboxSnapshot, error) {
-	rows, err := tx.Query(ctx, `SELECT `+snapshotColumns+` FROM sandbox_snapshots c JOIN nodes n ON n.id = c.node_id `+rest, args...)
+	rows, err := tx.Query(ctx, `SELECT `+snapshotColumns+` FROM sandbox_snapshots c LEFT JOIN nodes n ON n.id = c.node_id `+rest, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c SandboxSnapshot, err error) {
 		return c, row.Scan(&c.ID, &c.ProjectID, &c.Name, &c.SandboxID, &c.NodeID, &c.NodeName, &c.Memory, &c.Internal, &c.State,
-			&c.Message, &c.SizeBytes, &c.Tier, &c.Template, &c.CPU, &c.MemoryMB, &c.DiskMB, &c.Env, &c.ExpiresAt, &c.CreatedAt)
+			&c.Message, &c.SizeBytes, &c.Tier, &c.Template, &c.CPU, &c.MemoryMB, &c.DiskMB, &c.Env, &c.ExpiresAt, &c.CreatedAt, &c.Outside, &c.Nodes)
 	})
 }
 
@@ -159,6 +162,10 @@ func EndSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID, id st
 			id, state, max(bytes, 0), truncateText(failed, 500)); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `INSERT INTO sandbox_snapshot_nodes (organization_id, snapshot_id, node_id, ready)
+			SELECT organization_id, id, node_id, TRUE FROM sandbox_snapshots WHERE id::text = $1 AND state = 'ready' AND node_id IS NOT NULL ON CONFLICT DO NOTHING`, id); err != nil {
+			return err
+		}
 		made, err = oneSnapshot(ctx, tx, id)
 		return err
 	})
@@ -208,7 +215,7 @@ func DeleteSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID, id
 func WantedSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (ids []string, err error) {
 	ids = []string{}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text FROM sandbox_snapshots WHERE node_id = $1::uuid AND state <> 'failed'`, nodeID)
+		rows, err := tx.Query(ctx, `SELECT id::text FROM sandbox_snapshots WHERE node_id = $1::uuid AND state = 'creating' UNION SELECT snapshot_id::text FROM sandbox_snapshot_nodes WHERE node_id = $1::uuid`, nodeID)
 		if err != nil {
 			return err
 		}
@@ -222,12 +229,14 @@ func WantedSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 func EndOldSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID string) (count int64, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			DELETE FROM sandbox_snapshots c WHERE (c.expires_at < NOW()
+			DELETE FROM sandbox_snapshots c WHERE NOT c.for_template AND NOT EXISTS (SELECT 1 FROM sandbox_templates t JOIN sandboxes b ON b.prepared_for = t.id WHERE b.id = c.sandbox_id AND t.state = 'building')
+			  AND (c.expires_at < NOW()
 				OR c.state <> 'ready' AND c.created_at < NOW() - make_interval(secs => $1)
+				OR c.node_id IS NULL AND c.stored_key = ''
 				OR c.internal AND c.created_at < NOW() - make_interval(secs => $1))
 			  AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`, snapshotTime.Seconds())
 		count = tag.RowsAffected()
-		return err
+		return errors.Join(err, cleanTemplates(ctx, tx))
 	})
 	return count, err
 }
@@ -252,20 +261,24 @@ func nodesOfSnapshot(ctx context.Context, tx pgx.Tx, nodes []SandboxNode, sandbo
 		return nil, SandboxProblemf(SandboxInvalid, "this copy starts with the disk that it had: %d MB", from.DiskMB)
 	}
 	sandbox.Template = from.Template
-	accepted := []string{from.Tier}
-	if from.Tier == SandboxTierContainer {
-		accepted = append(accepted, SandboxTierGVisor)
+	have, err := nodesWithSnapshot(ctx, tx, from.ID)
+	if err != nil {
+		return nil, err
 	}
 	var out []SandboxNode
-	for _, node := range nodes {
-		if node.ID != from.NodeID {
+	paused := ""
+	for _, node := range onlyTiersOf(nodes, from) {
+		if !slices.Contains(have, node.ID) {
 			continue
 		}
-		if !node.Usable {
-			return nil, SandboxProblemf(SandboxNodeOffline, "the copy %s is on the node %s, which cannot take sandboxes now", from.Name, node.Name)
+		if node.Usable {
+			out = append(out, node)
+		} else {
+			paused = node.Name
 		}
-		node.Tiers = slices.DeleteFunc(slices.Clone(node.Tiers), func(tier string) bool { return !slices.Contains(accepted, tier) })
-		out = append(out, node)
+	}
+	if len(out) == 0 {
+		return nil, SandboxProblemf(SandboxNodeOffline, "the copy %s is on the node %s, which cannot take sandboxes now", from.Name, firstNonEmpty(paused, "that was deleted"))
 	}
 	return out, nil
 }

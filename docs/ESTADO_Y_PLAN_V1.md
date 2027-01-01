@@ -19,13 +19,17 @@ Norix está en **versión candidata**: el camino normal funciona y está probado
 | Área | Estado |
 |---|---|
 | Ciclo de vida de las aplicaciones | Reiniciar Norix no toca los contenedores (#315). Los borrados terminan cuando el servidor lo confirma (#293). Un servidor que vuelve borra las copias viejas (#501) |
-| Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** |
+| Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** ([#476](https://github.com/D2LE2/norix/issues/476)) |
+| Sandboxes (beta) | En una micro-VM, en gVisor o en un contenedor, con las mismas pruebas de ataque en los tres ([modelo de amenazas](./threat-model-sandboxes.md)) |
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
-| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 118 MiB ([medición](./user/es/footprint.md)) |
+| Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 124 MiB ([medición](./user/es/footprint.md)) |
 
 ### Qué falta para la v1.0.0
 
-Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform). El código está en `main`, y todo se usa desde el panel, la CLI y la API. Falta:
+Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform), y desde el 2026-12-31, lo de la 1.3.0 y la 1.4.0 (micro-VM, copias, plantillas, reglas y escala). Todo se usa desde la CLI y la API, y desde el panel, salvo las pantallas nuevas de los sandboxes. Falta:
+
+- Las pantallas de copias, plantillas, volúmenes, uso y reglas ([#451](https://github.com/D2LE2/norix/issues/451)) y la de elegir micro-VM ([#342](https://github.com/D2LE2/norix/issues/342)), que esperan el visto bueno.
+- Probar las micro-VM en un servidor de verdad con KVM: hasta ahora solo se han probado en CI. Y una revisión de seguridad de fuera ([#476](https://github.com/D2LE2/norix/issues/476)).
 
 - Probarla en servidores reales ([#595](https://github.com/D2LE2/norix/issues/595)) y con cuentas reales de GitHub y GitLab ([#327](https://github.com/D2LE2/norix/issues/327)).
 - Completar la checklist de la versión ([#470](https://github.com/D2LE2/norix/issues/470)).
