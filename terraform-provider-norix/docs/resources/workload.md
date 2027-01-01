@@ -57,6 +57,7 @@ resource "norix_workload" "api" {
 - `env_vars` (Map of String, Sensitive) All the variables of the app: one that is not here is removed. Without this setting, Terraform does not touch the ones of the panel. The plan hides the values, but **the state has them in clear text**. The server never returns them, so Terraform only sees a change of a value when it is made here.
 - `git_ref` (String)
 - `git_url` (String)
+- `idle_seconds` (Number) The app stops after this time without visits, and wakes up with the next one: from 60 to 86400, or 0 to be always on. Only an app with one replica and no volume. Without this setting, Terraform leaves the one of the panel, which is 0 in a new app.
 - `image_or_source` (String)
 - `memory_limit_mb` (Number)
 - `replica_count` (Number)

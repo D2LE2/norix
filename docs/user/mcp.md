@@ -30,6 +30,7 @@ We tested Claude Code. The other two follow their documentation.
 | `norix_create` | Create an app from an image | No |
 | `norix_rollback` | Put back the previous version | No |
 | `norix_scale` | Change the replicas | No |
+| `norix_idle` | Stop an app [when nobody visits it](./idle-apps.md), or leave it always on | No |
 | `norix_sandboxes` | The [sandboxes](./sandboxes.md) and how they are | Yes |
 | `norix_sandbox_create`, `norix_sandbox_delete` | Create a sandbox, without internet unless you allow an address, and delete it | No |
 | `norix_sandbox_run` | Run a command in a sandbox | No |
