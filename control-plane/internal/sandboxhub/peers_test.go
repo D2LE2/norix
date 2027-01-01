@@ -24,14 +24,14 @@ func (o *other) Dial(context.Context, string) (Socket, error) {
 	if o.down {
 		return nil, errors.New("no answer")
 	}
-	here, there := make(chan []byte, 64), make(chan []byte, 64)
+	here, there, end := make(chan []byte, 64), make(chan []byte, 64), make(chan struct{})
 	ctx, cancel := context.WithCancel(o.t.Context())
 	o.t.Cleanup(cancel)
 	go func() {
-		_ = o.hub.Relay(ctx, "n", pipe{here, there}, o.tell)
-		close(there)
+		_ = o.hub.Relay(ctx, "n", pipe{in: here, out: there}, o.tell)
+		close(end)
 	}()
-	return pipe{there, here}, nil
+	return pipe{in: there, out: here, end: end}, nil
 }
 
 func TestAnotherPanelHasTheNode(t *testing.T) {

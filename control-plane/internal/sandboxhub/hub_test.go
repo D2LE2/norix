@@ -11,7 +11,10 @@ import (
 )
 
 // pipe is a socket in memory.
-type pipe struct{ in, out chan []byte }
+type pipe struct {
+	in, out chan []byte
+	end     chan struct{} // Closed when the other side is gone. Nil: never.
+}
 
 func (p pipe) Read(ctx context.Context) ([]byte, error) {
 	select {
@@ -20,6 +23,13 @@ func (p pipe) Read(ctx context.Context) ([]byte, error) {
 			return nil, io.EOF
 		}
 		return message, nil
+	case <-p.end:
+		select {
+		case message := <-p.in: // What it said before.
+			return message, nil
+		default:
+			return nil, io.EOF
+		}
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -40,7 +50,7 @@ type agent struct {
 }
 
 func connect(t *testing.T, hub *Hub, control func([]byte)) *agent {
-	a := &agent{t, pipe{make(chan []byte, 64), make(chan []byte, 64)}}
+	a := &agent{t, pipe{in: make(chan []byte, 64), out: make(chan []byte, 64)}}
 	before := hub.conn("n")
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
