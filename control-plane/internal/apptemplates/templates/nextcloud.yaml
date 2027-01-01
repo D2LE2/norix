@@ -16,6 +16,9 @@ env:
     secret: true
   - key: POSTGRES_DB
     value: "{db.name}"
+  - key: NC_setup_create_db_user
+    value: "false"
+    description: Nextcloud uses the user of Norix. One that it makes itself would not be in the backups.
 volumes:
   - name: data
     path: /var/www/html
