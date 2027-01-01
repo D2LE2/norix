@@ -24,7 +24,7 @@ jobs:
         with: {workspaces: agent}
       - if: contains(matrix.n, 'proto')
         uses: bufbuild/buf-setup-action@v1
-        with: {github_token: "${{ secrets.GITHUB_TOKEN }}"}
+        with: {version: "1.59.0", github_token: "${{ secrets.GITHUB_TOKEN }}"}
       - run: |
           mkdir -p control-plane/internal/webui/dist
           [ -f control-plane/internal/webui/dist/index.html ] || echo '<!doctype html><title>lab</title>' > control-plane/internal/webui/dist/index.html

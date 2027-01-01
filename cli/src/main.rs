@@ -5,6 +5,7 @@ mod databases;
 mod doctor;
 mod drains;
 mod identity;
+mod idle;
 mod output;
 mod sandbox;
 mod secrets;
@@ -149,6 +150,11 @@ enum Commands {
     Identity {
         #[command(subcommand)]
         command: identity::IdentityCmd,
+    },
+    /// Stop an app when nobody visits it, and wake it with the next visit
+    Idle {
+        #[command(subcommand)]
+        command: idle::IdleCmd,
     },
     /// Roll back a workload to a release
     Rollback {
@@ -550,6 +556,10 @@ fn run() -> Result<()> {
         Commands::Identity { command } => {
             client.require_token()?;
             identity::run(&client, cli.output, command)?;
+        }
+        Commands::Idle { command } => {
+            client.require_token()?;
+            idle::run(&client, cli.output, command)?;
         }
         Commands::Releases { workload_id, limit } => {
             client.require_token()?;
