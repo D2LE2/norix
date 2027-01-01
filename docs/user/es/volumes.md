@@ -27,7 +27,9 @@ Patrón de nombre Docker: `norix-wv-<12hex>-<logical>`.
 
 Una copia tiene todos los archivos de un volumen, con su dueño y sus permisos. Con [un sitio fuera](./ops.md#dónde-se-guardan) va allí por partes, sin dejar una copia en el servidor, hasta 156 GiB. Sin él se queda en el servidor, en `volume-backups/` dentro de la carpeta de trabajo del agent (`NORIX_AGENT_WORKDIR`). **Un archivo en el mismo servidor no te protege si pierdes el servidor.**
 
-La app sigue funcionando, así que un archivo que cambia durante la copia puede guardarse a medias. Para una base de datos, usa una [base de datos gestionada](./databases.md): sus copias no tienen ese problema.
+**Una app con hasta 1 GB en el volumen se detiene un momento** mientras sus archivos se copian dentro del servidor, normalmente menos de tres segundos. Así la copia es de un solo instante, también si la app guarda ahí una base de datos, como SQLite. Sus visitas esperan, y sigue sola. Hace falta disco libre para el doble del volumen.
+
+Con más de 1 GB, o sin ese espacio, la app sigue en marcha, y un archivo que cambie durante la copia puede quedar a medio escribir. Para la app antes de la copia, o guarda sus datos en una [base de datos gestionada](./databases.md): sus copias no tienen ese problema.
 
 En el menú de la app, **Copias** dice qué volúmenes se copian y cuándo, y tiene la lista con dónde está cada una: **Hacer una copia ahora** guarda todos los volúmenes, y **Cambiar el horario** la hace automática, para todos o para los que elijas. Los miembros solo miran.
 

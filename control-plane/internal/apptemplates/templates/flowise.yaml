@@ -26,5 +26,5 @@ env:
     description: Encrypts the keys that you save.
 volumes:
   - name: data
-    path: /root/.flowise
+    path: /home/node
 notes: Create your account on the first visit.

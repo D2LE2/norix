@@ -23,6 +23,9 @@ env:
   - key: server__host
     value: "0.0.0.0"
     description: Without it, Ghost does not start on a server without IPv6.
+  - key: security__staffDeviceVerification
+    value: "false"
+    description: Without an email server, Ghost cannot send the code that it asks for on a new device, and nobody could enter again. Set it to true when you configure the email.
   - key: url
     value: "http://localhost:2368"
     description: The address of your blog, with https.

@@ -122,6 +122,12 @@
 ### Fixed
 
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
+- **A backup of a volume is of one instant** (#798). Before, an app that wrote during the backup could leave a database such as SQLite that could not be opened, and the backup looked good. Now an app with up to 1 GB stops for a moment while its files are copied. Update the agents, and make a new backup.
+- **Each service of the catalog comes back from a backup with its data** (#798), and a test checks it every night. It found these:
+  - Flowise kept its files outside of its volume, so they were lost with each update.
+  - The installation of Gitea could not be finished. If you have it, delete its variable `GITEA__security__INSTALL_LOCK` and deploy it again.
+  - Nextcloud made a user of its own in PostgreSQL, which is not in the backups, so it could not enter after a restore in a new server.
+  - In Ghost without an email server, nobody could enter a second time.
 - With the rule of no internet, a sandbox without internet can be created (#447). It was refused when nobody wrote `deny`.
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
 - **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.
