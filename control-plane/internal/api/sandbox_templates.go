@@ -190,7 +190,7 @@ func (service SandboxService) buildTemplate(ctx context.Context, identity auth.S
 		log.add([]byte("$ " + t.Start + " &\n"))
 		random := make([]byte, 16)
 		_, _ = rand.Read(random)
-		stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "exec", Session: hex.EncodeToString(random), Background: true, Command: []string{"sh", "-c", "exec " + t.Start}})
+		stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "exec", Session: hex.EncodeToString(random), Background: true, Logged: true, Command: []string{"sh", "-c", "exec " + t.Start}})
 		if err != nil {
 			return "", err
 		}

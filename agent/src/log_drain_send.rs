@@ -173,18 +173,28 @@ fn time_text(nanos: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{nanos:09}Z")
 }
 
+/// The name of its fields at the destination.
+fn what(app: &LogDrainApp) -> &'static str {
+    if app.sandbox {
+        "sandbox"
+    } else {
+        "app"
+    }
+}
+
 fn json_lines(target: &Target, records: &[Record]) -> String {
     let mut body = String::new();
     for record in records {
         let Content::Line { stderr, text } = &record.content else {
             continue;
         };
+        let what = what(&record.app);
         let line = json!({
             "time": time_text(record.time),
             "message": text,
             "stream": if *stderr { "stderr" } else { "stdout" },
-            "app": record.app.name,
-            "app_id": record.app.id,
+            (what): record.app.name,
+            (format!("{what}_id")): record.app.id,
             "instance": record.instance,
             "project": record.app.project_name,
             "project_id": record.app.project_id,
@@ -203,6 +213,11 @@ fn attribute(key: &str, value: &str) -> Value {
 }
 
 fn resource(target: &Target, app: &LogDrainApp, instance: &str) -> Value {
+    let id = if app.sandbox {
+        "norix.sandbox.id"
+    } else {
+        "norix.workload.id"
+    };
     json!({ "attributes": [
         attribute("service.name", &app.name),
         attribute("service.namespace", &app.project_name),
@@ -211,7 +226,7 @@ fn resource(target: &Target, app: &LogDrainApp, instance: &str) -> Value {
         attribute("host.name", &target.node),
         attribute("norix.organization.id", &target.organization),
         attribute("norix.project.id", &app.project_id),
-        attribute("norix.workload.id", &app.id),
+        attribute(id, &app.id),
     ]})
 }
 
@@ -358,7 +373,7 @@ fn syslog_line(target: &Target, record: &Record) -> Option<String> {
     let priority = 16 * 8 + if *stderr { 3 } else { 6 };
     let time = time_text(record.time);
     Some(format!(
-        "<{priority}>1 {}Z {} {} {} - [norix@32473 organization=\"{}\" project=\"{}\" project_id=\"{}\" environment=\"{}\" app_id=\"{}\"] {}",
+        "<{priority}>1 {}Z {} {} {} - [norix@32473 organization=\"{}\" project=\"{}\" project_id=\"{}\" environment=\"{}\" {}_id=\"{}\"] {}",
         &time[..26],
         word(&target.node, 255),
         word(&app.name, 48),
@@ -367,6 +382,7 @@ fn syslog_line(target: &Target, record: &Record) -> Option<String> {
         value(&app.project_name),
         value(&app.project_id),
         value(&app.environment_name),
+        what(app),
         value(&app.id),
         text,
     ))

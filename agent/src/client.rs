@@ -685,6 +685,7 @@ pub struct DesiredLogDrain {
     pub workload_id: String,
     pub logs: bool,
     pub metrics: bool,
+    pub sandboxes: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -695,6 +696,7 @@ pub struct LogDrainApp {
     pub project_id: String,
     pub project_name: String,
     pub environment_name: String,
+    pub sandbox: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

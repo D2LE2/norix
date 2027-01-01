@@ -94,12 +94,26 @@ El Collector se prueba en CI. Loki, Grafana Cloud y Datadog están escritos a pa
 
 `--traces` es distinto: **tu app envía sus propias trazas**, porque solo la app sabe lo que hace. Necesita `--project`. En su siguiente despliegue, cada app del proyecto recibe las variables que leen las librerías de OpenTelemetry (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` y sus cabeceras). Así que **quien puede ver las variables de esas apps puede ver la clave del destino**. Si la app ya tiene una variable `OTEL_EXPORTER_OTLP_…`, Norix no añade nada.
 
+## Lo que escriben los sandboxes
+
+Norix no guarda lo que escriben los comandos en los [sandboxes](./sandboxes.md). Un drain puede enviarlo: elige **Lo que escriben los comandos en los sandboxes**, o usa `--sandboxes`. Está apagado por defecto.
+
+```bash
+norix drains add --name sandboxes --kind otlp --sandboxes --address https://otel.example.com:4318
+```
+
+- Envía la salida de los comandos que ejecutan las personas, los programas y los asistentes, también [en segundo plano](./sandboxes.md#programas-en-segundo-plano). **Si un comando escribe una contraseña, también va.**
+- Con `--project`, solo los sandboxes de ese proyecto. No puede ser de una sola app.
+- Con `http`, cada línea tiene `sandbox` y `sandbox_id` en lugar de `app` y `app_id`. Con `otlp`, `norix.sandbox.id`. `instance` es distinto para cada comando.
+- Un nodo acepta hasta 2 MB de salida cada 5 segundos entre todos sus sandboxes, y menos si las líneas son cortas. El resto cuenta como perdido. Un drain solo para los sandboxes no les deja ocupar el sitio de los logs de tus apps.
+- Cuando el agent se reinicia, los programas que ya estaban en marcha dejan de enviar.
+
 ## Adónde puede enviar
 
 Un drain no puede llegar al propio servidor, a redes privadas ni a los metadatos de un proveedor de nube. El nodo lo comprueba en cada entrega, y no sigue redirecciones. Si tu destino está en una red privada, quien lleva el panel añade su nombre o su rango a `NORIX_GIT_SSRF_ALLOWLIST` en los ajustes del panel. Es la misma lista que para los repositorios y los webhooks.
 
 ## Lo que no va
 
-- Lo que escribe un [sandbox](./sandboxes.md): Norix no lo guarda en ningún sitio.
+- Las terminales de un [sandbox](./sandboxes.md), los archivos que copias, y los sandboxes que están [en el servidor del panel](./sandboxes.md#sin-un-nodo-en-el-servidor-del-panel).
 - La salida de las [tareas programadas](./cron-jobs.md), las compilaciones y las bases de datos.
 - Los logs del propio Norix. Para saber quién hizo qué, mira la auditoría.

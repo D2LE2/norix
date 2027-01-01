@@ -159,6 +159,58 @@ fn the_measures_of_docker() {
 }
 
 #[test]
+fn only_who_asks_for_the_sandboxes_gets_them() {
+    let mut exporter = Exporter::new(spool("sandboxes", 1).dir.clone(), Client::new());
+    let drain = |id: &str, project: &str, sandboxes: bool| DesiredLogDrain {
+        id: id.into(),
+        project_id: project.into(),
+        logs: true,
+        sandboxes,
+        ..Default::default()
+    };
+    let app = |id: &str, sandbox: bool| LogDrainApp {
+        id: id.into(),
+        project_id: "p1".into(),
+        sandbox,
+        ..Default::default()
+    };
+    exporter
+        .follow(LogDrainPlan {
+            drains: vec![
+                drain("a1", "", true),
+                drain("a2", "p1", true),
+                drain("a3", "p2", true),
+                drain("a4", "", false),
+            ],
+            apps: vec![app("s1", true), app("w1", false)],
+            ..Default::default()
+        })
+        .unwrap();
+    let written = || Written {
+        lines: vec![sandbox_output::Line {
+            time: 1,
+            command: "c1".into(),
+            stderr: true,
+            text: "bad".into(),
+        }],
+        lost: 2,
+    };
+    // `other` is not in the plan: its node does not know whose it is.
+    let all = ["s1", "w1", "other"].map(|id| (id.to_string(), written()));
+    exporter.collect_sandboxes(all.into());
+    for (id, lines) in [("a1", 1), ("a2", 1), ("a3", 0), ("a4", 0)] {
+        let spool = &exporter.drains[id].spool;
+        assert_eq!(spool.lock().batches.len(), lines, "{id}");
+        assert_eq!(spool.report(id).dropped, 2 * lines as i64, "{id}");
+    }
+    let (_, records) = exporter.drains["a1"].spool.next().unwrap();
+    assert_eq!(
+        (records[0].app.id.as_str(), records[0].instance.as_str()),
+        ("s1", "c1")
+    );
+}
+
+#[test]
 fn each_drain_takes_only_its_project() {
     let mut exporter = Exporter::new(spool("takers", 1).dir.clone(), Client::new());
     let plan = |id: &str, project: &str, workload: &str| DesiredLogDrain {
