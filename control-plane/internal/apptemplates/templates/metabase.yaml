@@ -24,4 +24,7 @@ env:
     secret: true
     generate: true
     description: Encrypts the passwords of the databases that you connect.
+  - key: JAVA_OPTS
+    value: "-XX:MaxRAMPercentage=55"
+    description: The part of its memory for the data. Java takes a quarter without it, and Metabase cannot prepare its database with that.
 notes: It needs one or two minutes to start the first time. Create your account on the first visit.

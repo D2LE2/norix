@@ -775,7 +775,14 @@ impl<R: CommandRunner> Runtime<R> {
             message: String::new(),
         };
         let mut restart = false;
+        let paused = existing.paused;
+        if paused && !crate::volume_ops::is_frozen(&existing.name) {
+            warn!(container = %existing.name, "an agent stopped in the middle of a backup: the app goes on");
+            let _ = self.exec_args(&["unpause", &existing.id]).await;
+        }
         match crate::probes::probe_spec(&effective) {
+            // It cannot answer now, and it is not its fault.
+            Ok(_) if paused => {}
             Err(error) => {
                 status.readiness = "fail".into();
                 status.message = format!("{error:#}");
@@ -1293,6 +1300,8 @@ pub(crate) struct ScannedContainer {
     pub observed: ObservedContainer,
     pub host_port: i32,
     pub restart_count: i32,
+    /// For a backup of its volume (#798).
+    paused: bool,
     created: String,
 }
 
@@ -1326,6 +1335,10 @@ impl ScannedContainer {
                 .get("RestartCount")
                 .and_then(|value| value.as_i64())
                 .unwrap_or(0) as i32,
+            paused: info
+                .pointer("/State/Paused")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false),
             created: text("Created"),
         }
     }

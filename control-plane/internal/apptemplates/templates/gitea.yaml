@@ -16,10 +16,6 @@ env:
     value: "1000"
     secret: false
     description: Host GID mapping for the git user.
-  - key: GITEA__security__INSTALL_LOCK
-    value: "false"
-    secret: false
-    description: Leave false for first-run installer; set true after setup.
 volumes:
   - name: data
     path: /data

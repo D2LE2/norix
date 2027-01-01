@@ -89,3 +89,33 @@ jobs:
         env:
           NORIX_TEST_TEMPLATES: "1"
         run: go test ./internal/apptemplates -run TestEveryTemplateStarts -v -timeout 40m
+
+  catalog-backups:
+    name: Each service of the catalog comes back from a backup (#798)
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: agent
+
+      - name: Write in each one, back it up, lose it and restore it
+        run: |
+          mkdir -p control-plane/internal/webui/dist
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          ./test/smoke/catalog-backups.sh

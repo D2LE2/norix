@@ -27,7 +27,9 @@ Docker volume name pattern: `norix-wv-<12hex>-<logical>`.
 
 A backup holds all the files of one volume, with their owner and permissions. With [a place outside](./ops.md#where-they-are-saved) it goes there in parts, without a copy on the server, up to 156 GiB. Without one it stays on the server, in `volume-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`). **A file on the same server does not protect you if you lose the server.**
 
-The app keeps running, so a file that changes during the backup can be saved half written. For a database, use a [managed database](./databases.md): its backups do not have that problem.
+**An app with up to 1 GB in the volume stops for a moment** while its files are copied inside the server, usually less than three seconds. So the backup is of one instant, also if the app keeps a database there, such as SQLite. Its visits wait, and it goes on by itself. This needs free disk for twice the volume.
+
+With more than 1 GB, or without that space, the app keeps running, and a file that changes during the backup can be saved half written. Stop the app before the backup, or keep its data in a [managed database](./databases.md): its backups do not have that problem.
 
 In the menu of the app, **Backups** says which volumes are backed up and when, and has the list with where each one is: **Back up now** saves all the volumes, and **Change the schedule** makes it automatic, for all of them or for the ones that you choose. Members only look.
 
