@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Role } from '../../../../gen/v1/auth_pb'
 import type { Workload } from '../../../../gen/v1/workload_pb'
+import '../../../../shared/i18n/idle'
 import { useLocale } from '../../../../shared/i18n'
 import { changes } from '../../../../shared/lib/changes'
 import { relativeAge } from '../../../../shared/lib/format'
@@ -127,7 +128,7 @@ export function IdleSummary({ app, base }: { app: Workload; base: string }) {
   if (!idle?.seconds) return null
   const facts = [
     [t('idle.lastVisit'), relativeAge(t, at(idle.lastVisitAt))],
-    [t('idle.after'), idleTime(t, idle.seconds)],
+    [t('idle.stops'), idleTime(t, idle.seconds)],
     [t('idle.wakes'), String(idle.wakesToday)],
     [t('idle.took'), idle.lastWakeMs ? t('idle.tookSeconds', { n: (Number(idle.lastWakeMs) / 1000).toFixed(1) }) : '—'],
   ]
@@ -168,7 +169,7 @@ export function IdleState({ app, base }: { app: Workload; base: string }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {missing ? <Button asChild variant="outline"><Link to={`${base}/environment-variables`}>{t('idle.seeVariables')}</Link></Button> : null}
           <WakeButton app={app} label={t('idle.again')} />
-          <Button asChild variant="outline"><Link to={`${base}/logs`}>{t('app.seeLog')}</Link></Button>
+          <Button asChild variant="outline"><Link to={`${base}/logs`}>{t('idle.seeLogs')}</Link></Button>
         </div>
       </section>
     )

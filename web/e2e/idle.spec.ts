@@ -103,8 +103,8 @@ test.describe('Apps that stop without visits (#360)', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
     await page.goto('/projects/p1/workloads/a1/volumes')
     await page.getByRole('button', { name: /Add/ }).first().click()
-    await page.getByLabel(/Name/).first().fill('data')
-    await page.getByLabel(/Folder|Path/).first().fill('/data')
+    await page.getByLabel('Volume name 1').fill('data')
+    await page.getByLabel('Mount path 1').fill('/data')
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('it cannot have volumes')).toBeVisible()
     expect(updates).toBe(0)
@@ -148,7 +148,7 @@ test.describe('Apps that stop without visits (#360)', () => {
     await expect(page.getByText('Does not wake up').first()).toBeVisible()
     await expect(page.getByLabel('Image')).toHaveCount(0) // It is not a deploy that failed.
     await expect(box.getByRole('link', { name: 'See the variables' })).toHaveCount(0)
-    await expect(box.getByRole('link', { name: 'See its log' }).or(box.getByRole('link', { name: /log/i }))).toBeVisible()
+    await expect(box.getByRole('link', { name: 'See the logs' })).toBeVisible()
     const woken = sent(page, 'WakeWorkload')
     await box.getByRole('button', { name: 'Try again' }).click()
     await woken

@@ -10,7 +10,7 @@ import { appUrl } from '../../../../shared/lib/app-url'
 import { StatusBadge } from '../../../../shared/ui/StatusBadge'
 import { listDomains } from '../../../domains/services/domains-api'
 import { stripAutoscaleKeys } from '../../lib/autoscale-env'
-import { notWaking } from '../../lib/idle'
+import { notWaking, shownStatus } from '../../lib/idle'
 import { fromGit } from '../../services/app-page-api'
 import { DeployProgressSteps } from '../DeployProgressSteps'
 import { DeploymentTable } from './AppDeployments'
@@ -95,7 +95,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
               app.placements.map((replica) => (
                 <li key={replica.index} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-(--nx-pad) py-3 text-sm">
                   <span className="min-w-32 font-medium text-fg [overflow-wrap:anywhere]">{replica.nodeName || t('appDetail.replica.noNode')}</span>
-                  <StatusBadge status={app.status === 'asleep' ? 'asleep' : replica.status} label={app.status === 'asleep' ? t('idle.place') : undefined} />
+                  <StatusBadge status={replica.status === 'running' ? shownStatus(app) : replica.status} label={app.status === 'asleep' ? t('idle.place') : undefined} />
                   {app.placements.length > 1 && replica.ready && replica.endpoint ? (
                     <a className="nx-mono text-xs underline underline-offset-4 [overflow-wrap:anywhere]" href={appUrl(replica.endpoint)} target="_blank" rel="noreferrer">{appUrl(replica.endpoint)}</a>
                   ) : null}

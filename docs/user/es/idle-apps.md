@@ -6,6 +6,12 @@ Una app que nadie visita puede apagarse, y encenderse con la siguiente visita. M
 
 ## Activarlo
 
+En la app, **Ajustes → Cuando nadie la visita**: elige **Apagarla, y encenderla con la siguiente visita**, y tras cuánto tiempo. Basta con **Guardar**, no hay que desplegar. Si la app no puede usarlo, el mismo sitio dice por qué.
+
+La app está entonces **En ejecución**, **Dormida** o **Despertando**, en su página y en la lista del proyecto. Dormida no es un problema: no avisa a nadie. Su resumen tiene la última visita, cuántas veces ha despertado hoy y lo que tardó la última, y **Encender ahora**. La terminal funciona dentro de la app, así que no se abre mientras duerme.
+
+Con la CLI:
+
 ```bash
 norix idle on --workload-id APP_ID --after 15m   # de 1m a 24h; otra vez, para cambiar el tiempo
 norix idle wake --workload-id APP_ID             # encenderla ahora, sin una visita
@@ -43,7 +49,7 @@ sequenceDiagram
 
 ## Si no despierta
 
-Una visita espera hasta 60 segundos. Si la app termina, o no pasa su comprobación de salud en ese tiempo, el visitante ve una página sencilla con el código `503` y `Retry-After: 60`, sin detalles. La app queda en `failed`, con el motivo, y el aviso `wake.failed` llega a tus [notificaciones](./ops.md). Norix lo intenta otra vez con una visita, 30 segundos después o más. Una app que solo necesita más tiempo sigue arrancando, hasta 10 minutos, para las siguientes visitas.
+Una visita espera hasta 60 segundos. Si la app termina, o no pasa su comprobación de salud en ese tiempo, el visitante ve una página sencilla con el código `503` y `Retry-After: 60`, sin detalles. La app dice **No despierta** (`failed` en la API), con el motivo, **Intentar otra vez** y sus registros; también sale en **Inicio**. El aviso `wake.failed` llega a tus [notificaciones](./ops.md). Norix lo intenta otra vez con una visita, 30 segundos después o más. Una app que solo necesita más tiempo sigue arrancando, hasta 10 minutos, para las siguientes visitas.
 
 Mira los registros de la app, arréglala y despliégala. Una app que siempre necesita más de un minuto debería estar siempre en marcha.
 
