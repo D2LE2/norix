@@ -219,6 +219,10 @@ pub(crate) fn build_run_argv(desired: &DesiredWorkload, name: &str) -> Vec<Strin
 /// The label with the port of an app that stops without visits: see [`crate::idle`].
 const DOOR: &str = "norix.port";
 
+/// Behind its door, the container of 20000 listens in 29000, and so on. If Docker chose the port, two apps could
+/// exchange theirs when Docker starts again, and a visit would get the other app.
+const BEHIND: i32 = 9000;
+
 /// The part of the `run` argv that defines the workload; input of [`spec_hash`].
 fn build_spec_argv(desired: &DesiredWorkload) -> Vec<String> {
     let mut args: Vec<String> = vec![
@@ -226,8 +230,9 @@ fn build_spec_argv(desired: &DesiredWorkload) -> Vec<String> {
         "unless-stopped".into(),
         "-p".into(),
         if desired.idle_seconds > 0 {
-            // Its door has the port of the app. Docker gives another one in each start.
-            format!("127.0.0.1::{}", desired.container_port.max(1))
+            // Its door has the port of the app.
+            let behind = desired.host_port + BEHIND;
+            format!("127.0.0.1:{behind}:{}", desired.container_port.max(1))
         } else {
             format!("{}:{}", desired.host_port, desired.container_port.max(1))
         },
