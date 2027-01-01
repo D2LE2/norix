@@ -48,6 +48,23 @@ The [scale limits](./scale-limits.md) that Norix supports, with simulated nodes 
 
 Machine: Intel Xeon at 2.1 GHz, 4 cores, a virtual one, on 2026-12-31. Everything of 1.0.0 was in the code, but the simulated apps do not use the new functions. On 2026-12-29, before those functions and on another machine at 2.3 GHz, the panel used 62.8 MiB and PostgreSQL 229.4 MiB at most. The time is of the API, without the network or the browser. [How to repeat it](./load-tests.md#100-apps-and-32-nodes).
 
+## Apps that sleep without visits
+
+An app that nobody visits [can stop, and start again with the next visit](./idle-apps.md) (#362). 20 equal apps, one visit to each after all of them were asleep:
+
+| Apps | Memory of the 20, on | Memory of the 20, asleep | First visit, p50 / p95 | The next one, p50 |
+|---|---:|---:|---:|---:|
+| `nginx:alpine` | 99 MiB | 0 | 214 / 243 ms | 1 ms |
+| A small server in Node 24 | 231 MiB | 0 | 365 / 385 ms | 1 ms |
+
+The agent went from 9.2 MiB, without apps, to 13.2 MiB with 40 asleep. The containers stay on disk. The time is the one of the visitor in the same server, without a domain: the domain, the network and your app add theirs. These two apps are ready at once. One that takes 5 seconds to start makes its first visit wait 5 seconds more.
+
+Machine: a CI runner of GitHub with an AMD EPYC 7763 (4 cores, virtual), 15.6 GiB of memory, Docker 29.4, on 2027-01-01. With 20 visits, the p95 is the second slowest. No app in a micro-VM was measured, because they cannot sleep. To repeat it, on a machine with Docker, Go, Rust and the ports 80 and 443 free:
+
+```bash
+MEASURE=20 test/smoke/idle-apps.sh
+```
+
 ## Memory while someone signs in
 
 To check a password, Norix uses 64 MiB for less than a second. This makes stolen password hashes hard to guess. Norix checks at most two passwords at the same time and gives the memory back at the end, so the panel needs up to 128 MiB more for that moment.
