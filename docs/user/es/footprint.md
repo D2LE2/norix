@@ -6,22 +6,22 @@ Cuánta memoria, procesador y disco necesita Norix, medido en una máquina real 
 
 | Medida | Sin apps | 10 apps |
 |---|---:|---:|
-| panel, memoria | 34,6 MiB | 37,8 MiB |
-| Agent, memoria | 8,4 MiB | 9,4 MiB |
-| PostgreSQL, memoria | 47,6 MiB | 70,8 MiB |
-| **Todo Norix, memoria** | **90,6 MiB** | **118,0 MiB** |
-| panel, procesador | 0,4 % de un núcleo | 0,7 % de un núcleo |
-| Agent, procesador | 0,1 % de un núcleo | 0,1 % de un núcleo |
+| panel, memoria | 36,5 MiB | 40,1 MiB |
+| Agent, memoria | 9,0 MiB | 10,0 MiB |
+| PostgreSQL, memoria | 48,2 MiB | 73,8 MiB |
+| **Todo Norix, memoria** | **93,7 MiB** | **123,9 MiB** |
+| panel, procesador | 0,5 % de un núcleo | 0,9 % de un núcleo |
+| Agent, procesador | 0,0 % de un núcleo | 0,3 % de un núcleo |
 
 | Medida | Resultado |
 |---|---:|
-| Binario del panel (incluye el panel web) | 36,6 MiB |
-| Binario del agent | 7,6 MiB |
-| Del despliegue al primer HTTP 200, mediana de 10 | 2,8 s |
-| API, listar 10 apps, p50 / p95 | 2,4 / 3,4 ms |
-| Peticiones fallidas a una app mientras se mata Norix 6 veces | 0 de 903 |
+| Binario del panel (incluye el panel web) | 37,9 MiB |
+| Binario del agent | 8,5 MiB |
+| Del despliegue al primer HTTP 200, mediana de 10 | 2,7 s |
+| API, listar 10 apps, p50 / p95 | 2,3 / 2,9 ms |
+| Peticiones fallidas a una app mientras se mata Norix 6 veces | 0 de 886 |
 
-Máquina: un servidor de la CI de GitHub con un AMD EPYC 7763 (4 núcleos, virtual), 15,6 GiB de memoria, Docker 29.4, el 2026-12-31, con todo lo de la 1.0.0. Antes de los sandboxes y de las funciones para equipos, el 2026-12-25 y en un AMD A9-9410 de 2016 con 2 núcleos, Norix usaba 96,7 MiB con 10 apps, y un despliegue tardaba 3,6 s.
+Máquina: un servidor de la CI de GitHub con un AMD EPYC 7763 (4 núcleos, virtual), 15,6 GiB de memoria, Docker 29.4, el 2027-01-01, con todo lo de la 1.0.0, también las micro-VM, y ningún sandbox en marcha. Antes de los sandboxes y de las funciones para equipos, el 2026-12-25 y en un AMD A9-9410 de 2016 con 2 núcleos, Norix usaba 96,7 MiB con 10 apps, y un despliegue tardaba 3,6 s.
 
 No se incluye la memoria de tus apps, del proxy Caddy ni de los builds. Un build puede usar mucho más que Norix: consulta [Límites de escala](./scale-limits.md).
 

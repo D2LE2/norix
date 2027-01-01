@@ -6,22 +6,22 @@ How much memory, processor and disk Norix needs, measured on a real machine (#43
 
 | Measure | No apps | 10 apps |
 |---|---:|---:|
-| Panel, memory | 34.6 MiB | 37.8 MiB |
-| Agent, memory | 8.4 MiB | 9.4 MiB |
-| PostgreSQL, memory | 47.6 MiB | 70.8 MiB |
-| **All of Norix, memory** | **90.6 MiB** | **118.0 MiB** |
-| Panel, processor | 0.4 % of a core | 0.7 % of a core |
-| Agent, processor | 0.1 % of a core | 0.1 % of a core |
+| Panel, memory | 36.5 MiB | 40.1 MiB |
+| Agent, memory | 9.0 MiB | 10.0 MiB |
+| PostgreSQL, memory | 48.2 MiB | 73.8 MiB |
+| **All of Norix, memory** | **93.7 MiB** | **123.9 MiB** |
+| Panel, processor | 0.5 % of a core | 0.9 % of a core |
+| Agent, processor | 0.0 % of a core | 0.3 % of a core |
 
 | Measure | Result |
 |---|---:|
-| Panel binary (includes the web panel) | 36.6 MiB |
-| Agent binary | 7.6 MiB |
-| From deploy to the first HTTP 200, median of 10 | 2.8 s |
-| API, list 10 apps, p50 / p95 | 2.4 / 3.4 ms |
-| Failed requests to an app while Norix is killed 6 times | 0 of 903 |
+| Panel binary (includes the web panel) | 37.9 MiB |
+| Agent binary | 8.5 MiB |
+| From deploy to the first HTTP 200, median of 10 | 2.7 s |
+| API, list 10 apps, p50 / p95 | 2.3 / 2.9 ms |
+| Failed requests to an app while Norix is killed 6 times | 0 of 886 |
 
-Machine: a CI runner of GitHub with an AMD EPYC 7763 (4 cores, virtual), 15.6 GiB of memory, Docker 29.4, on 2026-12-31, with everything of 1.0.0. Before the sandboxes and the functions for teams, on 2026-12-25 and on an AMD A9-9410 of 2016 with 2 cores, Norix used 96.7 MiB with 10 apps, and a deploy took 3.6 s.
+Machine: a CI runner of GitHub with an AMD EPYC 7763 (4 cores, virtual), 15.6 GiB of memory, Docker 29.4, on 2027-01-01, with everything of 1.0.0, also the micro-VMs, and no sandbox running. Before the sandboxes and the functions for teams, on 2026-12-25 and on an AMD A9-9410 of 2016 with 2 cores, Norix used 96.7 MiB with 10 apps, and a deploy took 3.6 s.
 
 The memory of your apps, of the Caddy proxy and of the builds is not included. A build can use much more than Norix: see [Scale limits](./scale-limits.md).
 
