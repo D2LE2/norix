@@ -4,6 +4,8 @@ Apps ya preparadas que despliegas con un clic. Cada una es una app normal de un 
 
 ## Catálogo
 
+Todas arrancan en amd64 y en arm64: la CI lo prueba cada noche.
+
 | Plantilla | Imagen | Escribes | Base de datos | Memoria máxima | Conviene saber |
 |---|---|---|---|---|---|
 | Actual Budget | `actualbudget/actual-server:26.12.0-alpine` | — | — | 512 MB | Añade un dominio con HTTPS antes de usarla. La primera vez que la abras, eliges una contraseña. |
