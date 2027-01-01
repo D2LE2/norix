@@ -76,6 +76,54 @@ func TestSandboxReviewOfTheRest(t *testing.T) {
 		must(db.EndSandboxTemplate(ctx, pools.app, org, made.ID, "", "no"))
 	})
 
+	t.Run("the build of an image asks its registry", func(t *testing.T) {
+		item := create("from-registry", "python")
+		exec(`UPDATE sandboxes SET template = 'image:debian:12' WHERE id = $1::uuid`, item.ID)
+		wanted, err := db.WantedSandboxes(ctx, pools.app, org, node)
+		must(err)
+		for _, it := range wanted {
+			if it.Pull != (it.ID == item.ID) {
+				t.Errorf("%s: pull %v", it.Image, it.Pull)
+			}
+		}
+		must(db.DestroySandbox(ctx, pools.app, org, item.ID))
+	})
+
+	t.Run("an owner sees all of what is asked", func(t *testing.T) {
+		_, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project, EgressMode: "deny", Approvals: true}, who)
+		must(err)
+		ask := db.SandboxAsk{ProjectID: project, Template: "python", EgressMode: "restricted"}
+		for i := range 100 {
+			ask.EgressAllow = append(ask.EgressAllow, fmt.Sprintf("a-long-name-of-a-server-%03d.example.com:443", i))
+		}
+		if db.CheckSandboxPolicy(ctx, pools.app, org, ask, who) == nil {
+			t.Fatal("the rule does not work")
+		}
+		found, err := db.ListSandboxApprovals(ctx, pools.app, org)
+		must(err)
+		if len(found) != 1 || !strings.Contains(found[0].Wants, ask.EgressAllow[99]) {
+			t.Errorf("the last address is not there: %+v", found)
+		}
+		_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project}, who)
+		must(err)
+	})
+
+	t.Run("one that waits is of nobody", func(t *testing.T) {
+		like, err := db.NormalizeSandbox(db.Sandbox{ProjectID: project, Name: "x", Template: "node", Isolation: "allow-container", MemoryMB: 64})
+		must(err)
+		must(db.SetSandboxPool(ctx, pools.app, org, like, "node", 1))
+		_, err = db.FillSandboxPools(ctx, pools.app, org, []string{node})
+		must(err)
+		waits := one(`UPDATE sandboxes SET state = 'running', ports = '[{"port": 80, "access": "public"}]' WHERE organization_id = $1::uuid AND prepared_for IS NOT NULL RETURNING id::text`, org)
+		if _, err := db.GetSandbox(ctx, pools.app, org, waits); !errors.Is(err, db.ErrSandboxNotFound) {
+			t.Errorf("somebody can use it: %v", err)
+		}
+		if given := create("given", "node"); given.ID != waits || len(given.Ports) != 0 {
+			t.Errorf("it came with something of before: %+v", given)
+		}
+		must(db.SetSandboxPool(ctx, pools.app, org, like, "node", 0))
+	})
+
 	t.Run("the good versions stay", func(t *testing.T) {
 		build := func(good bool) {
 			t.Helper()
