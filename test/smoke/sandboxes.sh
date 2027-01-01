@@ -128,7 +128,7 @@ start_cp() {
   # From an empty directory: the control plane reads the .env of the current one.
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
-    HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB=256 \
+    HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB="${PANEL_DISK_MB:-256}" \
     NORIX_PUBLIC_URL=https://panel.example.test NORIX_E2B=1 \
     NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
     NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
@@ -389,9 +389,12 @@ log "without the first panel: nothing is lost"
 
 # The demo (#418) and the templates to start with (#452), as their guides say, with the real internet.
 if [[ -n "${NORIX_SANDBOX_EXAMPLES:-}" ]]; then
-  kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
-  start_agent NORIX_SANDBOX_DNS=
-  until_is t sql "select sandbox_network and last_seen_at > now() - interval '5 seconds' from nodes where name='one'"
+  # With the disk of always: the small one was for the tests.
+  kill -9 "$AGENT_PID" "$CP2_PID"; wait "$AGENT_PID" "$CP2_PID" 2>/dev/null || true
+  PANEL_DISK_MB=5120 start_cp "$SECOND_PORT"
+  start_agent NORIX_SANDBOX_DNS= NORIX_SANDBOX_DISK_MBPS=0
+  until_is yes created
+  on_second kill --id both >/dev/null
   export NORIX_API="http://127.0.0.1:$SECOND_PORT" PYTHONPATH="$ROOT/sdk/python/src"
   python3 "$ROOT/examples/sandbox-agent-demo/agent.py" "$NORIX_SANDBOX_PROJECT" >"$WORK/demo" 2>&1 || fail "the demo: $(cat "$WORK/demo")"
   grep -q '1 failed' "$WORK/demo" && grep -q '1 passed' "$WORK/demo" && grep -q '"total": 5.0' "$WORK/demo" || fail "the demo: $(cat "$WORK/demo")"
