@@ -21,12 +21,13 @@ La v1.0.0 es la primera versión estable: el camino normal funciona y está prob
 | Ciclo de vida de las aplicaciones | Reiniciar Norix no toca los contenedores (#315). Los borrados terminan cuando el servidor lo confirma (#293). Un servidor que vuelve borra las copias viejas (#501) |
 | Seguridad (etapa 0) | Checklist completo (#319): RLS en todas las peticiones (#365), límites de inicio de sesión (#366), token de instalación (#368), releases firmados (#378, #540). **No hay auditoría externa** ([#476](https://github.com/D2LE2/norix/issues/476)) |
 | Sandboxes (beta) | En una micro-VM, en gVisor o en un contenedor, con las mismas pruebas de ataque en los tres ([modelo de amenazas](./threat-model-sandboxes.md)) |
+| Apps que se apagan sin visitas (beta) | Se encienden con la siguiente, en cualquier lenguaje, y está desactivado por defecto ([guía](./user/es/idle-apps.md), [medición](./user/es/footprint.md#apps-que-duermen-sin-visitas)) |
 | Pruebas en CI | Tres nodos (#312), actualización N-1 → N (#313), navegador real (#314), bases de datos (#511), instalación con dominios (#518), memoria y rendimiento (#542) |
 | Consumo | Control plane, agent y PostgreSQL con 10 aplicaciones: 124 MiB ([medición](./user/es/footprint.md)) |
 
 ### Qué falta para la v1.0.0
 
-Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform), y desde el 2026-12-31, lo de la 1.3.0 y la 1.4.0 (micro-VM, copias, plantillas, reglas y escala). Todo se usa desde el panel, la CLI y la API. En el panel solo faltan las reglas de un proyecto y las claves que pone el nodo, que se quedan en la CLI por decisión. Falta:
+Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform), y desde el 2026-12-31, lo de la 1.3.0 y la 1.4.0 (micro-VM, copias, plantillas, reglas y escala). También las apps que se apagan sin visitas, previstas para la 1.6.0. Todo se usa desde el panel, la CLI y la API. En el panel solo faltan las reglas de un proyecto y las claves que pone el nodo, que se quedan en la CLI por decisión. Falta:
 
 - Probar las micro-VM en un servidor de verdad con KVM: hasta ahora solo se han probado en CI. Y una revisión de seguridad de fuera ([#476](https://github.com/D2LE2/norix/issues/476)).
 - Probarla en servidores reales ([#595](https://github.com/D2LE2/norix/issues/595)) y con cuentas reales de GitHub y GitLab ([#327](https://github.com/D2LE2/norix/issues/327)).

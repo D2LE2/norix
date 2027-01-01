@@ -23,6 +23,7 @@
   ["variable-stores","beta","Shared variables","Variables compartidas"],
   ["external-secrets","limited","Secrets from Vault or AWS","Secretos de Vault o AWS"],
   ["workload-identity","limited","Enter a cloud without saved keys","Entrar en una nube sin claves guardadas"],
+  ["idle-apps","limited","Apps that stop without visits","Apps que se apagan sin visitas"],
   ["volumes","beta","Volumes","Volúmenes"],
   ["domains","limited","Domains","Dominios"],
   ["previews","beta","Previews","Previews"]]},
