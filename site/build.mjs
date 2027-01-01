@@ -31,7 +31,7 @@ const text = {
       ['database', 'A database that only your app can reach', 'PostgreSQL, MySQL, MariaDB or Redis on the private network of its environment, with a password of its own. Norix makes backups on a schedule, and checks one before it replaces your data. PostgreSQL can also have a live copy on another server.'],
     ],
     size: { h: 'Small, so the server is for your apps', p: 'Norix with its database and 10 apps running, on a virtual server with 4 cores.',
-      items: [['memory', '118 MiB', 'of memory for all of Norix: panel, agent and PostgreSQL. Our limit is 500.'], ['deploy', '2.8 s', 'from deploy to the first answer of the app'], ['requests', '0 of 903', 'requests lost while we killed Norix 6 times']], link: 'How we measure it' },
+      items: [['memory', '124 MiB', 'of memory for all of Norix: panel, agent and PostgreSQL. Our limit is 500.'], ['deploy', '2.7 s', 'from deploy to the first answer of the app'], ['requests', '0 of 886', 'requests lost while we killed Norix 6 times']], link: 'How we measure it' },
     state: { h: 'What is ready and what is not', p: '1.0.0 keeps its API stable until 2.0. Parts of it are still beta or experimental. Nobody outside the project has reviewed its security yet.',
       cols: [
         ['Checked on every change', ['Deploy an image', 'Several servers and copies of an app', 'Empty a server', 'Go back to an earlier release', 'Update an app without downtime', 'Update Norix without stopping your apps', 'Recover Norix on a new server from a backup', 'Roles, two-factor and sign-in limits']],
@@ -64,7 +64,7 @@ const text = {
       ['database', 'Una base de datos a la que solo llega tu app', 'PostgreSQL, MySQL, MariaDB o Redis en la red privada de su entorno, con su propia contraseña. Norix hace copias con un horario, y comprueba la copia antes de cambiar tus datos. PostgreSQL puede tener además una copia viva en otro servidor.'],
     ],
     size: { h: 'Pequeño, para que el servidor sea de tus apps', p: 'Norix con su base de datos y 10 apps en marcha, en un servidor virtual de 4 núcleos.',
-      items: [['memory', '118 MiB', 'de memoria para todo Norix: panel, agent y PostgreSQL. Nuestro límite es 500.'], ['deploy', '2,8 s', 'desde el despliegue hasta la primera respuesta de la app'], ['requests', '0 de 903', 'peticiones perdidas mientras matábamos Norix 6 veces']], link: 'Cómo lo medimos' },
+      items: [['memory', '124 MiB', 'de memoria para todo Norix: panel, agent y PostgreSQL. Nuestro límite es 500.'], ['deploy', '2.7 s', 'desde el despliegue hasta la primera respuesta de la app'], ['requests', '0 de 886', 'peticiones perdidas mientras matábamos Norix 6 veces']], link: 'Cómo lo medimos' },
     state: { h: 'Qué está listo y qué no', p: 'La 1.0.0 mantiene su API estable hasta la 2.0. Algunas partes siguen en beta o son experimentales. Nadie de fuera del proyecto ha revisado todavía su seguridad.',
       cols: [
         ['Comprobado en cada cambio', ['Desplegar una imagen', 'Varios servidores y copias de una app', 'Vaciar un servidor', 'Volver a una versión anterior', 'Actualizar una app sin corte', 'Actualizar Norix sin parar tus apps', 'Recuperar Norix en un servidor nuevo desde una copia', 'Roles, segundo factor y límite de intentos']],
