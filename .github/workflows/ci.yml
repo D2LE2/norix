@@ -858,6 +858,10 @@ jobs:
         if: always()
         run: ./test/smoke/identity.sh
 
+      - name: Apps that sleep without visits and wake up with the next one (#725)
+        if: always()
+        run: ./test/smoke/idle-apps.sh
+
       - name: A replica of PostgreSQL on another server, with the first one killed
         if: always()
         run: ./test/smoke/postgres-replica.sh
