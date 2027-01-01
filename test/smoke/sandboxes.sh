@@ -332,7 +332,9 @@ if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
   log "a program in the background goes on without the agent"
   # As when the server starts again: the hypervisor is gone.
   systemctl kill -s KILL "norix-vm-$ID"
+  ! cli exec --id stays -- true >"$WORK/ended" 2>&1 && ! grep -q 'os error' "$WORK/ended" || fail "a command without its micro-VM: $(cat "$WORK/ended")"
   until_is kept run 'cat /root/file'
+  [[ "$(sql "select count(*) from sandbox_events where sandbox_id='$ID' and kind='creating' and detail like 'its micro-VM ended by itself%'")" == 1 ]] || fail "nobody knows that it ended: $(sql "select kind, detail from sandbox_events where sandbox_id='$ID'")"
   log "a micro-VM that was lost starts again with its files"
   # The agent ends in the middle of something (#794): nothing stays frozen, or half done.
   run 'head -c 80000000 /dev/urandom >/root/large; echo before >/root/state; sync' >/dev/null

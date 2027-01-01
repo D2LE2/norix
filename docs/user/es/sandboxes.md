@@ -118,6 +118,7 @@ stateDiagram-v2
 |---|---|
 | El agent del nodo arranca de nuevo | Los sandboxes siguen, y él los encuentra. En una micro-VM siguen también los programas en segundo plano y las terminales con nombre |
 | El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no. Si se fue la luz, puede perderse lo escrito en los últimos segundos, como en cualquier ordenador |
+| Una micro-VM se para sola | Arranca otra vez con sus archivos, y su actividad dice por qué. Sus programas no. Hasta entonces, un comando espera o dice que no responde |
 | El panel arranca de nuevo | En los sandboxes no cambia nada |
 | El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
 | El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes o un agente de programación esperan a su nodo. Uno que salió de una copia o de una plantilla empieza otra vez desde ella, cuando otro nodo la tiene. El nodo viejo elimina su copia cuando vuelve |

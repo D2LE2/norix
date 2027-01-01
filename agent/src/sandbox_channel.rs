@@ -399,6 +399,7 @@ async fn serve(
                 let (sandboxes, terminals) = (Arc::clone(sandboxes), Arc::clone(terminals));
                 let docker = docker.clone();
                 tokio::spawn(async move {
+                    let sandbox = operation.sandbox.clone();
                     let done = if operation.op == "programs" {
                         let list = terminals.list(&sandboxes, &docker, &operation.sandbox);
                         match list.await {
@@ -425,6 +426,9 @@ async fn serve(
                     let outcome = done.unwrap_or_else(Outcome::failed);
                     let body = serde_json::to_vec(&outcome).unwrap_or_default();
                     let _ = output.wire.send(RESULT, id, &body).await;
+                    if outcome.code == -1 || outcome.code == 137 {
+                        sandboxes.look_again(&sandbox).await;
+                    }
                 });
             }
             DATA if body.len() > 1 => {

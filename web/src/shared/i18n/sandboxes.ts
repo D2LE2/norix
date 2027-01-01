@@ -4,6 +4,10 @@ import { en } from './modules/sandboxes'
 // internal/db/sandbox*.go, internal/api/sandbox*.go and agent/src/sandbox*.rs.
 addTexts(en, [
   [/^it used all of its memory$/, 'error.sandbox.noMemory'],
+  [/^its micro-VM used more memory than it can/, 'error.sandbox.vmMemory'],
+  [/^its micro-VM ended by itself/, 'error.sandbox.vmEnded'],
+  [/^the server started again, and the sandbox too/, 'error.sandbox.serverAgain'],
+  [/^the micro-VM does not answer/, 'error.sandbox.vmSilent'],
   [/^it wrote more than its disk$/, 'error.sandbox.noDisk'],
   [/^it has too many files to measure/, 'error.sandbox.tooManyFiles'],
   [/^its container is not on the node/, 'error.sandbox.noContainer'],

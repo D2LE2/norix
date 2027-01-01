@@ -369,6 +369,14 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 // ReportSandbox saves what a node says of one of its sandboxes. A report of a start before the last one does not
 // count, and one that the state does not expect changes nothing.
 func ReportSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID, sandboxID string, generation int64, state, message string) error {
+	if state == SandboxRestarting {
+		return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+			// With another generation, what the node said before of this one does not count, and it is not a new one.
+			_, err := tx.Exec(ctx, `UPDATE sandboxes SET state = 'creating', state_message = $4, pool_ready = FALSE, generation = generation + 1, updated_at = NOW()
+				WHERE id::text = $1 AND node_id = $2::uuid AND generation = $3 AND state = 'running'`, sandboxID, nodeID, generation, truncateText(message, 500))
+			return err
+		})
+	}
 	if !slices.Contains([]string{SandboxRunning, SandboxPaused, SandboxStopped, SandboxFailed}, state) {
 		return nil
 	}
