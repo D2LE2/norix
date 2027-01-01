@@ -64,6 +64,7 @@ Norix does not create MongoDB databases. You can run one as an app or in a [Comp
 Open the database → **Backups** → **Back up now**. The page shows when it ends, its size, or why it failed.
 
 - The agent makes the backup on the server of the database, with the tool of each engine (`pg_dump`, `mysqldump`, `mariadb-dump`, `redis-cli --rdb`).
+- A backup has the data of the database, and not the users that you or an app create in PostgreSQL, MySQL or MariaDB. In the same server they are still there after a restore. In a new one, create them again, or use the user that Norix gives.
 - The file counts as a backup only after a check. PostgreSQL reads all of it, Redis checks its checksum, and for MySQL and MariaDB Norix looks for the line that `mysqldump` writes at the end.
 - The files are in `db-backups/` inside the working directory of the agent (`NORIX_AGENT_WORKDIR`), and only the user of the agent can read them. **A file on the same server does not protect you if you lose the server**, so [save them outside too](./ops.md#where-they-are-saved).
 

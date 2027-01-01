@@ -64,6 +64,7 @@ Norix no crea bases de datos MongoDB. Puedes ejecutar una como app o en un [stac
 Abre la base de datos → **Copias** → **Hacer una copia ahora**. La página muestra cuándo termina, cuánto ocupa o por qué ha fallado.
 
 - El agent hace la copia en el servidor de la base de datos, con la herramienta de cada motor (`pg_dump`, `mysqldump`, `mariadb-dump`, `redis-cli --rdb`).
+- Una copia tiene los datos de la base de datos, y no los usuarios que tú o una app creéis en PostgreSQL, MySQL o MariaDB. En el mismo servidor siguen ahí después de restaurar. En uno nuevo, créalos otra vez, o usa el usuario que da Norix.
 - El fichero cuenta como copia solo después de comprobarlo. PostgreSQL lo lee entero, Redis comprueba su suma de control y en MySQL y MariaDB Norix busca la línea que `mysqldump` escribe al final.
 - Los ficheros están en `db-backups/`, dentro del directorio de trabajo del agent (`NORIX_AGENT_WORKDIR`), y solo puede leerlos el usuario del agent. **Un fichero en el mismo servidor no te protege si pierdes el servidor**, así que [guárdalas también fuera](./ops.md#dónde-se-guardan).
 

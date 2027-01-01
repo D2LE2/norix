@@ -34,6 +34,15 @@ Apps ya preparadas que despliegas con un clic. Cada una es una app normal de un 
 
 Si una plantilla tiene **base de datos**, Norix la crea también, en el mismo servidor y con copias diarias. Se llama como la app, con `-db` al final. Al borrar la app, la base de datos se queda.
 
+### Qué vuelve de una copia
+
+Cada noche, una prueba de Norix escribe algo en cada servicio con su propia página o su API, hace una copia, borra sus volúmenes y su base de datos, los restaura y lo vuelve a leer (#798).
+
+- **Qué vuelve:** todo lo de sus [volúmenes](./volumes.md#copias) y lo de su [base de datos](./databases.md#copias). Restaura las dos partes con la app parada, y arráncala después. Es mejor que nadie use la app entre la copia de su base de datos y la de sus archivos, porque son dos copias.
+- **Las variables de la app se quedan en Norix**, y algunos servicios no pueden leer sus datos sin ellas: por ejemplo, la clave de n8n o la de Metabase. Si creas la app otra vez en otro sitio, cópialas también.
+- **Qué no vuelve:** las colas de RabbitMQ, que no tiene volumen, y lo que pongas en un contenedor fuera de sus volúmenes.
+- **Qué comprueba la prueba como archivo, y no con el servicio:** las películas de Jellyfin y su caché, las extensiones de FreshRSS y los archivos de Flowise. Esos servicios no tienen forma de escribir ahí sin un navegador u otros archivos.
+
 El catálogo es corto a propósito: cada plantilla arranca en las pruebas de Norix con esa versión. Los nombres y las marcas son de sus proyectos. Para otras, usa una [imagen o un archivo Compose](./compose-stacks.md).
 
 Para Redis usa [Bases de datos](./databases.md): tiene contraseña y un puerto privado.
@@ -73,4 +82,10 @@ La imagen debe arrancar sin argumentos. Comprueba que todas las plantillas arran
 
 ```bash
 cd control-plane && NORIX_TEST_TEMPLATES=1 go test ./internal/apptemplates -run TestEveryTemplateStarts -v -timeout 40m
+```
+
+Di también cómo se escriben y se leen sus datos, en `backup_services_test.go`: sin eso, la CI falla. Después comprueba que vuelve de una copia:
+
+```bash
+SERVICES=ghost test/smoke/catalog-backups.sh
 ```

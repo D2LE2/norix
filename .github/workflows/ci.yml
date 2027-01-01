@@ -801,7 +801,7 @@ jobs:
     name: Logs, secrets, audit, identity and replica with real programs
     runs-on: ubuntu-latest
     needs: validate-protos
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       NORIX_CP_BIN: ${{ github.workspace }}/test/multinode/bin/norix-control-plane
       NORIX_AGENT_BIN: ${{ github.workspace }}/test/multinode/bin/norix-agent
@@ -866,7 +866,7 @@ jobs:
         if: always()
         run: ./test/smoke/postgres-replica.sh
 
-      # All of them start each night. Here, only the ones that this change touches.
+      # All of them start, and come back from a backup (#798), each night. Here, only the ones that this change touches.
       - name: Services of the catalog that changed (#329)
         if: always() && github.event_name == 'pull_request'
         working-directory: control-plane
@@ -877,6 +877,7 @@ jobs:
           git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
           changed="$(git diff --name-only --diff-filter=d FETCH_HEAD -- internal/apptemplates/templates | xargs -r -n1 basename -s .yaml | paste -sd'|')"
           [[ -z "$changed" ]] || go test ./internal/apptemplates -run "TestEveryTemplateStarts/^(${changed})\$" -v -timeout 40m
+          [[ -z "$changed" ]] || SERVICES="$changed" ../test/smoke/catalog-backups.sh
 
   multinode-e2e:
     name: Multi-node E2E (#37)

@@ -34,6 +34,15 @@ Ready-made apps that you deploy with one click. Each one is a normal app of a pr
 
 If a template has a **database**, Norix creates it too, on the same server and with daily backups. It is called like the app, with `-db` at the end. When you delete the app, the database stays.
 
+### What comes back from a backup
+
+Every night, a test of Norix writes something in each service with its own page or API, backs it up, deletes its volumes and its database, restores them, and reads it again (#798).
+
+- **What comes back:** everything in its [volumes](./volumes.md#backups) and in its [database](./databases.md#backups). Restore both, with the app stopped, and start it after. Nobody should use the app between the backup of its database and the one of its files: they are two backups.
+- **The variables of the app stay in Norix**, and some services cannot read their data without them: the key of n8n or Metabase, for example. If you make the app again in another place, copy them too.
+- **What does not come back:** the queues of RabbitMQ, which has no volume, and what you put in a container outside of its volumes.
+- **What the test checks as a file, and not with the service:** the films of Jellyfin and its cache, the extensions of FreshRSS and the files of Flowise. Those services have no way to write there without a browser or other files.
+
 The catalog is short on purpose: each template starts in the tests of Norix with that version. The names and brands belong to their projects. For other apps, use an [image or a Compose file](./compose-stacks.md).
 
 For Redis, use [Databases](./databases.md): it has a password and a private port.
@@ -73,4 +82,10 @@ The image must start without extra arguments. Check that every template starts:
 
 ```bash
 cd control-plane && NORIX_TEST_TEMPLATES=1 go test ./internal/apptemplates -run TestEveryTemplateStarts -v -timeout 40m
+```
+
+Say also how to write and read its data, in `backup_services_test.go`: without it, CI fails. Then check that it comes back from a backup:
+
+```bash
+SERVICES=ghost test/smoke/catalog-backups.sh
 ```
