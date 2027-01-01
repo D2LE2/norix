@@ -25,7 +25,7 @@ class App(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.end_headers()
-        for n in range(int(self.path[5:]) if self.path.startswith("/slow") else 0):
+        for n in range(int(self.path[6:]) if self.path.startswith("/slow/") else 0):
             self.wfile.write(b"%d\n" % n)
             self.wfile.flush()
             time.sleep(1)
