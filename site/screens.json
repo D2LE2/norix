@@ -12,7 +12,7 @@
   ["app-deployments","Deployments","Despliegues","Go back to an earlier version.","Vuelve a una versión anterior."],
   ["app-logs","Log","Registro","What the app writes, live.","Lo que escribe la app, en directo."],
   ["app-backups","Backups of the volumes","Copias de los volúmenes","The files of an app: when they are saved, where, and restore.","Los archivos de una app: cuándo se guardan, dónde, y cómo recuperarlos."],
-  ["app-settings","Settings","Ajustes","Image, replicas, memory and health check.","Imagen, réplicas, memoria y cómo se comprueba que funciona."],
+  ["app-settings","Settings","Ajustes","Image, replicas, memory and health check, and whether it stops when nobody visits it.","Imagen, réplicas, memoria y cómo se comprueba que funciona, y si se apaga cuando nadie la visita."],
   ["job","Scheduled job","Tarea programada","A command that runs at a time and ends, with what each run wrote.","Un comando que se ejecuta a una hora y termina, con lo que escribió cada vez."],
   ["services","Services","Servicios","Known apps, ready to deploy.","Apps conocidas, listas para desplegar."]]},
  {"en":"Nodes and network","es":"Nodos y red","items":[
