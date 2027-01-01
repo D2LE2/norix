@@ -663,6 +663,7 @@ func (service AgentService) ReportObserved(ctx context.Context, request *paasv1.
 			LogLines:           item.GetLogLines(),
 			Ready:              item.GetReady(),
 			ProbeStatusJSON:    item.GetProbeStatusJson(),
+			Idle:               observedIdle(item.GetIdle()),
 		})
 	}
 	if err := db.ApplyObservedWorkloads(ctx, service.pool, node.OrganizationID, node.ID, observed); err != nil {
@@ -776,6 +777,7 @@ func capabilitiesFromProto(input *paasv1.NodeCapabilities) db.NodeCapabilities {
 		KVMLevel:         kvm,
 		Hostname:         strings.TrimSpace(input.GetHostname()),
 		AgentVersion:     strings.TrimSpace(input.GetAgentVersion()),
+		IdleApps:         input.GetIdleApps(),
 	}
 }
 
@@ -960,6 +962,7 @@ func desiredWorkloadToProto(item db.DesiredWorkload) *paasv1.DesiredWorkload {
 		ProbeSpecJson:    item.ProbeSpecJSON,
 		VolumeMountsJson: item.VolumeMountsJSON, VolumePendingOpJson: item.VolumePendingOpJSON,
 		WorkloadId: item.WorkloadID, KeepContainer: item.KeepContainer, Identity: item.Identity,
+		IdleSeconds: item.IdleSeconds, Wake: item.Wake,
 	}
 }
 

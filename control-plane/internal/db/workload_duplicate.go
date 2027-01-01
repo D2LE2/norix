@@ -47,7 +47,7 @@ func DuplicateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 			return err
 		}
 		for _, sql := range []string{
-			`UPDATE workloads w SET update_strategy = s.update_strategy, max_surge = s.max_surge, max_unavailable = s.max_unavailable,
+			`UPDATE workloads w SET update_strategy = s.update_strategy, max_surge = s.max_surge, max_unavailable = s.max_unavailable, idle_seconds = s.idle_seconds,
 				isolation_mode = s.isolation_mode, execution_runtime = s.execution_runtime
 			 FROM workloads s WHERE s.id = $1::uuid AND w.id = $2::uuid`,
 			// Without its limit, the copy would reach places that the first one cannot.
