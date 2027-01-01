@@ -10,8 +10,9 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 - Each environment has its own names, databases and private network.
 - Private Git repositories, scheduled jobs, automatic backups of databases and volumes, invitations and AI assistants, all from the panel.
 - Accounts of GitHub, GitLab and Gitea. The ones of GitHub and GitLab are not tried yet with real accounts.
-- **Sandboxes** for the code of AI agents on your own servers, in a micro-VM or isolated with gVisor, with a terminal, files and a coding agent in the panel. From the CLI, the API and the SDKs, also copies, templates, pause, fork, volumes and rules (beta).
+- **Sandboxes** for the code of AI agents on your own servers, in a micro-VM or isolated with gVisor, with a terminal, files, copies, templates, pause, volumes, rules and a coding agent in the panel. Also from the CLI, the API and the SDKs (beta).
 - For teams: the logs and the audit log outside of Norix, secrets from Vault or AWS, and apps that enter a cloud without a saved key. In beta.
+- Apps that stop when nobody visits them, and start with the next visit, in any language. It is off until you turn it on (beta).
 - A live replica of a PostgreSQL database on another server (beta), MariaDB, 25 services with their database, and a Terraform provider that manages all of it.
 - Norix warns before the disk of a node is full, and shows which images can be removed.
 - **Security:** single sign-on only accepts an email that the provider answers for, the internet limits of an app and the limits of an access token now work, and the secret of an SSO provider is encrypted.
