@@ -396,9 +396,14 @@ async fn real_containers_sleep_and_wake_up() {
     start(&runtime, &dir).await;
     let doors = doors().unwrap();
     let id = format!("{:032x}", 0x725_0000_u128 + u128::from(std::process::id()));
-    let free = || {
-        let free = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
-        i32::from(free.local_addr().unwrap().port())
+    let mut ports = 20000 + (std::process::id() % 5000) as u16..29000;
+    let mut free = || {
+        let free = |port| std::net::TcpListener::bind(("0.0.0.0", port)).is_ok();
+        i32::from(
+            ports
+                .find(|port| free(*port) && free(*port + 9000))
+                .unwrap(),
+        )
     };
     let mut app = DesiredWorkload {
         id: id.clone(),
@@ -488,6 +493,12 @@ async fn real_containers_sleep_and_wake_up() {
     );
     let report = doors.report(app.host_port).unwrap();
     assert_eq!((report.state.as_str(), report.wakes_today), ("awake", 1));
+
+    // As when Docker starts again: a port that changes can be the one of another app.
+    let inner = doors.inner(app.host_port).unwrap();
+    assert_eq!(i32::from(inner), app.host_port + 9000);
+    docker(&format!("restart -t 1 {}", up()));
+    assert!(docker(&format!("port {} 80", up())).ends_with(&format!(":{inner}")));
 
     asleep(app.clone()).await;
     app.surge_host_port = free();

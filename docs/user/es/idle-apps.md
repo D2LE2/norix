@@ -70,6 +70,7 @@ Con la opción activa, Norix también rechaza un volumen o más réplicas, y el 
 ## Qué conviene saber
 
 - El tráfico de estas apps pasa por el agent. Cuando el agent se reinicia, como al actualizarlo, se cortan sus conexiones abiertas, y las nuevas esperan alrededor de un segundo.
+- La app recibe sus visitas desde el propio servidor. Detrás de Caddy no cambia nada: la dirección del visitante está en `X-Forwarded-For`. Quien entra por el puerto de la app, y no por su dominio, no aparece con su dirección.
 - **Con un cortafuegos como `ufw`**, el puerto de la app necesita una regla para llegar desde fuera: los puertos de Docker se saltan el cortafuegos, y este no. Un dominio funciona sin ella.
 - Otra app que la llame por el nombre de su contenedor no la despierta. Usa su dominio.
 - Cualquiera que llegue a la app puede despertarla. Nunca cuesta más que la app siempre en marcha, porque sus límites son los mismos. Cada app admite hasta 4.096 conexiones a la vez, y todas juntas 8.192 en un nodo.
