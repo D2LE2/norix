@@ -54,6 +54,7 @@ pub async fn reconcile_one(workdir: &Path, desired: &DesiredWorkload) -> Observe
             log_lines: vec!["microvm stopped".into()],
             ready: true,
             probe_status_json: "{}".into(),
+            idle: None,
         };
     }
 
@@ -160,6 +161,7 @@ fn run_guest(
             log_lines: logs,
             ready: true,
             probe_status_json: "{}".into(),
+            idle: None,
         };
     }
 
@@ -245,6 +247,7 @@ fn running(
         log_lines: logs,
         ready: true,
         probe_status_json: "{}".into(),
+        idle: None,
     }
 }
 
@@ -789,6 +792,7 @@ fn failed(desired: &DesiredWorkload, message: String, mut logs: Vec<String>) -> 
         log_lines: logs,
         ready: false,
         probe_status_json: "{}".into(),
+        idle: None,
     }
 }
 

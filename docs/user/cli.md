@@ -71,6 +71,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix secrets ls\|vault\|aws\|check\|redeploy\|delete` | Connects Vault, OpenBao or AWS Secrets Manager, so a variable says where a secret is. See [Secrets from Vault or AWS](./external-secrets.md). |
 | `norix audit ls\|add\|on\|off\|delete` | Sends the audit log to a SIEM or a bucket as it is written, and says what waits. See [Send the audit log to another system](./audit-export.md). |
 | `norix identity show\|on\|off\|rotate` | Gives an app a token to enter AWS, Google Cloud or Vault without a saved key. See [Enter a cloud without saved keys](./workload-identity.md). |
+| `norix idle on\|off\|wake --workload-id <id>` | Stops an app when nobody visits it, `--after 15m`, and wakes it with the next visit. See [Apps that stop without visits](./idle-apps.md). |
 | `norix volume ls\|backup\|restore\|schedule\|delete-backup --workload-id <id>` | Backs up the volumes of an app, automatically too, and restores them. See [Volumes](./volumes.md#backups). |
 | `norix releases --workload-id <id> [--limit 20]` | Lists the release history of an app. |
 | `norix rollback --workload-id <id> [--release-id <id> \| --previous <n>]` | Rolls back to a specific release, or to the n-th previous release (`--previous` defaults to `1`). |

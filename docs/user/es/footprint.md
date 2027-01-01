@@ -48,6 +48,23 @@ Los [límites de escala](./scale-limits.md) que soporta Norix, con nodos simulad
 
 Máquina: Intel Xeon a 2,1 GHz, 4 núcleos, virtual, el 2026-12-31. El código tenía todo lo de la 1.0.0, pero las aplicaciones simuladas no usan las funciones nuevas. El 2026-12-29, antes de esas funciones y en otra máquina a 2,3 GHz, el panel usaba 62,8 MiB y PostgreSQL 229,4 MiB como máximo. El tiempo es el de la API, sin la red ni el navegador. [Cómo repetirlo](./load-tests.md#100-apps-y-32-nodos).
 
+## Apps que duermen sin visitas
+
+Una app que nadie visita [puede apagarse, y encenderse con la siguiente visita](./idle-apps.md) (#362). 20 apps iguales, y una visita a cada una cuando todas dormían:
+
+| Apps | Memoria de las 20, en marcha | Memoria de las 20, dormidas | Primera visita, p50 / p95 | La siguiente, p50 |
+|---|---:|---:|---:|---:|
+| `nginx:alpine` | 99 MiB | 0 | 214 / 243 ms | 1 ms |
+| Un servidor pequeño en Node 24 | 231 MiB | 0 | 365 / 385 ms | 1 ms |
+
+El agent pasó de 9,2 MiB, sin apps, a 13,2 MiB con 40 dormidas. Los contenedores siguen en el disco. El tiempo es el de quien visita desde el mismo servidor, sin dominio: el dominio, la red y tu app añaden el suyo. Estas dos apps están listas al momento. Una que tarda 5 segundos en arrancar hace esperar 5 segundos más a su primera visita.
+
+Máquina: un runner de CI de GitHub con un AMD EPYC 7763 (4 núcleos, virtual), 15,6 GiB de memoria, Docker 29.4, el 2027-01-01. Con 20 visitas, el p95 es la segunda más lenta. No se midió ninguna app en una micro-VM, porque no pueden dormir. Para repetirlo, en una máquina con Docker, Go, Rust y los puertos 80 y 443 libres:
+
+```bash
+MEASURE=20 test/smoke/idle-apps.sh
+```
+
 ## Memoria mientras alguien inicia sesión
 
 Para comprobar una contraseña, Norix usa 64 MiB durante menos de un segundo. Así es difícil adivinar las contraseñas aunque alguien robe la base de datos. Norix comprueba como máximo dos contraseñas a la vez y devuelve la memoria al terminar, así que en ese momento el panel necesita hasta 128 MiB más.

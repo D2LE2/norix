@@ -37,6 +37,10 @@ export function AppVolumes({ app, base, busy, canDeploy, error, save, onChanged 
     setWrong('')
     try {
       const volumeMounts = volumeRowsToMounts(rows, t('volumes.incomplete'))
+      if (app.idle?.seconds && volumeMounts.length) {
+        setWrong(t('idle.noVolume'))
+        return
+      }
       void save({ volumeMounts }, wantsDeploy(event.nativeEvent))
     } catch (cause) {
       setWrong(apiError(cause))

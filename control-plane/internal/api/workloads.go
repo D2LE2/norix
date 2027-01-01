@@ -283,9 +283,15 @@ func (service WorkloadService) ListWorkloads(ctx context.Context, request *paasv
 	if err != nil {
 		return nil, internalError("list workloads", err)
 	}
+	idle, err := db.ListWorkloadIdle(ctx, service.pool, identity.OrganizationID, request.GetProjectId())
+	if err != nil {
+		return nil, internalError("list the apps that stop without visits", err)
+	}
 	result := make([]*paasv1.Workload, 0, len(stored))
 	for _, workload := range stored {
-		result = append(result, workloadToProto(workload))
+		item := workloadToProto(workload)
+		addIdle(item, idle[workload.ID])
+		result = append(result, item)
 	}
 	return &paasv1.ListWorkloadsResponse{Workloads: result}, nil
 }
@@ -350,6 +356,9 @@ func (service WorkloadService) UpdateWorkload(ctx context.Context, request *paas
 	if err != nil {
 		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "NORIX_BUILD_SECRETS_KEY") || errors.Is(err, db.ErrPreferredNodeNotFound) {
 			return nil, invalidArgument(err.Error())
+		}
+		if errors.Is(err, db.ErrIdle) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 		}
 		if mapped := placementFailedPrecondition(err); mapped != nil {
 			return nil, mapped

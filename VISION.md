@@ -95,7 +95,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Apps in a micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest runs the program of the image (#342), without the variables of the app and with a network that you connect by hand |
 | SDK of E2B with Norix | Experimental, off by default | [A part of its protocol](docs/user/e2b-compat.md), with `NORIX_E2B=1`. In CI with the published packages |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
-| Apps that stop without visits | Planned | [ADR-008](docs/adr/ADR-008-idle-apps.md) · [#355](https://github.com/D2LE2/norix/issues/355) |
+| Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
 
 ## 4. How we compare (Nov 2026)
 

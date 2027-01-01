@@ -30,6 +30,7 @@ Hemos probado Claude Code. Los otros dos siguen su documentación.
 | `norix_create` | Crear una app desde una imagen | No |
 | `norix_rollback` | Volver a la versión anterior | No |
 | `norix_scale` | Cambiar las réplicas | No |
+| `norix_idle` | Apagar una app [cuando nadie la visita](./idle-apps.md), o dejarla siempre en marcha | No |
 | `norix_sandboxes` | Los [sandboxes](./sandboxes.md) y cómo están | Sí |
 | `norix_sandbox_create`, `norix_sandbox_delete` | Crear un sandbox, sin internet si no permites una dirección, y borrarlo | No |
 | `norix_sandbox_run` | Ejecutar un comando en un sandbox | No |

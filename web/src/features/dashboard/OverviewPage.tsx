@@ -212,6 +212,7 @@ function Nodes({ nodes }: { nodes: Node[] }) {
 const REASONS: Record<string, MessageKey> = {
   app: 'home.need.app',
   unready: 'home.need.unready',
+  asleep: 'home.need.asleep',
   compose: 'home.need.compose',
   compose_part: 'home.need.composePart',
   domain: 'home.need.domain',
@@ -227,7 +228,7 @@ const REASONS: Record<string, MessageKey> = {
 function Attention({ items, more }: { items: Home['attention']; more: boolean }) {
   const { t, apiError } = useLocale()
   const path = (item: Home['attention'][number]) => {
-    if (item.kind === 'app' || item.kind === 'unready') return `/projects/${item.project_id}/workloads/${item.id}`
+    if (item.kind === 'app' || item.kind === 'unready' || item.kind === 'asleep') return `/projects/${item.project_id}/workloads/${item.id}`
     if (item.kind === 'compose' || item.kind === 'compose_part') return `/projects/${item.project_id}/compose/${item.id}`
     if (item.kind === 'job') return `/projects/${item.project_id}/jobs/${item.id}`
     if (item.kind === 'domain') return `/domains/${item.id}`
@@ -255,7 +256,7 @@ function Attention({ items, more }: { items: Home['attention']; more: boolean })
               </span>
               <Button asChild variant="outline" size="sm">
                 <Link to={path(item)} aria-label={t('home.need.openName', { name })}>
-                  {t('home.need.open')}
+                  {t(item.kind === 'asleep' ? 'home.need.fix' : 'home.need.open')}
                 </Link>
               </Button>
             </li>

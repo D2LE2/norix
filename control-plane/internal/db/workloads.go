@@ -430,6 +430,9 @@ func UpdateWorkload(ctx context.Context, pool *pgxpool.Pool, tenantID string, wo
 	if err := checkSharedName(ctx, tx, projectID, environmentID, workload.ID, workload.Name); err != nil {
 		return Workload{}, err
 	}
+	if err := idleAllows(ctx, tx, workload); err != nil {
+		return Workload{}, err
+	}
 	var affinityOut, antiOut string
 	var probeOut, mountsOut string
 	err = tx.QueryRow(ctx, `
