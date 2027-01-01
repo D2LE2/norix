@@ -29,6 +29,11 @@ fail() {
   echo "error: $*" >&2
   journalctl -u 'norix-vm-*' -n 60 --no-pager >&2 2>/dev/null || true
   for name in cp agent; do echo "--- $name log" >&2; tail -30 "$WORK/$name.log" >&2 || true; done
+  # What failed can be minutes before the end.
+  echo "--- warnings of the agent" >&2; grep -aE 'WARN|ERROR' "$WORK/agent.log" 2>/dev/null | tail -80 >&2 || true
+  echo "--- micro-VMs that ended by themselves, and memory" >&2
+  journalctl -u 'norix-vm-*' --no-pager 2>/dev/null | grep -a 'Main process exited' | grep -av 'status=9/KILL' | tail -20 >&2 || true
+  journalctl -k --no-pager 2>/dev/null | grep -aiE 'out of memory|oom-kill' | tail -10 >&2 || true
   exit 1
 }
 # The micro-VMs of this agent: one folder for each one.
