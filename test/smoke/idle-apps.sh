@@ -142,6 +142,7 @@ eventually 60 says "$web" .idle.state awake
 log "stopped by a person: a visit does not start it"
 rpc WorkloadService/StopWorkload "{\"workloadId\":\"$web\"}" >/dev/null
 eventually 60 says "$web" .status stopped
+eventually 60 gone # The agent was waiting for the panel.
 curl -sS -m 5 "http://127.0.0.1:$port/" >/dev/null 2>&1 && fail "somebody answers"
 sleep 3
 runs "$web" && fail "a visit started it"
