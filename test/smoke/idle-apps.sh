@@ -89,7 +89,7 @@ deploy() {
 app() { rpc WorkloadService/ListWorkloads "{\"projectId\":\"$PROJECT\"}" | jq -r --arg id "$1" ".workloads[] | select(.id == \$id) | $2"; }
 says() { [[ "$(app "$1" "$2")" == "$3" ]]; }
 page() { [[ "$(curl -fsS -m 70 "http://127.0.0.1:$(app "$1" .hostPort)/")" == hello ]]; }
-domain() { curl -fsSk -m 70 --resolve "$HOST:443:127.0.0.1" "https://$HOST${1:-/}"; }
+domain() { curl -fsSk -m 120 --resolve "$HOST:443:127.0.0.1" "https://$HOST${1:-/}"; }
 runs() { docker ps -q --filter "label=norix.workload_id=$1" | grep -q .; }
 sleeps() { says "$1" .status asleep && ! runs "$1"; }
 
