@@ -150,6 +150,8 @@ func TestIdleApps(t *testing.T) {
 	if home := home(); len(home.Attention) != 1 || home.Attention[0].Kind != "asleep" || home.Projects[0].Failing != 1 || home.Projects[0].Running != 0 {
 		t.Fatalf("home = %+v", home)
 	}
+	report(&db.ObservedIdle{State: "failed", Since: 1 << 62}) // No date is that late.
+	home()
 	var notices int
 	f.must(f.system.QueryRow(f.ctx, `SELECT COUNT(*) FROM notification_outbox WHERE organization_id = $1::uuid AND event_kind = 'wake.failed'`, f.org).Scan(&notices))
 	if notices != 1 {

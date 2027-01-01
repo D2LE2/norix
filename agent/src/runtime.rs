@@ -639,8 +639,13 @@ impl<R: CommandRunner> Runtime<R> {
         let doors = crate::idle::doors()?;
         let current = containers.main.first_mut().filter(|one| one.door)?;
         let phase = doors.phase(current.host_port)?;
-        // It woke up after the scan.
-        let late = phase == Phase::Awake && current.observed.state == ContainerState::Stopped;
+        // It woke up after the scan, or it fell.
+        let late = phase == Phase::Awake
+            && current.observed.state == ContainerState::Stopped
+            && (self
+                .exec_args(&["inspect", "-f", "{{.State.Running}}", &current.id])
+                .await)
+                .is_ok_and(|now| now.stdout.trim() == "true");
         if desired.action == "stop" || phase == Phase::Awake && !late {
             return None;
         }
