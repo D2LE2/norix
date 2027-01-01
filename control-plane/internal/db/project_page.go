@@ -47,7 +47,7 @@ type ProjectResource struct {
 var projectResources = `
 	SELECT 'app', w.id::text, w.name, w.environment_id::text,
 	       COALESCE(NULLIF(w.git_url, ''), w.image_or_source), w.source_kind = 'git',
-	       CASE WHEN ` + orphanedPredicate(2) + ` THEN 'orphaned' ELSE w.status END,
+	       CASE WHEN ` + orphanedPredicate(2) + ` THEN 'orphaned' ELSE ` + shownStatusSQL + ` END,
 	       COALESCE((SELECT hostname FROM domain_routes WHERE workload_id = w.id AND status = 'active' ORDER BY created_at LIMIT 1), ''),
 	       COALESCE((SELECT STRING_AGG(DISTINCT n.name, ', ') FROM workload_replicas wr JOIN nodes n ON n.id = wr.assigned_node_id
 	                 WHERE wr.workload_id = w.id), ''),

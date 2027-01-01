@@ -36,6 +36,7 @@ import { listManagedDatabases } from '../databases/services/databases-api'
 import { ManagedDatabaseEngine } from '../../gen/v1/database_pb'
 import { listDomains } from '../domains/services/domains-api'
 import { listNodes } from '../nodes/services/nodes-api'
+import { shownStatus } from '../projects/lib/idle'
 import { listProjects, listWorkloads } from '../projects/services/projects-api'
 import { rank } from './find'
 
@@ -142,7 +143,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       {
         kind: 'find.apps',
         places: [
-          ...data.apps.map((a) => ({ to: app(a.id, a.projectId), name: a.name, icon: AppWindow, words: `${a.imageOrSource} ${a.gitUrl}`, status: a.status })),
+          ...data.apps.map((a) => ({ to: app(a.id, a.projectId), name: a.name, icon: AppWindow, words: `${a.imageOrSource} ${a.gitUrl}`, status: shownStatus(a) })),
           ...data.databases.map((d) => ({ to: `/databases/${d.id}`, name: d.name, icon: Database, words: ENGINES[d.engine], status: d.status })),
           ...data.jobs.map((j) => ({ to: `/projects/${j.projectId}/jobs/${j.id}`, name: j.name, icon: CalendarClock, words: `${t('jobs.kind')} ${j.workloadName}` })),
         ],

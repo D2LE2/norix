@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Apps that stop when nobody visits them, and wake up with the next visit** (#357, #359, #725), in beta: `norix idle on --workload-id … --after 15m`. The first visit waits and gets its answer, a WebSocket or a download keeps the app on, and it also works with the panel off. For any app in a container with one replica and no volume. It is off by default, and no app changes with the update. Update the agents to use it. [Guide](docs/user/idle-apps.md).
+- **Apps that stop when nobody visits them, and wake up with the next visit** (#357, #359, #725), in beta: in the app, **Settings → When nobody visits it** (#360), or `norix idle on --workload-id … --after 15m`. The first visit waits and gets its answer, a WebSocket or a download keeps the app on, and it also works with the panel off. For any app in a container with one replica and no volume. It is off by default, and no app changes with the update. Update the agents to use it. [Guide](docs/user/idle-apps.md).
 - **Sandboxes → Usage and Rules** in the panel (#451): what was used in 30 days by project, sandbox or day, with a CSV; the rules of the organization, the requests that wait for an owner, and what to do with a sandbox that abuses the network.
 - **Sandboxes → Saved** in the panel (#451): templates with their output while they are prepared, copies and volumes, and new sandboxes from them. The form of a sandbox also has a volume, and a pause when nobody uses it. When the rules of the organization say no, it says what to change, and asks an owner only if you want. In the API, `do_not_ask` does the same.
 - **Choose the isolation of a sandbox in the panel** (#342): the strongest that there is, only a micro-VM, or never a simple container. The page of a node says which ones it has.

@@ -16,6 +16,7 @@ import { DEFAULT_MEMORY_MB, MemoryField } from '../MemoryField'
 import { NodeField } from '../NodeField'
 import { DeployKeyPanel } from '../DeployKey'
 import { WebhooksPanel } from '../WebhooksPanel'
+import { IdleSettings } from './AppIdle'
 import { SaveButtons, wantsDeploy, type AppSectionProps } from './parts'
 
 const LIMITS: { id: keyof Omit<AutoscaleForm, 'enabled'>; text: MessageKey; min: number; max?: number }[] = [
@@ -28,7 +29,7 @@ const LIMITS: { id: keyof Omit<AutoscaleForm, 'enabled'>; text: MessageKey; min:
 ]
 
 /** What the app is made of. What few people change is folded (#300). */
-export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: AppSectionProps & { onDelete: () => void }) {
+export function AppSettings({ app, base, busy, canDeploy, error, save, onDelete }: AppSectionProps & { onDelete: () => void }) {
   const { t } = useLocale()
   const git = fromGit(app)
   const [memory, setMemory] = useState(Number(app.memoryLimitMb) || DEFAULT_MEMORY_MB)
@@ -36,6 +37,8 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
   const [strategy, setStrategy] = useState(app.scheduleStrategy || 'spread')
   const [update, setUpdate] = useState(app.updateStrategy || 'rolling')
   const [health, setHealth] = useState<HealthKind>(() => readHealth(app.probeSpecJson).check)
+  const [replicas, setReplicas] = useState(String(app.replicaCount || 1))
+  const tooMany = !!app.idle?.seconds && Number(replicas) > 1
   const [autoscale, setAutoscale] = useState(() => parseAutoscaleForm(app.envVars))
   // null: it does not come from a connected account.
   const [link, setLink] = useState<GitLink | null | undefined>()
@@ -47,6 +50,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (tooMany) return
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim()
     const number = (name: string, otherwise: number) => (text(name) === '' ? otherwise : Number(text(name)))
@@ -105,7 +109,8 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
             </Field>
             <Field>
               <FieldLabel htmlFor="edit-replicas">{t('ui.replicas')}</FieldLabel>
-              <Input id="edit-replicas" name="replicas" type="number" min={1} max={32} required defaultValue={app.replicaCount || 1} />
+              <Input id="edit-replicas" name="replicas" type="number" min={1} max={32} required value={replicas} onChange={(event) => setReplicas(event.target.value)} aria-invalid={tooMany} aria-describedby={tooMany ? 'edit-replicas-why' : undefined} />
+              {tooMany ? <p id="edit-replicas-why" role="alert" className="text-sm text-err">{t('idle.onlyOne')}</p> : null}
             </Field>
             <MemoryField id="edit-memory" value={memory} onChange={setMemory} />
             <NodeField id="edit-node" value={nodeId} onChange={setNodeId} />
@@ -217,6 +222,7 @@ export function AppSettings({ app, busy, canDeploy, error, save, onDelete }: App
           <SaveButtons busy={busy} canDeploy={canDeploy} error={error} />
         </form>
       </LayerCard>
+      <IdleSettings app={app} base={base} />
       {link ? <GitLinkPanel key={link.connection_id} app={app.id} link={link} /> : null}
       {app.sourceKind === 'git' && link === null ? <DeployKeyPanel owner={`apps/${app.id}`} gitUrl={app.gitUrl} onSsh={(gitUrl) => void save({ gitUrl }, false)} /> : null}
       {app.sourceKind === 'git' && link !== undefined ? <WebhooksPanel key={app.id} workloadId={app.id} branch={app.gitRef || 'main'} connected={link !== null} /> : null}

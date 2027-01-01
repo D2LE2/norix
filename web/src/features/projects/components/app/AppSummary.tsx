@@ -10,9 +10,11 @@ import { appUrl } from '../../../../shared/lib/app-url'
 import { StatusBadge } from '../../../../shared/ui/StatusBadge'
 import { listDomains } from '../../../domains/services/domains-api'
 import { stripAutoscaleKeys } from '../../lib/autoscale-env'
+import { notWaking, shownStatus } from '../../lib/idle'
 import { fromGit } from '../../services/app-page-api'
 import { DeployProgressSteps } from '../DeployProgressSteps'
 import { DeploymentTable } from './AppDeployments'
+import { IdleState, IdleSummary } from './AppIdle'
 import { Part, type AppSectionProps } from './parts'
 
 const BUSY = ['pending', 'building', 'deploying']
@@ -49,6 +51,8 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
           <DeployProgressSteps status={app.status} fromGit={fromGit(app)} />
           <p className="mt-4 text-sm text-fg-dim">{t(app.ready ? 'app.busyReady' : 'app.busy')}</p>
         </div>
+      ) : notWaking(app) || ['asleep', 'waking'].includes(app.status) || (app.status === 'stopped' && app.idle?.seconds) ? (
+        <IdleState app={app} base={base} />
       ) : app.status === 'failed' ? (
         <Failed {...props} onRetry={onRetry} />
       ) : null}
@@ -80,6 +84,8 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
         </div>
       </Part>
 
+      <IdleSummary app={app} base={base} />
+
       {domains ? <NextSteps key={app.id} app={app} base={base} hasDomain={domains.length > 0} /> : null}
 
       <Part title={t('appDetail.summary.section.placement')}>
@@ -89,7 +95,7 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
               app.placements.map((replica) => (
                 <li key={replica.index} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-(--nx-pad) py-3 text-sm">
                   <span className="min-w-32 font-medium text-fg [overflow-wrap:anywhere]">{replica.nodeName || t('appDetail.replica.noNode')}</span>
-                  <StatusBadge status={replica.status} />
+                  <StatusBadge status={replica.status === 'running' ? shownStatus(app) : replica.status} label={app.status === 'asleep' ? t('idle.place') : undefined} />
                   {app.placements.length > 1 && replica.ready && replica.endpoint ? (
                     <a className="nx-mono text-xs underline underline-offset-4 [overflow-wrap:anywhere]" href={appUrl(replica.endpoint)} target="_blank" rel="noreferrer">{appUrl(replica.endpoint)}</a>
                   ) : null}

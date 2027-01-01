@@ -6,6 +6,12 @@ An app that nobody visits can stop, and start again with the next visit. While i
 
 ## Turn it on
 
+In the app, **Settings → When nobody visits it**: choose **Stop it, and start it with the next visit**, and after how long. **Save** is enough, you do not have to deploy. If the app cannot use it, the same place says why.
+
+The app is then **Running**, **Asleep** or **Waking up**, in its page and in the list of the project. Asleep is not a problem: nobody gets a notice. Its summary has the last visit, how many times it woke up today and how long the last time took, and **Start it now**. The terminal works inside of the app, so it does not open while it sleeps.
+
+With the CLI:
+
 ```bash
 norix idle on --workload-id APP_ID --after 15m   # from 1m to 24h; again, to change the time
 norix idle wake --workload-id APP_ID             # start it now, without a visit
@@ -43,7 +49,7 @@ sequenceDiagram
 
 ## If it does not wake up
 
-A visit waits up to 60 seconds. If the app ends, or does not pass its health check in that time, the visitor gets a plain page with the code `503` and `Retry-After: 60`, without details. The app is `failed`, with the reason, and the event `wake.failed` goes to your [notifications](./ops.md). Norix tries again with a visit, 30 seconds later or more. An app that only needs more time goes on starting, up to 10 minutes, for the next visits.
+A visit waits up to 60 seconds. If the app ends, or does not pass its health check in that time, the visitor gets a plain page with the code `503` and `Retry-After: 60`, without details. The app says **Does not wake up** (`failed` in the API), with the reason, **Try again** and its logs; it is also in **Home**. The event `wake.failed` goes to your [notifications](./ops.md). Norix tries again with a visit, 30 seconds later or more. An app that only needs more time goes on starting, up to 10 minutes, for the next visits.
 
 Look at the logs of the app, fix it, and deploy it. An app that always needs more than a minute should be always on.
 

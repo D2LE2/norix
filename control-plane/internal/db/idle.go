@@ -64,6 +64,12 @@ const idleBlockedSQL = `CASE
 	WHEN n.id IS NOT NULL AND NOT n.idle_apps THEN 'node'
 	ELSE '' END`
 
+// shownStatusSQL is the status of an app, as w, for a list: one that sleeps without visits does not run, and it is
+// not a problem. "not_waking" is.
+const shownStatusSQL = `CASE WHEN w.status <> 'running' THEN w.status
+	WHEN w.idle->>'state' IN ('asleep', 'waking') THEN w.idle->>'state'
+	WHEN w.idle->>'state' = 'failed' THEN 'not_waking' ELSE w.status END`
+
 // ListWorkloadIdle returns the option of each app of a project, by its id.
 func ListWorkloadIdle(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (map[string]WorkloadIdle, error) {
 	out := map[string]WorkloadIdle{}

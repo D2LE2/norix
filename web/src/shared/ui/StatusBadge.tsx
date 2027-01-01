@@ -1,7 +1,7 @@
 import { cn } from 'cn'
 import { useLocale, type MessageKey } from '../i18n'
 
-export type StatusTone = 'ok' | 'warn' | 'err' | 'busy' | 'idle'
+export type StatusTone = 'ok' | 'warn' | 'err' | 'busy' | 'idle' | 'asleep'
 
 const TONES: Record<string, StatusTone> = {
   running: 'ok',
@@ -39,6 +39,9 @@ const TONES: Record<string, StatusTone> = {
   cancelled: 'idle',
   deleted: 'idle',
   sleeping: 'idle',
+  asleep: 'asleep',
+  waking: 'busy',
+  not_waking: 'err',
   idle: 'idle',
 }
 
@@ -46,6 +49,9 @@ const LABELS: Record<string, MessageKey> = {
   running: 'ui.status.running',
   active: 'ui.status.running',
   stopped: 'ui.status.stopped',
+  asleep: 'ui.status.asleep',
+  waking: 'ui.status.waking',
+  not_waking: 'ui.status.notWaking',
   failed: 'ui.status.failed',
   error: 'ui.status.failed',
   deploying: 'ui.status.deploying',

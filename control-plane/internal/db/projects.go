@@ -74,7 +74,7 @@ func ListProjects(ctx context.Context, pool *pgxpool.Pool, organizationID string
 
 	rows, err := tx.Query(ctx, `
 		SELECT p.id::text, p.organization_id::text, p.name,
-		       (SELECT count(*)::int FROM workloads w WHERE w.project_id = p.id AND w.status = 'failed')
+		       (SELECT count(*)::int FROM workloads w WHERE w.project_id = p.id AND `+shownStatusSQL+` IN ('failed', 'not_waking'))
 		FROM projects p ORDER BY p.created_at, p.name`)
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)

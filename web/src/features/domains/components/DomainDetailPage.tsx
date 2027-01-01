@@ -103,7 +103,7 @@ function DomainView({ domainId }: { domainId: string }) {
     id: domain.id,
     name: domain.hostname,
     kind: t('infra.domain.kind'),
-    status: { ok: 'active', busy: 'pending', err: 'failed', warn: 'degraded', idle: 'idle' }[state.tone],
+    status: { ok: 'active', busy: 'pending', err: 'failed', warn: 'degraded', idle: 'idle', asleep: 'asleep' }[state.tone],
     statusLabel: t(state.label),
     crumbs: [{ label: t('nav.domains'), to: '/domains' }, { label: domain.hostname }],
     actions: (
