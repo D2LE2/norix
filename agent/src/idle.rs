@@ -28,6 +28,8 @@ use crate::runtime::Runtime;
 
 /// Connections that can wait for one sleeping app. The next ones get the page at once.
 const WAITING: usize = 1000;
+/// Connections of all these apps together: each one has up to 16 KB in the memory of the agent.
+const ROOM: usize = 8192;
 
 #[derive(Clone)]
 struct Times {
@@ -273,14 +275,15 @@ impl<E: Engine> Doors<E> {
         unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
         #[allow(clippy::unnecessary_cast)]
         let files = (limit.rlim_cur as u64).clamp(1024, 1 << 20) as usize;
+        let room = ((files - 512) / 3).min(ROOM);
         Self {
             engine,
             file: workdir.join("idle.json"),
             times,
             doors: Mutex::default(),
             past: Mutex::default(),
-            room: Arc::new(Semaphore::new((files - 512) / 3)),
-            most: (files - 512) / 6,
+            room: Arc::new(Semaphore::new(room)),
+            most: room / 2,
             changed: Notify::new(),
         }
     }
