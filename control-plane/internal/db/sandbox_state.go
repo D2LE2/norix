@@ -31,6 +31,9 @@ var sandboxMoves = map[string][]string{
 	SandboxDeleted:  {},
 }
 
+// SandboxRestarting is not a state: a node says it of one that was running, ended, and is starting again (#802).
+const SandboxRestarting = "restarting"
+
 func SandboxCanMove(from, to string) bool { return slices.Contains(sandboxMoves[from], to) }
 
 // sandboxesThatMove are the states from which a sandbox can go to this one.

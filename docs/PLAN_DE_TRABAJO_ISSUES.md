@@ -25,7 +25,6 @@ Desde el 2026-12-30, todo lo que estaba previsto para la 1.1.0 y la 1.2.0 es par
 | Milestone | Tema | Epic |
 |---|---|---|
 | [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | Agentes en producción | [#478](https://github.com/D2LE2/norix/issues/478) |
-| [`v1.6.0`](https://github.com/D2LE2/norix/milestone/9) | Funciones serverless | [#355](https://github.com/D2LE2/norix/issues/355) |
 | [`Later`](https://github.com/D2LE2/norix/milestone/10) | Sin versión prevista | |
 
 ## Cómo cerrar un issue

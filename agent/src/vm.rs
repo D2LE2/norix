@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::Ipv4Addr;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -46,7 +47,7 @@ const STOP_TIME: Duration = Duration::from_secs(5);
 pub(crate) const WRITE_TIME: Duration = Duration::from_secs(120);
 /// The only folder that the hypervisor can change. Root never trusts what is there.
 pub(crate) const RUN: &str = "run";
-/// In the folder of one that got its volumes, its network and its identity.
+/// In the folder of one that got its volumes, its network and its identity, until somebody stops it.
 const MET: &str = "met";
 /// In the folder of one with volumes.
 const WITH_VOLUMES: &str = "volumes";
@@ -55,6 +56,52 @@ const IMAGE_STAYS: Duration = Duration::from_secs(7 * 86400);
 const LARGEST_IMAGE_MB: u64 = 20 << 10;
 /// Users that no person and no service has: one for each micro-VM, after its address.
 const FIRST_USER: u32 = 1_879_048_192;
+
+/// Inside of a rented server of Amazon, a micro-VM that moves from one processor to another can end: the
+/// processor refuses to go on with it (`FailEntry(7`). With 50 at once, more than half of them ended, and none when
+/// each one stays where it started (#802). In other places they move as always.
+fn stays_in_one_processor() -> bool {
+    static AMAZON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        let read = |path| std::fs::read_to_string(path).unwrap_or_default();
+        virtual_of_amazon(
+            &read("/sys/class/dmi/id/sys_vendor"),
+            &read("/proc/cpuinfo"),
+        )
+    });
+    *AMAZON
+}
+
+/// A whole server of Amazon is not inside of another one.
+fn virtual_of_amazon(vendor: &str, processor: &str) -> bool {
+    vendor.starts_with("Amazon")
+        && processor
+            .split_whitespace()
+            .any(|word| word == "hypervisor")
+}
+
+fn processors() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
+/// Each new micro-VM starts in the next one.
+fn next_processor() -> Option<usize> {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    stays_in_one_processor().then(|| NEXT.fetch_add(1, Ordering::Relaxed) % processors())
+}
+
+/// The first processor that a thread can use.
+fn first_processor(thread: i32) -> Result<usize> {
+    // SAFETY: `set` is a plain set of bits, and both calls only read or write it.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        if libc::sched_getaffinity(thread, std::mem::size_of_val(&set), &mut set) != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        let size = libc::CPU_SETSIZE as usize;
+        (0..size).find(|n| libc::CPU_ISSET(*n, &set))
+    }
+    .context("the thread has no processor")
+}
 
 pub(crate) struct Vms {
     /// `vm/<id>` for each sandbox, and `vm/images`.
@@ -221,6 +268,17 @@ fn version_of(text: &str) -> Option<u32> {
     version.split('.').next()?.parse().ok()
 }
 
+/// Without its socket, or with one that nobody reads, there is no hypervisor.
+fn silent(error: std::io::Error) -> anyhow::Error {
+    use std::io::ErrorKind::{ConnectionRefused, NotFound};
+    match error.kind() {
+        NotFound | ConnectionRefused => {
+            anyhow!("the micro-VM does not answer: it is starting, or it ended")
+        }
+        _ => error.into(),
+    }
+}
+
 /// A socket of the hypervisor. Its folder is of the hypervisor, and somebody who controls it can leave a link there
 /// to the socket of another sandbox: this one is only its own. The path works while the file is open.
 pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)> {
@@ -234,8 +292,8 @@ pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)>
         let path = format!("/proc/self/fd/{}", file.as_raw_fd());
         std::io::Result::Ok((file, PathBuf::from(path)))
     };
-    let (folder, path) = open(&dir.join(RUN), libc::O_DIRECTORY)?;
-    let (file, path) = open(&path.join(name), 0)?;
+    let (folder, path) = open(&dir.join(RUN), libc::O_DIRECTORY).map_err(silent)?;
+    let (file, path) = open(&path.join(name), 0).map_err(silent)?;
     let about = file.metadata()?;
     ensure!(
         about.file_type().is_socket() && about.uid() == folder.metadata()?.uid(),
@@ -254,7 +312,7 @@ impl Call {
     async fn start(dir: &Path, request: &Request) -> Result<Self> {
         let connect = async {
             let (_open, path) = socket(dir, "vsock")?;
-            let mut socket = UnixStream::connect(path).await?;
+            let mut socket = UnixStream::connect(path).await.map_err(silent)?;
             let hello = format!("CONNECT {}\n", norix_guest::PORT);
             socket.write_all(hello.as_bytes()).await?;
             let (read, write) = socket.into_split();
@@ -800,6 +858,9 @@ impl Vms {
         ] {
             args.extend(["-p".into(), property]);
         }
+        if let Some(first) = next_processor() {
+            args.extend(["-p".into(), format!("CPUAffinity={first}")]);
+        }
         for (n, disk) in volumes.iter().enumerate() {
             let bind = format!("BindPaths={}:/volume{n}", disk.display());
             args.extend(["-p".into(), bind]);
@@ -815,6 +876,35 @@ impl Vms {
         }
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         run("systemd-run", &args, None, false).await?;
+        Ok(())
+    }
+
+    /// The processors of a micro-VM start together: each one goes to its own, once.
+    async fn spread(&self, id: &str) -> Result<()> {
+        let args = ["show", "-p", "MainPID", "--value", &unit(id)];
+        let pid: u32 = run("systemctl", &args, None, false).await?.trim().parse()?;
+        let mut first = None;
+        for task in std::fs::read_dir(format!("/proc/{pid}/task"))? {
+            let task = task?;
+            let name = std::fs::read_to_string(task.path().join("comm"))?;
+            let Some(n) = name.trim().strip_prefix("vcpu") else {
+                continue;
+            };
+            let thread: i32 = task.file_name().to_string_lossy().parse()?;
+            let now = match first {
+                Some(now) => now,
+                None => *first.insert(first_processor(thread)?),
+            };
+            // SAFETY: `set` is a plain set of bits, and both calls only read or write it.
+            unsafe {
+                let mut set: libc::cpu_set_t = std::mem::zeroed();
+                libc::CPU_SET((now + n.parse::<usize>()?) % processors(), &mut set);
+                let size = std::mem::size_of_val(&set);
+                if libc::sched_setaffinity(thread, size, &set) != 0 {
+                    return Err(std::io::Error::last_os_error().into());
+                }
+            }
+        }
         Ok(())
     }
 
@@ -845,6 +935,11 @@ impl Vms {
             tokio::time::sleep(Duration::from_millis(5)).await;
         };
         norix_guest::agree(&hello).map_err(|error| anyhow!(error))?;
+        if item.cpu > 1 && stays_in_one_processor() {
+            if let Err(error) = self.spread(id).await {
+                warn!(sandbox = %id, %error, "this micro-VM uses only one processor of the server");
+            }
+        }
         let mut identity = Identity {
             hostname: id.replace('-', "").chars().take(12).collect(),
             time: now_nanos(),
@@ -911,15 +1006,27 @@ impl Vms {
         }
     }
 
+    /// Why one that nobody stopped is not running any more, for a person (#802).
+    pub(crate) async fn ended(&self, id: &str) -> Option<String> {
+        if !self.folder(id).join(MET).exists() {
+            return None;
+        }
+        // Since the server started.
+        let args = ["-b", "-u", &unit(id), "-n", "15", "-o", "cat", "--no-pager"];
+        let log = clean(
+            &run("journalctl", &args, None, true)
+                .await
+                .unwrap_or_default(),
+        );
+        warn!(id, %log, "a micro-VM ended by itself");
+        Some(why_it_ended(&log).into())
+    }
+
     /// The last lines of its console.
     async fn last_words(&self, id: &str) -> String {
         let args = ["-u", &unit(id), "-n", "15", "-o", "cat", "--no-pager"];
         let text = run("journalctl", &args, None, true).await;
-        let text = text.unwrap_or_default();
-        text.lines()
-            .map(|line| line.chars().filter(|c| !c.is_control()).take(200).collect())
-            .collect::<Vec<String>>()
-            .join(" | ")
+        clean(&text.unwrap_or_default())
     }
 
     /// Its programs end, and its files stay.
@@ -959,6 +1066,7 @@ impl Vms {
 
     /// At once.
     pub(crate) async fn halt(&self, id: &str) {
+        let _ = std::fs::remove_file(self.folder(id).join(MET));
         let _ = run("systemctl", &["kill", "-s", "KILL", &unit(id)], None, true).await;
         let _ = run("systemctl", &["stop", &unit(id)], None, true).await;
         let _ = run("ip", &["link", "delete", &tap(id)], None, true).await;
@@ -1170,6 +1278,25 @@ impl Vms {
     }
 }
 
+/// The console of a guest, in one line.
+fn clean(text: &str) -> String {
+    text.lines()
+        .map(|line| line.chars().filter(|c| !c.is_control()).take(200).collect())
+        .collect::<Vec<String>>()
+        .join(" | ")
+}
+
+/// Its own programs can write in the console, so this is only to explain it.
+fn why_it_ended(log: &str) -> &'static str {
+    if log.contains("result 'oom-kill'") {
+        "its micro-VM used more memory than it can, and it starts again"
+    } else if log.contains("norix-vm-") {
+        "its micro-VM ended by itself, and it starts again"
+    } else {
+        "the server started again, and the sandbox too"
+    }
+}
+
 /// The files of a container that never ran, in a disk.
 async fn make_disk(container: &str, work: &Path) -> Result<()> {
     let (tar, files, disk) = (work.join("tar"), work.join("files"), work.join("disk"));
@@ -1243,6 +1370,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_inside_of_amazon_they_stay_in_one_processor() {
+        let inside = "flags : fpu hypervisor lahf_lm";
+        assert!(virtual_of_amazon("Amazon EC2\n", inside));
+        assert!(!virtual_of_amazon("Amazon EC2\n", "flags : fpu lahf_lm"));
+        assert!(!virtual_of_amazon("Microsoft Corporation\n", inside));
+    }
+
+    #[test]
     fn names_of_a_micro_vm() {
         let id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
         assert_eq!(tap(id), "nxva1b2c3d4e5f6");
@@ -1263,6 +1398,11 @@ mod tests {
         let listen = tokio::net::UnixListener::bind(other.join(RUN).join("vsock")).unwrap();
         std::os::unix::fs::symlink("../../other/run/vsock", one.join(RUN).join("vsock")).unwrap();
         assert!(socket(&one, "vsock").is_err());
+        let missing = socket(&one, "nothing").unwrap_err();
+        assert_eq!(
+            format!("{missing:#}"),
+            "the micro-VM does not answer: it is starting, or it ended"
+        );
         let short = Duration::from_millis(200);
         assert!(ask(&one, &Request::Hello, short).await.is_err());
         assert!(timeout(short, listen.accept()).await.is_err());
@@ -1271,6 +1411,15 @@ mod tests {
         let (gone, came) = tokio::join!(UnixStream::connect(path), listen.accept());
         assert!(gone.is_ok() && came.is_ok());
         std::fs::remove_dir_all(all).unwrap();
+    }
+
+    #[test]
+    fn why_a_micro_vm_ended() {
+        let killed = clean("hello\nnorix-vm-a.service: Main process exited, code=killed\n");
+        assert!(why_it_ended(&killed).contains("by itself"));
+        let memory = clean("norix-vm-a.service: Failed with result 'oom-kill'.");
+        assert!(why_it_ended(&memory).contains("memory"));
+        assert!(why_it_ended(&clean("-- No entries --")).contains("the server"));
     }
 
     #[test]

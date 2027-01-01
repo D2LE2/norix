@@ -38,6 +38,17 @@ func TestSandboxActivity(t *testing.T) {
 	a, b := seed("a"), seed("b")
 	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, "running", ""))
 
+	// Its micro-VM ended by itself: everybody sees it, and it is not a new one (#802).
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, db.SandboxRestarting, "its micro-VM ended by itself"))
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 1, "running", "")) // Of before.
+	if item, err := db.GetSandbox(ctx, pools.app, a.org, a.sandbox); err != nil || item.State != "creating" || item.Generation != 2 || item.StateMessage != "its micro-VM ended by itself" {
+		t.Errorf("one that starts again: %+v %v", item, err)
+	}
+	must(db.ReportSandbox(ctx, pools.app, a.org, a.node, a.sandbox, 2, "running", ""))
+	if item, _ := db.GetSandbox(ctx, pools.app, a.org, a.sandbox); item.State != "running" || item.StateMessage != "" {
+		t.Errorf("one that started again: %+v", item)
+	}
+
 	save := func(use db.SandboxUse) []string {
 		t.Helper()
 		stopped, err := db.SaveSandboxUse(ctx, pools.app, a.org, a.node, use)
@@ -114,7 +125,7 @@ func TestSandboxActivity(t *testing.T) {
 	for _, event := range events {
 		kinds = append(kinds, event.Kind)
 	}
-	if got := strings.Join(kinds, " "); got != "command stopping signal signal running creating" {
+	if got := strings.Join(kinds, " "); got != "command stopping signal signal running creating running creating" {
 		t.Errorf("events: %s", got)
 	}
 	if older, _ := db.ListSandboxEvents(ctx, pools.app, a.org, a.sandbox, events[3].ID, 1); len(older) != 1 || older[0].Kind != "running" {
@@ -124,7 +135,7 @@ func TestSandboxActivity(t *testing.T) {
 	// They stay after the sandbox, and not for ever.
 	_, err = pools.admin.Exec(ctx, `DELETE FROM sandboxes WHERE id = $1::uuid`, a.sandbox)
 	must(err)
-	if events, _ := db.ListSandboxEvents(ctx, pools.app, a.org, a.sandbox, 0, 0); len(events) != 6 {
+	if events, _ := db.ListSandboxEvents(ctx, pools.app, a.org, a.sandbox, 0, 0); len(events) != 8 {
 		t.Errorf("after the sandbox: %+v", events)
 	}
 	_, err = pools.admin.Exec(ctx, `UPDATE sandbox_events SET created_at = NOW() - INTERVAL '31 days' WHERE sandbox_id = $1::uuid`, a.sandbox)
