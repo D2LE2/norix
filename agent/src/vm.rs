@@ -811,6 +811,11 @@ impl Vms {
         ] {
             args.extend(["-p".into(), property]);
         }
+        if std::path::Path::new("/run/norix-lab-pin").exists() {
+            static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let cpu = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4;
+            args.extend(["-p".into(), format!("CPUAffinity={cpu}")]);
+        }
         for (n, disk) in volumes.iter().enumerate() {
             let bind = format!("BindPaths={}:/volume{n}", disk.display());
             args.extend(["-p".into(), bind]);

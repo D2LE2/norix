@@ -177,11 +177,12 @@ journalctl -k --since "@$from" --no-pager -o cat | grep -v 'norix-sbx0\|^nxv\|cl
 }
 cat /sys/module/kvm_intel/parameters/* | tr '\n' ' '; ls /sys/module/kvm_intel/parameters | tr '\n' ' '; lscpu | head -20
 grep -m1 'model name' /proc/cpuinfo; grep -m1 '^vmx flags' /proc/cpuinfo; cat /sys/devices/system/clocksource/clocksource0/current_clocksource
-variant "cold, with the dump" "" 1 200
-variant "cold, no vpid" "vpid=0" 1
-variant "cold, no ipiv" "enable_ipiv=0" 1
-variant "cold, no ept" "ept=0" 1
-variant "cold, no unrestricted guest" "unrestricted_guest=0" 1
+halt() { echo "$1" >/sys/module/kvm/parameters/halt_poll_ns; }
+variant "template" "" ""
+touch /run/norix-lab-pin; variant "template, each one in one processor" "" ""; rm /run/norix-lab-pin
+halt 0; variant "template, no halt polling" "" ""
+touch /run/norix-lab-pin; variant "template, both" "" ""; rm /run/norix-lab-pin; halt 200000
+variant "template, again" "" ""
 exit 0
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
