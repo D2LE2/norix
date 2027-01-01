@@ -38,6 +38,7 @@ export const en = {
   'notify.event.exportLate': 'The audit log or the logs do not arrive outside',
   'notify.event.replicaLate': 'The replica of a database receives no data',
   'notify.event.jobFail': 'A scheduled job failed',
+  'notify.event.wakeFail': 'A sleeping app could not wake up',
   'notify.event.deployOk': 'An app was deployed',
   'notify.kind.slack': 'Slack',
   'notify.kind.discord': 'Discord',

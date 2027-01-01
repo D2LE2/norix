@@ -11,6 +11,7 @@ mod egress;
 mod fsutil;
 mod gitssrf;
 mod identity;
+mod idle;
 mod images;
 mod jobs;
 mod log_drain_send;
@@ -217,7 +218,7 @@ async fn main() -> Result<()> {
     let _ = ssh_key::MORE_HOSTS.set(config.workdir.join("known_hosts"));
 
     let client = AgentClient::new(config.api_base())?;
-    let caps = detect(&config.agent_version);
+    let mut caps = detect(&config.agent_version);
     info!(
         cpu = caps.cpu_cores,
         memory_mb = caps.memory_total_mb,
@@ -237,6 +238,11 @@ async fn main() -> Result<()> {
             None
         }
     };
+    // Before talking to the panel: a visit wakes an app also when the panel is off.
+    if let Some(runtime) = runtime.as_ref().filter(|rt| rt.bin() == "docker") {
+        idle::start(runtime, &config.workdir).await;
+        caps.idle_apps = true;
+    }
     let compose_stacks = runtime
         .as_ref()
         .map(|rt| compose::ComposeStacks::new(rt.bin(), &config.workdir));
@@ -416,7 +422,8 @@ async fn main() -> Result<()> {
                 )
                 .await;
             }
-            _ = sleep(heartbeat) => {
+            // The panel learns now that an app sleeps or wakes, and not in the next heartbeat.
+            _ = async { tokio::select! { _ = sleep(heartbeat) => {}, _ = idle::news() => {} } } => {
                 let state_snapshot = state.lock().await.clone();
                 match send_heartbeat(
                     &client,
@@ -732,6 +739,7 @@ async fn apply_desired(
                         log_lines: vec!["skipped wasm workload".into()],
                         ready: true,
                         probe_status_json: "{}".into(),
+                        idle: None,
                     });
                 } else {
                     observed.push(client::ObservedWorkload {
@@ -744,6 +752,7 @@ async fn apply_desired(
                         log_lines: vec![],
                         ready: true,
                         probe_status_json: "{}".into(),
+                        idle: None,
                     });
                 }
             }

@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -43,6 +44,7 @@ type workloadModel struct {
 	MemoryLimitMB  types.Int64  `tfsdk:"memory_limit_mb"`
 	ContainerPort  types.Int32  `tfsdk:"container_port"`
 	ReplicaCount   types.Int32  `tfsdk:"replica_count"`
+	IdleSeconds    types.Int32  `tfsdk:"idle_seconds"`
 	EnvVars        types.Map    `tfsdk:"env_vars"`
 	Status         types.String `tfsdk:"status"`
 	Endpoint       types.String `tfsdk:"endpoint"`
@@ -80,6 +82,11 @@ func (r *workloadResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"memory_limit_mb": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(512)},
 			"container_port":  schema.Int32Attribute{Optional: true, Computed: true, Default: int32default.StaticInt32(80)},
 			"replica_count":   schema.Int32Attribute{Optional: true, Computed: true, Default: int32default.StaticInt32(1)},
+			"idle_seconds": schema.Int32Attribute{
+				Optional: true, Computed: true,
+				PlanModifiers:       []planmodifier.Int32{int32planmodifier.UseStateForUnknown()},
+				MarkdownDescription: "The app stops after this time without visits, and wakes up with the next one: from 60 to 86400, or 0 to be always on. Only an app with one replica and no volume. Without this setting, Terraform leaves the one of the panel, which is 0 in a new app.",
+			},
 			"env_vars": schema.MapAttribute{
 				ElementType:         types.StringType,
 				Optional:            true,
@@ -194,6 +201,7 @@ func (r *workloadResource) fromAPI(m *workloadModel, w client.Workload) {
 	m.MemoryLimitMB = types.Int64Value(w.MemoryLimitMB)
 	m.ContainerPort = types.Int32Value(w.ContainerPort)
 	m.ReplicaCount = types.Int32Value(w.ReplicaCount)
+	m.IdleSeconds = types.Int32Value(w.Idle.Seconds)
 	m.Status = types.StringValue(w.Status)
 	m.Endpoint = types.StringValue(w.Endpoint)
 }
@@ -208,6 +216,14 @@ func (r *workloadResource) Create(ctx context.Context, req resource.CreateReques
 	if err != nil {
 		resp.Diagnostics.AddError("Create workload failed", err.Error())
 		return
+	}
+	if seconds := plan.IdleSeconds.ValueInt32(); seconds > 0 {
+		if err := r.client.SetIdle(ctx, created.ID, seconds); err != nil {
+			r.fromAPI(&plan, created)
+			resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+			resp.Diagnostics.AddError("Set idle_seconds failed", err.Error())
+			return
+		}
 	}
 	r.deploy(ctx, &plan, created, &resp.State, &resp.Diagnostics)
 }
@@ -239,9 +255,27 @@ func (r *workloadResource) Update(ctx context.Context, req resource.UpdateReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// An app with this option cannot have more replicas: off goes before the other changes, and on after them.
+	idle := func(now bool) bool {
+		if plan.IdleSeconds.IsUnknown() || !now {
+			return true
+		}
+		err := r.client.SetIdle(ctx, plan.ID.ValueString(), plan.IdleSeconds.ValueInt32())
+		if err != nil {
+			resp.Diagnostics.AddError("Set idle_seconds failed", err.Error())
+		}
+		return err == nil
+	}
+	off := plan.IdleSeconds.ValueInt32() == 0
+	if !idle(off) {
+		return
+	}
 	updated, err := r.client.UpdateWorkload(ctx, r.toAPI(plan))
 	if err != nil {
 		resp.Diagnostics.AddError("Update workload failed", err.Error())
+		return
+	}
+	if !idle(!off) {
 		return
 	}
 	r.deploy(ctx, &plan, updated, &resp.State, &resp.Diagnostics)

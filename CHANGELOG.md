@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Apps that stop when nobody visits them, and wake up with the next visit** (#357, #359, #725), in beta: in the app, **Settings → When nobody visits it** (#360), or `norix idle on --workload-id … --after 15m`. The first visit waits and gets its answer, a WebSocket or a download keeps the app on, and it also works with the panel off. For any app in a container with one replica and no volume. It is off by default, and no app changes with the update. Update the agents to use it. [Guide](docs/user/idle-apps.md), and [what it takes and saves](docs/user/footprint.md#apps-that-sleep-without-visits) (#362).
 - **Sandboxes → Usage and Rules** in the panel (#451): what was used in 30 days by project, sandbox or day, with a CSV; the rules of the organization, the requests that wait for an owner, and what to do with a sandbox that abuses the network.
 - **Sandboxes → Saved** in the panel (#451): templates with their output while they are prepared, copies and volumes, and new sandboxes from them. The form of a sandbox also has a volume, and a pause when nobody uses it. When the rules of the organization say no, it says what to change, and asks an owner only if you want. In the API, `do_not_ask` does the same.
 - **Choose the isolation of a sandbox in the panel** (#342): the strongest that there is, only a micro-VM, or never a simple container. The page of a node says which ones it has.
@@ -121,6 +122,8 @@
 
 ### Fixed
 
+- **A sandbox that was ready has its variables and its secrets from its first command** (#815). For an instant, a command could run without them.
+- **A program that writes a lot to the disk does not end its micro-VM** (#812): what it wrote counted as memory of the sandbox, and a slow disk could not free it in time. Norix started it again with its files, and without what was in memory. The limit of memory does not change.
 - **The output of a short command in a micro-VM is not lost when the server is very busy** (#808): the command ended well and with an empty output, because nobody had had time to read it.
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
 - **A backup of a volume is of one instant** (#798). Before, an app that wrote during the backup could leave a database such as SQLite that could not be opened, and the backup looked good. Now an app with up to 1 GB stops for a moment while its files are copied. Update the agents, and make a new backup.

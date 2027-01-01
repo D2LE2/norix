@@ -37,6 +37,8 @@ const (
 	WorkloadService_UpdateWorkload_FullMethodName                  = "/v1.WorkloadService/UpdateWorkload"
 	WorkloadService_DeleteWorkload_FullMethodName                  = "/v1.WorkloadService/DeleteWorkload"
 	WorkloadService_StopWorkload_FullMethodName                    = "/v1.WorkloadService/StopWorkload"
+	WorkloadService_SetWorkloadIdle_FullMethodName                 = "/v1.WorkloadService/SetWorkloadIdle"
+	WorkloadService_WakeWorkload_FullMethodName                    = "/v1.WorkloadService/WakeWorkload"
 	WorkloadService_GetWorkloadLogs_FullMethodName                 = "/v1.WorkloadService/GetWorkloadLogs"
 	WorkloadService_ListBuilds_FullMethodName                      = "/v1.WorkloadService/ListBuilds"
 	WorkloadService_GetBuildLogs_FullMethodName                    = "/v1.WorkloadService/GetBuildLogs"
@@ -83,6 +85,8 @@ type WorkloadServiceClient interface {
 	UpdateWorkload(ctx context.Context, in *UpdateWorkloadRequest, opts ...grpc.CallOption) (*UpdateWorkloadResponse, error)
 	DeleteWorkload(ctx context.Context, in *DeleteWorkloadRequest, opts ...grpc.CallOption) (*DeleteWorkloadResponse, error)
 	StopWorkload(ctx context.Context, in *StopWorkloadRequest, opts ...grpc.CallOption) (*StopWorkloadResponse, error)
+	SetWorkloadIdle(ctx context.Context, in *SetWorkloadIdleRequest, opts ...grpc.CallOption) (*SetWorkloadIdleResponse, error)
+	WakeWorkload(ctx context.Context, in *WakeWorkloadRequest, opts ...grpc.CallOption) (*WakeWorkloadResponse, error)
 	GetWorkloadLogs(ctx context.Context, in *GetWorkloadLogsRequest, opts ...grpc.CallOption) (*GetWorkloadLogsResponse, error)
 	ListBuilds(ctx context.Context, in *ListBuildsRequest, opts ...grpc.CallOption) (*ListBuildsResponse, error)
 	GetBuildLogs(ctx context.Context, in *GetBuildLogsRequest, opts ...grpc.CallOption) (*GetBuildLogsResponse, error)
@@ -290,6 +294,26 @@ func (c *workloadServiceClient) StopWorkload(ctx context.Context, in *StopWorklo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StopWorkloadResponse)
 	err := c.cc.Invoke(ctx, WorkloadService_StopWorkload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadIdle(ctx context.Context, in *SetWorkloadIdleRequest, opts ...grpc.CallOption) (*SetWorkloadIdleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetWorkloadIdleResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_SetWorkloadIdle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workloadServiceClient) WakeWorkload(ctx context.Context, in *WakeWorkloadRequest, opts ...grpc.CallOption) (*WakeWorkloadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WakeWorkloadResponse)
+	err := c.cc.Invoke(ctx, WorkloadService_WakeWorkload_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -538,6 +562,8 @@ type WorkloadServiceServer interface {
 	UpdateWorkload(context.Context, *UpdateWorkloadRequest) (*UpdateWorkloadResponse, error)
 	DeleteWorkload(context.Context, *DeleteWorkloadRequest) (*DeleteWorkloadResponse, error)
 	StopWorkload(context.Context, *StopWorkloadRequest) (*StopWorkloadResponse, error)
+	SetWorkloadIdle(context.Context, *SetWorkloadIdleRequest) (*SetWorkloadIdleResponse, error)
+	WakeWorkload(context.Context, *WakeWorkloadRequest) (*WakeWorkloadResponse, error)
 	GetWorkloadLogs(context.Context, *GetWorkloadLogsRequest) (*GetWorkloadLogsResponse, error)
 	ListBuilds(context.Context, *ListBuildsRequest) (*ListBuildsResponse, error)
 	GetBuildLogs(context.Context, *GetBuildLogsRequest) (*GetBuildLogsResponse, error)
@@ -624,6 +650,12 @@ func (UnimplementedWorkloadServiceServer) DeleteWorkload(context.Context, *Delet
 }
 func (UnimplementedWorkloadServiceServer) StopWorkload(context.Context, *StopWorkloadRequest) (*StopWorkloadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StopWorkload not implemented")
+}
+func (UnimplementedWorkloadServiceServer) SetWorkloadIdle(context.Context, *SetWorkloadIdleRequest) (*SetWorkloadIdleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetWorkloadIdle not implemented")
+}
+func (UnimplementedWorkloadServiceServer) WakeWorkload(context.Context, *WakeWorkloadRequest) (*WakeWorkloadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WakeWorkload not implemented")
 }
 func (UnimplementedWorkloadServiceServer) GetWorkloadLogs(context.Context, *GetWorkloadLogsRequest) (*GetWorkloadLogsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetWorkloadLogs not implemented")
@@ -1032,6 +1064,42 @@ func _WorkloadService_StopWorkload_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkloadServiceServer).StopWorkload(ctx, req.(*StopWorkloadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_SetWorkloadIdle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetWorkloadIdleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).SetWorkloadIdle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_SetWorkloadIdle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).SetWorkloadIdle(ctx, req.(*SetWorkloadIdleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkloadService_WakeWorkload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WakeWorkloadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkloadServiceServer).WakeWorkload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkloadService_WakeWorkload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkloadServiceServer).WakeWorkload(ctx, req.(*WakeWorkloadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1510,6 +1578,14 @@ var WorkloadService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StopWorkload",
 			Handler:    _WorkloadService_StopWorkload_Handler,
+		},
+		{
+			MethodName: "SetWorkloadIdle",
+			Handler:    _WorkloadService_SetWorkloadIdle_Handler,
+		},
+		{
+			MethodName: "WakeWorkload",
+			Handler:    _WorkloadService_WakeWorkload_Handler,
 		},
 		{
 			MethodName: "GetWorkloadLogs",

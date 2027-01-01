@@ -36,6 +36,8 @@ func Summary(payload map[string]string) string {
 		return "Something that Norix sends to another place is late: " + payload["message"]
 	case "deploy.failed":
 		return fmt.Sprintf("The app %s could not be deployed: %s", app, payload["message"])
+	case "wake.failed":
+		return fmt.Sprintf("The app %s does not wake up: %s", app, payload["message"])
 	case "deploy.succeeded":
 		return fmt.Sprintf("The app %s is deployed.", app)
 	case "backup.failed", "job.failed", "replica.late": // the message has the name of the database or of the job

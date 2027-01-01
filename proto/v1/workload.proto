@@ -73,7 +73,39 @@ message Workload {
   // Where each replica is (read-only, only in list responses). Not "replicas": some
   // clients send that name with a number, and it has to stay ignored.
   repeated WorkloadReplica placements = 45;
+  // Read-only, only in list responses: SetWorkloadIdle changes it. With it, `status` can also be "asleep" or
+  // "waking", and an app that did not wake up is "failed" (#357).
+  WorkloadIdle idle = 46;
 }
+
+// An app that stops when nobody visits it, and wakes up with the next visit (ADR-008).
+message WorkloadIdle {
+  // Time without visits before it stops. 0: always on, which is the default.
+  int32 seconds = 1;
+  // Why this app cannot use it: compose | runtime | volume | replicas | node (its agent is older). Empty: it can.
+  string blocked = 2;
+  // awake | asleep | waking | failed. Empty while the node says nothing.
+  string state = 3;
+  // Seconds since 1970. 0: never.
+  int64 since = 4;
+  int64 last_visit_at = 5;
+  int32 wakes_today = 6;
+  int64 last_wake_ms = 7;
+  string error = 8;
+}
+
+// The app is deployed again only when this turns it on or off, and not when it changes the time.
+message SetWorkloadIdleRequest {
+  string workload_id = 1;
+  // 0, or from 60 to 86400.
+  int32 seconds = 2;
+}
+message SetWorkloadIdleResponse { WorkloadIdle idle = 1; }
+
+message WakeWorkloadRequest {
+  string workload_id = 1;
+}
+message WakeWorkloadResponse {}
 
 message WorkloadReplica {
   int32 index = 1;
@@ -595,6 +627,8 @@ service WorkloadService {
   rpc UpdateWorkload(UpdateWorkloadRequest) returns (UpdateWorkloadResponse);
   rpc DeleteWorkload(DeleteWorkloadRequest) returns (DeleteWorkloadResponse);
   rpc StopWorkload(StopWorkloadRequest) returns (StopWorkloadResponse);
+  rpc SetWorkloadIdle(SetWorkloadIdleRequest) returns (SetWorkloadIdleResponse);
+  rpc WakeWorkload(WakeWorkloadRequest) returns (WakeWorkloadResponse);
   rpc GetWorkloadLogs(GetWorkloadLogsRequest) returns (GetWorkloadLogsResponse);
   rpc ListBuilds(ListBuildsRequest) returns (ListBuildsResponse);
   rpc GetBuildLogs(GetBuildLogsRequest) returns (GetBuildLogsResponse);

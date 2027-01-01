@@ -548,6 +548,11 @@
   .nx-status[data-tone='busy'] { --nx-status: var(--nx-warn); color: var(--nx-warn-text); }
   .nx-status[data-tone='err'] { --nx-status: var(--nx-err); color: var(--nx-err); }
   .nx-status[data-tone='idle'] { --nx-status: var(--nx-idle); }
+  .nx-status[data-tone='asleep'] .nx-status-dot {
+    border: 2px solid var(--nx-idle);
+    border-radius: 50%;
+    background: none;
+  }
   .nx-status[data-tone='busy'] .nx-status-dot {
     animation: nx-breathe 1.4s ease-in-out infinite;
   }

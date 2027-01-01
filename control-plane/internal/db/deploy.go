@@ -51,6 +51,9 @@ type DesiredWorkload struct {
 	KeepContainer bool
 	// Identity: the container has a token of its own (#491).
 	Identity bool
+	// IdleSeconds: it stops after this time without visits. 0: always on (#357).
+	IdleSeconds int32
+	Wake        int64
 }
 
 type ObservedWorkload struct {
@@ -63,6 +66,7 @@ type ObservedWorkload struct {
 	LogLines           []string
 	Ready              bool
 	ProbeStatusJSON    string
+	Idle               *ObservedIdle
 }
 
 type Deployment struct {
@@ -254,7 +258,8 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 		       COALESCE(w.volume_mounts::text, '[]'),
 		       COALESCE(w.volume_pending_op::text, ''),
 		       COALESCE(w.environment_id::text, ''),
-		       w.identity_audience <> ''
+		       w.identity_audience <> '',
+		       CASE WHEN `+idleBlockedSQL+` = '' THEN w.idle_seconds ELSE 0 END, w.wake_order
 		FROM workload_replicas wr
 		JOIN workloads w ON w.id = wr.workload_id
 		JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
@@ -314,7 +319,7 @@ func ListDesiredWorkloadsForNode(ctx context.Context, pool *pgxpool.Pool, organi
 			&row.item.DesiredGeneration, &row.item.Action, &row.item.KeepContainer, &row.item.Runtime,
 			&row.item.NetworkName, &row.item.NetworkAlias, &row.item.UpdateStrategy, &row.item.SurgeHostPort, &row.maxSurge,
 			&row.probeRaw, &row.item.WorkloadID, &row.item.VolumeMountsJSON, &row.item.VolumePendingOpJSON,
-			&row.environmentID, &row.item.Identity,
+			&row.environmentID, &row.item.Identity, &row.item.IdleSeconds, &row.item.Wake,
 		); err != nil {
 			rows.Close()
 			return nil, err
@@ -620,6 +625,11 @@ func ApplyObservedWorkloads(ctx context.Context, pool *pgxpool.Pool, organizatio
 			return fmt.Errorf("apply observed replica %s: %w", item.ID, err)
 		} else if err := syncParentFromPrimary(ctx, tx, workloadID); err != nil {
 			return err
+		}
+		if workloadID != "" {
+			if err := saveObservedIdle(ctx, tx, organizationID, workloadID, item.Idle); err != nil {
+				return fmt.Errorf("save the state of an app that stops without visits: %w", err)
+			}
 		}
 		if item.HostPort > 0 && prevHostPort > 0 && item.HostPort != prevHostPort && workloadID != "" {
 			edgeRefreshWorkloadIDs[workloadID] = struct{}{}

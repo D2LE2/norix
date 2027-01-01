@@ -46,6 +46,8 @@ import {
   RevealWorkloadEnvRequestSchema,
   RollbackWorkloadRequestSchema,
   StopWorkloadRequestSchema,
+  SetWorkloadIdleRequestSchema,
+  WakeWorkloadRequestSchema,
   RuntimeType,
   WorkloadSchema,
   BackupWorkloadVolumeRequestSchema,
@@ -406,6 +408,15 @@ export async function deleteWorkloadVolume(workloadId: string, volumeName: strin
 
 export async function stopWorkload(id: string): Promise<void> {
   await workloadClient.stopWorkload(create(StopWorkloadRequestSchema, { workloadId: id }))
+}
+
+/** After how many seconds without visits the app stops. 0 is always on (#357). */
+export async function setWorkloadIdle(id: string, seconds: number): Promise<void> {
+  await workloadClient.setWorkloadIdle(create(SetWorkloadIdleRequestSchema, { workloadId: id, seconds }))
+}
+
+export async function wakeWorkload(id: string): Promise<void> {
+  await workloadClient.wakeWorkload(create(WakeWorkloadRequestSchema, { workloadId: id }))
 }
 
 export async function deployWorkload(id: string, containerPort?: number, hostPort?: number) {

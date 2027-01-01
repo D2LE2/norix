@@ -13,6 +13,8 @@ pub struct Capabilities {
     pub kvm_level: u32,
     pub hostname: String,
     pub agent_version: String,
+    /// It can stop an app without visits, and wake it up (#357).
+    pub idle_apps: bool,
 }
 
 pub fn detect(agent_version: &str) -> Capabilities {
@@ -29,6 +31,7 @@ pub fn detect(agent_version: &str) -> Capabilities {
             .and_then(|value| value.into_string().ok())
             .unwrap_or_else(|| "unknown".into()),
         agent_version: agent_version.to_string(),
+        idle_apps: false,
     }
 }
 

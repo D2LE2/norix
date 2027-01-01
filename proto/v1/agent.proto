@@ -14,6 +14,8 @@ message NodeCapabilities {
   uint32 kvm_level = 5;
   string hostname = 6;
   string agent_version = 7;
+  // It can stop an app that nobody visits, and wake it with the next visit (#357). An older agent leaves it on.
+  bool idle_apps = 8;
 }
 
 message NodeHeartbeat {
@@ -175,6 +177,10 @@ message DesiredWorkload {
   bool keep_container = 22;
   // The container has a token of its own (#491): ask for it with IdentityTokens.
   bool identity = 23;
+  // The app stops after this time without visits (#357). 0: always on.
+  int32 idle_seconds = 24;
+  // Grows each time that a person asks to wake it.
+  int64 wake = 25;
 }
 
 message DesiredWasmFunction {
@@ -233,6 +239,21 @@ message ObservedWorkload {
   repeated string log_lines = 7;
   bool ready = 8;
   string probe_status_json = 9;
+  // Only of an app that stops without visits.
+  ObservedIdle idle = 10;
+}
+
+message ObservedIdle {
+  // awake | asleep | waking | failed
+  string state = 1;
+  // Of the last change of state, and of the last visit: seconds since 1970, by the clock of the node.
+  int64 since = 2;
+  int64 last_visit_at = 3;
+  // The day is the one of UTC.
+  int32 wakes_today = 4;
+  int64 last_wake_ms = 5;
+  // Why it did not wake up.
+  string error = 6;
 }
 
 // One replica found on the node by container label, whatever the control plane believes (#315).
