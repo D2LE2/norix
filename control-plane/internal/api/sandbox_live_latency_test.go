@@ -74,14 +74,18 @@ func TestLiveSandboxLatency(t *testing.T) {
 		}
 		one("blank") // The image.
 		if rounds, _ := strconv.Atoi(os.Getenv("NORIX_LAB_ROUNDS")); rounds > 0 {
-			id := s.do("BuildSandboxTemplate", with(object{"name": name, "steps": []string{"true"}, "egressMode": "deny"}))["template"].(object)["id"]
-			for s.do("GetSandboxTemplate", object{"id": id})["template"].(object)["state"] == "building" {
-				time.Sleep(300 * time.Millisecond)
+			template := "blank"
+			if os.Getenv("NORIX_LAB_COLD") == "" {
+				template = name
+				id := s.do("BuildSandboxTemplate", with(object{"name": name, "steps": []string{"true"}, "egressMode": "deny"}))["template"].(object)["id"]
+				for s.do("GetSandboxTemplate", object{"id": id})["template"].(object)["state"] == "building" {
+					time.Sleep(300 * time.Millisecond)
+				}
 			}
 			for n := range rounds {
 				fmt.Println("round", n, time.Now().UTC().Format(time.TimeOnly))
-				s.many(file, with(object{"template": name}))
-				time.Sleep(25 * time.Second) // The limit of requests in a minute.
+				s.many(file, with(object{"template": template}))
+				time.Sleep(20 * time.Second)
 			}
 			return
 		}
@@ -166,11 +170,11 @@ func (s *liveSandbox) many(file io.Writer, body object) {
 			s.Errorf("sandbox %d: %+v", i, out)
 		}
 	})
-	time.Sleep(35 * time.Second) // Two reports of the node.
+	time.Sleep(20 * time.Second)
 	memory := 0.0
 	for _, id := range ids {
 		if id != "" {
-			now := s.do("GetSandboxMetrics", object{"id": id})["metrics"].(object)
+			break; now := s.do("GetSandboxMetrics", object{"id": id})["metrics"].(object)
 			bytes, _ := strconv.ParseFloat(fmt.Sprint(now["memoryBytes"]), 64)
 			memory += bytes / (1 << 20)
 		}

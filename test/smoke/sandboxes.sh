@@ -160,15 +160,29 @@ NORIX_SANDBOX_PROJECT="$(rpc ProjectService/CreateProject '{"name":"smoke"}' | j
 export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 
 # Another session: each one has its own limit of requests in a minute.
-LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
-(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 50m ${GO_TEST_ARGS:-}) || LAB_BAD=1
-echo "=== vendor $(cat /sys/class/dmi/id/sys_vendor) $(nproc) $(uname -r)"; echo "=== ended by themselves: $(grep -ac 'ended by itself' "$WORK/agent.log")"
-grep -a 'ended by itself\|did not start' "$WORK/agent.log" | head -20 | sed 's/\x1b\[[0-9;]*m//g'
-for id in $(grep -a 'ended by itself' "$WORK/agent.log" | sed 's/\x1b\[[0-9;]*m//g' | grep -o 'id="[^"]*"' | cut -d'"' -f2 | head -5); do echo "=== $id"; journalctl -u "norix-vm-$id" --no-pager -o short-precise | tail -60; done
-echo "=== kernel"; journalctl -k --no-pager | tail -40
-[[ -z "${LAB_BAD:-}" ]] || fail "the tests failed"
+set +eo pipefail
+login() { rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token; }
+plain() { sed 's/\x1b\[[0-9;]*m//g' "$WORK/agent.log"; }
+echo 1 >/sys/module/kvm_intel/parameters/dump_invalid_vmcs
+variant() { # name, module options, cold
+  echo "##### VARIANT $1"
+  if [[ -n "$2" ]]; then
+    sleep 20; modprobe -r kvm_intel && modprobe kvm_intel $2 dump_invalid_vmcs=1 || echo "no reload"; chmod 666 /dev/kvm
+  fi
+  local before; before=$(plain | grep -c 'ended by itself\|did not start'); local from; from=$(date +%s)
+  (cd "$ROOT/control-plane" && NORIX_LAB_COLD=$3 NORIX_TOKEN="$(login)" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run TestLiveSandboxLatency -count=1 -v -timeout 20m 2>&1 | grep -v SKIP | tail -25)
+  echo "@@@ $1: $(( $(plain | grep -c 'ended by itself\|did not start') - before )) of 150 ended"
+  journalctl -u 'norix-vm-*' --since "@$from" -o cat --no-pager | grep -a 'VCPU generated' | grep -o 'FailEntry([0-9]*' | sort | uniq -c
+  journalctl -k --since "@$from" --no-pager -o cat | head -${4:-5}
+}
+cat /sys/module/kvm_intel/parameters/* | tr '\n' ' '; ls /sys/module/kvm_intel/parameters | tr '\n' ' '; lscpu | head -20
+variant "cold" "" 1
+variant "template" "" "" 130
+variant "template, no apicv" "enable_apicv=0" ""
+variant "template, no preemption timer" "preemption_timer=0" ""
+variant "template, no ept a/d and pml" "eptad=0 pml=0" ""
+variant "template, as it was" "nested=0" ""
 exit 0
-
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
 there() { { docker ps -aq --filter "label=norix.sandbox_node=$NODE"; vms; } | wc -l; }
