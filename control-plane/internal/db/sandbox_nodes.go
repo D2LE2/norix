@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"os"
 	"regexp"
@@ -279,6 +280,11 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 						return roomErr
 					}
 				}
+				if len(sandbox.Volumes) > 0 {
+					if nodes, roomErr = nodesOfVolumes(ctx, tx, nodes, &sandbox); roomErr != nil {
+						return roomErr
+					}
+				}
 				node, tier, err = ChooseSandboxNode(nodes, sandbox, HostedMode())
 			}
 		}
@@ -300,6 +306,7 @@ type WantedSandbox struct {
 	Want        string            `json:"want"`
 	Tier        string            `json:"tier"`
 	Image       string            `json:"image"`
+	Pull        bool              `json:"pull,omitempty"`
 	CPU         int32             `json:"cpu"`
 	MemoryMB    int32             `json:"memory_mb"`
 	DiskMB      int32             `json:"disk_mb"`
@@ -325,8 +332,8 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 		}
 		for _, item := range items {
 			secrets, err := decodeEnvironmentJSON(item.secrets)
-			if err != nil {
-				return fmt.Errorf("secrets of the sandbox %s: %w", item.ID, err)
+			if err != nil { // It goes on without them, and the others of the node have their list.
+				slog.Error("the secrets of a sandbox were saved with another key of the panel", "sandbox_id", item.ID, "error", err)
 			}
 			if item.IdentityAudience != "" {
 				if item.Env == nil {
@@ -340,7 +347,7 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			}
 			credentials, err := openCredentials(item)
 			if err != nil {
-				return err
+				slog.Error("the credentials of a sandbox were saved with another key of the panel", "sandbox_id", item.ID, "error", err)
 			}
 			wanted = append(wanted, WantedSandbox{
 				Credentials: ForNode(credentials),
@@ -348,7 +355,9 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
-				CPU: item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
+				// From its registry, and never one that the node has for an app of somebody.
+				Pull: snapshot == "" && item.SnapshotID == "" && strings.HasPrefix(item.Template, SandboxImagePrefix),
+				CPU:  item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
 				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, ExpiresAt: item.ExpiresAt.Unix(),
 			})
 		}
@@ -413,8 +422,8 @@ func StopIdleSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string)
 
 // ExtendSandbox moves its end to that many seconds from now.
 func ExtendSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, seconds int32) (item Sandbox, err error) {
-	if seconds < 1 || seconds > maxSandboxTTLSeconds {
-		return Sandbox{}, fmt.Errorf("%w: ttl_seconds must be between 1 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
+	if seconds < 1 || seconds > MaxSandboxTTLSeconds {
+		return Sandbox{}, fmt.Errorf("%w: ttl_seconds must be between 1 and %d", ErrInvalidSandbox, MaxSandboxTTLSeconds)
 	}
 	return changeSandbox(ctx, pool, tenantID, sandboxID, `ttl_seconds = $2::int, expires_at = NOW() + $2::int * INTERVAL '1 second'`, seconds)
 }
@@ -557,8 +566,8 @@ func normalizeOnNode(sandbox Sandbox) (Sandbox, error) {
 	default:
 		return Sandbox{}, fmt.Errorf("%w: idle_action must be stop or pause", ErrInvalidSandbox)
 	}
-	if sandbox.IdleSeconds != 0 && (sandbox.IdleSeconds < 60 || sandbox.IdleSeconds > maxSandboxTTLSeconds) {
-		return Sandbox{}, fmt.Errorf("%w: idle_timeout_seconds must be 0, or between 60 and %d", ErrInvalidSandbox, maxSandboxTTLSeconds)
+	if sandbox.IdleSeconds != 0 && (sandbox.IdleSeconds < 60 || sandbox.IdleSeconds > MaxSandboxTTLSeconds) {
+		return Sandbox{}, fmt.Errorf("%w: idle_timeout_seconds must be 0, or between 60 and %d", ErrInvalidSandbox, MaxSandboxTTLSeconds)
 	}
 	most := int32(sandboxDiskBytes() >> 20)
 	if sandbox.DiskMB == 0 {

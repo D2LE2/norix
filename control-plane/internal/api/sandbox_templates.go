@@ -34,7 +34,8 @@ func sandboxTemplateToProto(t db.SandboxTemplate) *paasv1.SandboxTemplate {
 // complete fills what a request did not say, from its template or its copy, and checks the rest. The first one is
 // what the person asked for.
 func (service SandboxService) complete(ctx context.Context, org string, asked db.Sandbox) (full, wanted db.Sandbox, err error) {
-	if asked.SnapshotID == "" {
+	// Only a build starts from an image, and it was looked at before.
+	if asked.SnapshotID == "" && (asked.PreparedFor == "" || !strings.HasPrefix(asked.Template, db.SandboxImagePrefix)) {
 		if asked.SnapshotID, err = db.FindSandboxTemplate(ctx, service.pool, org, asked.ProjectID, asked.Template); err != nil {
 			return asked, wanted, err
 		}
@@ -74,7 +75,9 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 		}
 	}
 	// What is wrong in the request is an answer, and not a build that failed.
+	asked.PreparedFor = "build" // Nothing is created yet.
 	_, wanted, err := service.complete(ctx, org, asked)
+	asked.PreparedFor = ""
 	if err == nil {
 		err = service.checkPolicy(ctx, identity, wanted)
 	}

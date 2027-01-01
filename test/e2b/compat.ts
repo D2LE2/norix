@@ -64,4 +64,19 @@ assert.equal(await box.isRunning(), false);
 assert.equal(await box.kill(), false);
 await assert.rejects(Sandbox.getInfo(box.sandboxId), SandboxNotFoundError);
 await assert.rejects(box.commands.run("true"), SandboxNotRunningError);
+// A pause has all the time, and who connects again says how much is left.
+const sleeper = await Sandbox.create({ timeoutMs: 60_000, memoryMB: 128 });
+try {
+  await sleeper.pause({ mode: "filesystem" });
+  const paused = await Sandbox.getInfo(sleeper.sandboxId);
+  assert.ok(paused.endAt.getTime() > Date.now() + 86_400_000, `a pause ends ${paused.endAt}`);
+  const back = await Sandbox.connect(sleeper.sandboxId, { timeoutMs: 90_000 });
+  assert.equal((await back.commands.run("echo back")).stdout, "back\n");
+  assert.ok((await back.getInfo()).endAt.getTime() < Date.now() + 120_000);
+  // A shell that writes without end, and without a line, does not fill the memory of the panel.
+  await back.commands.run("printf '#!/bin/busybox ash\nwhile true; do printf 0123456789abcdef; done\n' >/tmp/s; chmod +x /tmp/s; rm /bin/sh; mv /tmp/s /bin/sh");
+  await assert.rejects(back.commands.run("true"), /without end/);
+} finally {
+  await sleeper.kill();
+}
 console.log("the TypeScript SDK of E2B works");

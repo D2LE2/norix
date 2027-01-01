@@ -40,6 +40,8 @@ pub(crate) const MARK: &str = "NORIX_OPERATION";
 pub(crate) struct Wanted {
     pub id: String,
     pub generation: i64,
+    /// From its registry, also when Docker has one with that name: it could be of an app.
+    pub pull: bool,
     /// It never ran: only then its container can be made.
     pub fresh: bool,
     /// `run`, `pause` with its programs, or stopped with its files.
@@ -990,6 +992,9 @@ impl Sandboxes {
         args.extend(network);
         if item.identity {
             args.extend(crate::identity::mount(&item.id));
+        }
+        if item.pull {
+            args.extend(["--pull".into(), "always".into()]);
         }
         // Its programs come with `exec`. This one only keeps it open, whatever the image starts.
         args.extend(["--entrypoint", "sleep", item.image.as_str(), "2147483647"].map(String::from));

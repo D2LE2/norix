@@ -33,7 +33,7 @@ Tested in CI with the packages `e2b` 2.68.0 for TypeScript and 2.68.1 for Python
 |---|---|
 | `Sandbox.create` with a template, `timeoutMs`, `envs`, `cpuCount`, `memoryMB`, `allowInternetAccess` | Yes. The template `base` is `blank`; the others are the ones of Norix, such as `python`, or [yours](sandboxes.md) |
 | `Sandbox.connect`, `getInfo`, `list` (also by state), `isRunning`, `setTimeout`, `kill` | Yes |
-| `pause` and `connect` after it | Yes. With its programs, only in a micro-VM; in the others, with `mode: "filesystem"` |
+| `pause` and `connect` after it | Yes. With its programs, only in a micro-VM; in the others, with `mode: "filesystem"`. A paused one stays for 7 days at most, and `connect` gives it the time that you say |
 | `commands.run`, also in the background, with `cwd`, `envs`, `timeoutMs`, `onStdout`, `onStderr` | Yes |
 | `commands.kill` | Yes |
 | `files.read`, `write`, `list`, `makeDir`, `rename`, `remove`, `exists`, `getInfo` | Yes. The owner and the group of a file are empty |

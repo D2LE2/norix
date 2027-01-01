@@ -479,7 +479,8 @@ async fn run_operation(
                 } else {
                     let pack = sandboxes.pack(name, operation.container)?;
                     let sent = sandbox_store::send(pack, &operation.key, &mut keys, output).await?;
-                    output.data(STDOUT, sent.to_string().as_bytes()).await?;
+                    let sent = sent.to_string() + "\n";
+                    output.data(STDOUT, sent.as_bytes()).await?;
                 }
                 Ok(Outcome::default())
             };

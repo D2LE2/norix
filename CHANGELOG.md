@@ -133,6 +133,8 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 ### Fixed
 
 - Many requests at the same time in an organization whose projects have no team of their own could leave the panel without connections to its database, until it started again.
+- **A project that has sandboxes, or their volumes, copies or templates, is not deleted** (#794): before, they went away with it without a word.
+- The rest of the review of the sandboxes (#794). A sandbox starts from an image only through a template; the last three good versions of a template stay, also after builds that failed; closing the internet of a sandbox is always possible; and the sandboxes of a lost node that came from a template start from it again.
 - The review of the sandboxes (#476) and its corrections: an image with volumes of its own has the same limit of disk, the name of a port stays with its organization for 30 days, and a node does not promise its memory twice to a sandbox that starts again.
 - **The private network between the nodes works on Ubuntu 26.04.** AppArmor only lets `wg-quick` read `/etc/wireguard` there, and the agent had its configuration in another directory: the node said that it was not connected. Update the agents.
 - The agent no longer opens the metadata address of a cloud provider when `NORIX_GIT_SSRF_ALLOWLIST` has a range that contains it (#481). The panel already did this. Only the address itself opens it.
