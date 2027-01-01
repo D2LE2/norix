@@ -143,7 +143,7 @@ Cada cambio crea 50 sandboxes desde una plantilla en un nodo con 4 procesadores 
 | Arrancar uno solo, desde cero, la mitad de las veces | de 313 a 406 ms | 321 ms |
 | Lo mismo, desde una plantilla | de 209 a 264 ms | 169 ms |
 
-Antes de las plantillas y de los que ya están listos, cada arranque era desde cero. Estas micro-VM están dentro de otra máquina virtual. En la de Amazon, una sola es igual de rápida, y 50 juntas esperan mucho más por un procesador: mide la tuya antes de poner muchas en un servidor alquilado. Todavía no se ha medido ningún servidor real.
+Antes de las plantillas y de los que ya están listos, cada arranque era desde cero. Estas micro-VM están dentro de otra máquina virtual. En la de Amazon, una sola es igual de rápida, y 50 juntas esperan mucho más por un procesador: mide la tuya antes de poner muchas en un servidor alquilado. Allí Norix deja cada micro-VM siempre en el mismo procesador, porque una que se mueve puede terminar sola (#802). Todavía no se ha medido ningún servidor real.
 
 ## Relacionado
 
