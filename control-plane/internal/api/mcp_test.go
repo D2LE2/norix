@@ -143,7 +143,7 @@ func TestAssistants(t *testing.T) {
 
 	var records int
 	f.must(f.system.QueryRow(f.ctx, `SELECT count(*) FROM audit_events WHERE organization_id = $1::uuid AND action = 'assistant.scale' AND metadata->>'assistant' = 'claude'`, f.org).Scan(&records))
-	if records != 2 {
+	if records != 3 {
 		t.Errorf("audit records: %d", records)
 	}
 }

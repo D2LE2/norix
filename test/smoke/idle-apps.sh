@@ -74,6 +74,8 @@ rpc() { norix_rpc_ok "v1.$1" "$2" "$TOKEN"; }
 norix() { NORIX_API="$NORIX_CP_URL" NORIX_TOKEN="$TOKEN" "$NORIX_CLI_BIN" "$@"; }
 JOIN="$(rpc AgentService/CreateJoinToken '{"nodeName":"one","ttlSeconds":3600}' | jq -r .token)"
 start_agent
+online() { [[ "$(sql "select count(*) from nodes where name='one' and status='online' and docker_socket and idle_apps")" == 1 ]]; }
+eventually 60 online
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"idle"}' | jq -r .project.id)"
 
 # deploy NAME VARIABLES : the app in $APP
