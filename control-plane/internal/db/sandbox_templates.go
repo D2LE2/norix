@@ -75,12 +75,18 @@ func queryTemplates(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([
 	})
 }
 
+// maxTemplates are the ones of an organization, by name.
+const maxTemplates = 100
+
 // findTemplate returns the copy that a sandbox starts from: name, the last version, or name@version. Empty for the
 // ones that Norix has.
 func findTemplate(ctx context.Context, tx pgx.Tx, projectID, text string) (snapshotID string, err error) {
 	text = strings.TrimSpace(text)
-	if slices.Contains(builtInTemplates, strings.ToLower(text)) || strings.HasPrefix(text, SandboxAgentPrefix) || strings.HasPrefix(text, SandboxImagePrefix) {
+	if slices.Contains(builtInTemplates, strings.ToLower(text)) || strings.HasPrefix(text, SandboxAgentPrefix) {
 		return "", nil
+	}
+	if strings.HasPrefix(text, SandboxImagePrefix) {
+		return "", SandboxProblemf(SandboxInvalid, "a sandbox does not start from an image: build a template from it, with norix sandbox template build --from %s", text)
 	}
 	name, number, pinned := strings.Cut(text, "@")
 	version, err := strconv.Atoi(number)
@@ -129,8 +135,17 @@ func AddSandboxTemplate(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
 			return err
 		}
-		if _, err := findTemplate(ctx, tx, t.ProjectID, t.Base); err != nil {
+		if !isImage {
+			if _, err := findTemplate(ctx, tx, t.ProjectID, t.Base); err != nil {
+				return err
+			}
+		}
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT (project_id, name)) FROM sandbox_templates WHERE (project_id, name) <> ($1::uuid, $2)`, t.ProjectID, t.Name).Scan(&count); err != nil {
 			return err
+		}
+		if count >= maxTemplates {
+			return SandboxProblemf(SandboxQuota, "there are %d templates, and the most is %d: delete some", count, maxTemplates)
 		}
 		var building bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_templates WHERE project_id = $1::uuid AND name = $2 AND state = 'building')`, t.ProjectID, t.Name).Scan(&building); err != nil {
@@ -210,9 +225,10 @@ func EndSandboxTemplate(ctx context.Context, pool *pgxpool.Pool, tenantID, id, s
 		}
 		_, err = tx.Exec(ctx, `
 			DELETE FROM sandbox_templates t WHERE t.project_id = $1::uuid AND t.name = $2 AND t.id <> $3::uuid
-			  AND (t.state = 'failed' OR t.version <= $4 - $5::int)
+			  AND (t.state = 'failed' OR t.version < (SELECT MIN(version) FROM (SELECT version FROM sandbox_templates
+			    WHERE project_id = $1::uuid AND name = $2 AND state = 'ready' ORDER BY version DESC LIMIT $4) newest))
 			  AND NOT EXISTS (SELECT 1 FROM sandbox_pools p WHERE p.project_id = t.project_id AND p.template = t.name || '@' || t.version)`,
-			t.ProjectID, t.Name, id, t.Version, templateVersions)
+			t.ProjectID, t.Name, id, templateVersions)
 		return err
 	})
 }
@@ -245,7 +261,8 @@ func cleanTemplates(ctx context.Context, tx pgx.Tx) error {
 		(TemplateTime + SandboxTransferTime + 5*time.Minute).Seconds())
 	_, err2 := tx.Exec(ctx, `DELETE FROM sandbox_snapshots c WHERE c.for_template AND NOT EXISTS (SELECT 1 FROM sandbox_templates t WHERE t.snapshot_id = c.id)
 		AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`)
-	return errors.Join(err1, err2)
+	_, err3 := tx.Exec(ctx, `DELETE FROM sandbox_approvals WHERE until < NOW()`)
+	return errors.Join(err1, err2, err3)
 }
 
 // TemplateIsUsed says if it is worth having a template in the nodes before somebody asks (#428): there are sandboxes

@@ -77,7 +77,7 @@ async fn address(
     output: &Output,
     part: usize,
 ) -> Result<String> {
-    let ask = json!({ "part": part }).to_string();
+    let ask = json!({ "part": part }).to_string() + "\n";
     output
         .data(crate::sandbox_channel::STDOUT, ask.as_bytes())
         .await?;

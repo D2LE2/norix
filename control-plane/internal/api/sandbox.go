@@ -298,7 +298,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			err = bringErr
 		}
 	}
-	onlyNode := asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0
+	onlyNode := asked.PreparedFor != "" || asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}
@@ -446,16 +446,21 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 	}
 	org := identity.OrganizationID
 	item, err := db.GetSandbox(ctx, service.pool, org, request.GetId())
+	less := false
 	if err == nil {
 		// With the rules of a new one.
+		oldMode, oldAllow := item.EgressMode, item.EgressAllow
 		item.EgressMode, item.EgressAllow = request.GetEgressMode(), request.GetEgressAllow()
 		// Its credentials do not change, and here they come without their values.
 		credentials := item.Credentials
 		item.Credentials = nil
+		before := item
+		before.EgressMode, before.EgressAllow = oldMode, oldAllow
 		item, err = db.NormalizeSandbox(item)
 		item.Credentials = credentials
+		less = db.SandboxOpensLess(before, item)
 	}
-	if err == nil {
+	if err == nil && !less { // To close is always possible, also after the rules changed.
 		err = service.checkPolicy(ctx, identity, item)
 	}
 	if err == nil {

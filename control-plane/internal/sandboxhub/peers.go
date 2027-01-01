@@ -150,13 +150,14 @@ func (h *Hub) Relay(ctx context.Context, nodeID string, socket Socket, tell func
 			_ = node.send(kindReset, id, nil)
 		}
 	}()
+	changed := h.Changed() // From here, and again before each message: none is lost in between.
 	go func() {
 		for {
-			changed := h.Changed()
 			select {
 			case <-ctx.Done():
 				return
 			case <-changed:
+				changed = h.Changed()
 				_ = link.send(kindControl, 0, []byte(`{"type":"changed"}`))
 			}
 		}

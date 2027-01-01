@@ -23,7 +23,7 @@ Cada fila dice qué lo demuestra. Para comprobarlo otra vez, abre la última eje
 | La parte de E2B | ✅ Experimental | Los paquetes publicados, en los tres (#417) |
 | Cuánto tarda en arrancar, medido en cada cambio | ✅ | La tabla del resumen de *Sandboxes in micro-VMs* (#400) |
 | Actualizar conserva lo que está vivo | ✅ | *Upgrade smoke (N-1 → N)* (#473) |
-| Ningún hallazgo crítico ni alto abierto | ✅ de las revisiones de una IA | La tabla de la última revisión. Nadie de fuera ha mirado todavía |
+| Ningún hallazgo crítico ni alto abierto | ✅ de las revisiones de una IA | La tabla de la [última revisión](https://github.com/D2LE2/norix/issues/795). Nadie de fuera ha mirado todavía |
 | Los documentos no prometen de más | ✅ | [VISION.md](../../VISION.md), [Sandboxes](../user/es/sandboxes.md) |
 
 **Resultado: Beta.** La etiqueta la decide la persona dueña del proyecto, en #470.

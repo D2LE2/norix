@@ -120,7 +120,7 @@ stateDiagram-v2
 | El servidor del nodo arranca de nuevo | Sus sandboxes arrancan otra vez con sus archivos. Sus programas, no. Si se fue la luz, puede perderse lo escrito en los últimos segundos, como en cualquier ordenador |
 | El panel arranca de nuevo | En los sandboxes no cambia nada |
 | El nodo no responde | El sandbox lo dice, y puede seguir vivo allí. Cuando el nodo vuelve, sigue |
-| El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes esperan a su nodo, y el nodo viejo elimina su copia cuando vuelve |
+| El nodo no vuelve | Sus sandboxes terminan a su hora. Si prefieres que empiecen de nuevo en otro nodo, **sin sus archivos**, pon `NORIX_SANDBOX_NODE_LOSS_MINUTES` en el panel. Solo se mueven a un nodo con el mismo aislamiento, los que tienen volúmenes o un agente de programación esperan a su nodo. Uno que salió de una copia o de una plantilla empieza otra vez desde ella, cuando otro nodo la tiene. El nodo viejo elimina su copia cuando vuelve |
 
 ## Internet
 
@@ -270,7 +270,7 @@ norix sandbox template rebuild --project <project-id> tools
 norix sandbox template rm --project <project-id> tools
 ```
 
-- `--from` es `blank`, `python`, `node`, `go`, otra plantilla, o una imagen: `image:debian:12-slim`. Solo imágenes públicas.
+- `--from` es `blank`, `python`, `node`, `go`, otra plantilla, o una imagen: `image:debian:12-slim`. Solo imágenes públicas: el nodo pregunta cada vez al registro, y nunca usa una que tenga para una app. Un sandbox no puede empezar desde una imagen sin una plantilla.
 - Cada `--run` es un comando para `sh`. El primero que falla termina la preparación, y ves su salida. La preparación tiene todo internet, o solo lo que diga `--allow`; los sandboxes que salen de ella tienen sus propias reglas.
 - **Una versión nunca cambia.** Preparar `tools` otra vez hace la siguiente. `--template tools` es la última que está lista, y `--template tools@2` es siempre esa. Norix guarda las 3 últimas; los sandboxes que salieron de una más vieja no cambian.
 - **En una micro-VM** sus sandboxes siguen desde su memoria. `--start "node server.js" --ready "wget -q -O - localhost:3000"` deja el programa en marcha, y la preparación espera a que el segundo comando termine bien. Un programa que guarda números aleatorios en su memoria tiene los mismos en todos.
@@ -371,7 +371,7 @@ norix sandbox policy approve <petición>
 - Uno que no dice su aislamiento recibe el de las reglas. Uno que pide menos recibe un error que dice qué regla.
 - `--project` añade reglas para un proyecto. Las de la organización siguen valiendo ahí.
 - Con `--approvals`, lo que no se permite se convierte en una petición para los propietarios. Un sí es para esa persona y esa misma cosa, durante un día; después la persona pide el sandbox otra vez. Si una de las reglas no tiene `--approvals`, nadie puede pedirlo.
-- Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está.
+- Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está. Cerrar su internet, o abrir menos, siempre se puede.
 - Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
 
 ## Agentes de programación

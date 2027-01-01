@@ -46,10 +46,11 @@ const (
 case "$1" in */bash) [ -x "$1" ] || { shift; set -- /bin/sh "$@"; };; esac
 exec "$@"`
 	// $1 is /proc/<number>. With the programs that it started, if it has a group of its own.
-	// One that ended is not there, also while nobody asked for its code yet, or if it ends just now.
-	e2bSignalScript = `[ -d "$1" ] || exit 44
-! grep -qs '^State:.*[ZX] (' "$1/status" || exit 44
-kill -s "$2" -- "-${1#/proc/}" 2>/dev/null || kill -s "$2" "${1#/proc/}" 2>/dev/null || exit 44`
+	// One that ended is not there, also while nobody asked for its code yet. BusyBox takes the "--" that the others need
+	// for one program more, and says that it failed.
+	e2bSignalScript = `[ -d "$1" ] && ! grep -qs '^State:.*[ZX] (' "$1/status" || exit 44
+end=--; kill -s 0 -- $$ 2>/dev/null || end=
+kill -s "$2" $end "-${1#/proc/}" 2>/dev/null || kill -s "$2" "${1#/proc/}" 2>/dev/null || exit 44`
 	e2bMoveScript = `[ -e "$1" ] || [ -L "$1" ] || exit 44
 mv -f -- "$1" "$2"`
 )
@@ -308,26 +309,51 @@ func (service e2b) kill(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// connect starts it if it does not run. The time can only grow, as in E2B.
+// still waits for one that is changing.
+func (service e2b) still(ctx context.Context, id string) (item *paasv1.Sandbox, err error) {
+	for range 120 {
+		found, err := service.GetSandbox(ctx, &paasv1.GetSandboxRequest{Id: id})
+		if err != nil {
+			return nil, err
+		}
+		switch item = found.GetSandbox(); item.GetState() {
+		case paasv1.SandboxState_SANDBOX_STATE_CREATING, paasv1.SandboxState_SANDBOX_STATE_PAUSING, paasv1.SandboxState_SANDBOX_STATE_STOPPING:
+		default:
+			return item, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+	return item, nil
+}
+
+// connect starts it if it does not run. The time of one that runs can only grow, as in E2B. One that was paused had
+// all the time that there is, and now it has what was asked.
 func (service e2b) connect(w http.ResponseWriter, r *http.Request) {
 	ctx, id := r.Context(), askedOf(r.Context()).sandbox
 	seconds := int32(300)
 	err := e2bBody(r, map[string]any{"timeout": &seconds})
-	var found *paasv1.GetSandboxResponse
+	var item *paasv1.Sandbox
 	if err == nil {
-		found, err = service.GetSandbox(ctx, &paasv1.GetSandboxRequest{Id: id})
+		item, err = service.still(ctx, id)
 	}
-	item := found.GetSandbox()
-	if err == nil && item.GetExpiresAt() < time.Now().Unix()+int64(seconds) {
+	started := false
+	switch item.GetState() {
+	case paasv1.SandboxState_SANDBOX_STATE_PAUSED, paasv1.SandboxState_SANDBOX_STATE_STOPPED, paasv1.SandboxState_SANDBOX_STATE_FAILED:
+		started = true
+		_, err = service.StartSandbox(ctx, &paasv1.StartSandboxRequest{Id: id})
+	}
+	if err == nil && (started || item.GetExpiresAt() < time.Now().Unix()+int64(seconds)) {
 		var more *paasv1.ExtendSandboxResponse
 		if more, err = service.ExtendSandbox(ctx, &paasv1.ExtendSandboxRequest{Id: id, TtlSeconds: seconds}); err == nil {
 			item = more.GetSandbox()
 		}
 	}
-	if err == nil && (item.GetState() == paasv1.SandboxState_SANDBOX_STATE_PAUSED || item.GetState() == paasv1.SandboxState_SANDBOX_STATE_STOPPED) {
-		var started *paasv1.StartSandboxResponse
-		started, err = service.StartSandbox(ctx, &paasv1.StartSandboxRequest{Id: id})
-		item = started.GetSandbox()
+	if err == nil && item.GetState() != paasv1.SandboxState_SANDBOX_STATE_RUNNING {
+		err = db.SandboxProblemf(db.SandboxNotRunning, "the sandbox could not start: %s", item.GetStateMessage())
 	}
 	if err != nil {
 		e2bError(w, err)
@@ -353,13 +379,16 @@ func (service e2b) pause(w http.ResponseWriter, r *http.Request) {
 	ctx, id := r.Context(), askedOf(r.Context()).sandbox
 	memory := true
 	err := e2bBody(r, map[string]any{"memory": &memory})
-	var found *paasv1.GetSandboxResponse
+	var item *paasv1.Sandbox
 	if err == nil {
-		found, err = service.GetSandbox(ctx, &paasv1.GetSandboxRequest{Id: id})
+		item, err = service.still(ctx, id)
 	}
-	if err == nil && e2bSandbox(found.GetSandbox())["state"] == "paused" {
+	if err == nil && e2bSandbox(item)["state"] == "paused" {
 		e2bRefuse(w, http.StatusConflict, "it is already paused")
 		return
+	}
+	if err == nil { // In E2B, one that is paused stays. Here it has the most that there is.
+		_, err = service.ExtendSandbox(ctx, &paasv1.ExtendSandboxRequest{Id: id, TtlSeconds: db.MaxSandboxTTLSeconds})
 	}
 	if err == nil && memory {
 		_, err = service.PauseSandbox(ctx, &paasv1.PauseSandboxRequest{Id: id})
@@ -367,6 +396,9 @@ func (service e2b) pause(w http.ResponseWriter, r *http.Request) {
 		_, err = service.StopSandbox(ctx, &paasv1.StopSandboxRequest{Id: id})
 	}
 	if err != nil {
+		if left := item.GetExpiresAt() - time.Now().Unix(); left > 0 { // It goes on, with the time that it had.
+			_, _ = service.ExtendSandbox(ctx, &paasv1.ExtendSandboxRequest{Id: id, TtlSeconds: int32(left)})
+		}
 		e2bError(w, err)
 		return
 	}
@@ -503,6 +535,9 @@ func (service e2b) Start(ctx context.Context, request *process.StartRequest, out
 		if !started {
 			first, early = append(first, stdout...), append(early, stderr...)
 			line, rest, complete := bytes.Cut(first, []byte("\n"))
+			if len(first)+len(early) > 64<<10 && !complete {
+				return connect.NewError(connect.CodeInternal, "the command did not start: its shell writes without end")
+			}
 			if !complete && event.GetExit() == nil {
 				return nil
 			}

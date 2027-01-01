@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"strconv"
@@ -118,7 +119,7 @@ func (p *sandboxPeers) Dial(ctx context.Context, nodeID string) (sandboxhub.Sock
 	if panel == "" {
 		return nil, sandboxhub.ErrOffline
 	}
-	at := time.Now().Unix()
+	at := time.Now().UnixNano()
 	mark, err := relayMark(nodeID, at)
 	if err != nil {
 		return nil, err
@@ -138,16 +139,38 @@ type peerSocket struct{ sandboxSocket }
 
 func (s peerSocket) CloseNow() error { return s.conn.CloseNow() }
 
+// usedMarks are the ones of the last two minutes: who reads one on the network cannot use it again.
+type usedMarks struct {
+	mu   sync.Mutex
+	used map[string]time.Time
+}
+
+func (m *usedMarks) first(mark string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	maps.DeleteFunc(m.used, func(_ string, at time.Time) bool { return time.Since(at) > 2*relayTime })
+	if _, there := m.used[mark]; there {
+		return false
+	}
+	m.used[mark] = time.Now()
+	return true
+}
+
 // SandboxRelayHandler serves the other panels.
 func SandboxRelayHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	marks := &usedMarks{used: map[string]time.Time{}}
 	return func(w http.ResponseWriter, r *http.Request) {
 		nodeID := r.URL.Query().Get("node")
 		text, mark, _ := strings.Cut(r.Header.Get(peerHeader), ".")
 		at, err := strconv.ParseInt(text, 10, 64)
-		age := time.Since(time.Unix(at, 0))
+		age := time.Since(time.Unix(0, at))
 		good, markErr := relayMark(nodeID, at)
 		if peerAddress() == "" || err != nil || markErr != nil || age.Abs() > relayTime || !hmac.Equal([]byte(mark), []byte(good)) {
 			http.Error(w, "only for the panels of this installation, with the same key and the same time", http.StatusUnauthorized)
+			return
+		}
+		if !marks.first(mark) {
+			http.Error(w, "this call was already made", http.StatusUnauthorized)
 			return
 		}
 		var organizationID string
