@@ -10,7 +10,7 @@ import (
 
 // checkPolicy is for a sandbox that is complete: with its isolation, its template and its internet.
 func (service SandboxService) checkPolicy(ctx context.Context, identity auth.SessionIdentity, item db.Sandbox) error {
-	ask := db.SandboxAsk{ProjectID: item.ProjectID, Template: item.Template, Isolation: item.Isolation, EgressMode: item.EgressMode, EgressAllow: append([]string{}, item.EgressAllow...)}
+	ask := db.SandboxAsk{ProjectID: item.ProjectID, Template: item.Template, Isolation: item.Isolation, EgressMode: item.EgressMode, EgressAllow: append([]string{}, item.EgressAllow...), DoNotAsk: item.DoNotAsk}
 	for _, credential := range item.Credentials {
 		ask.EgressAllow = append(ask.EgressAllow, db.CredentialName(credential.Host))
 	}

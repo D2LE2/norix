@@ -101,6 +101,7 @@ Nothing.
 | `idle_action` | `string` | stop (when it is empty), or pause: with its programs, and only in a micro-VM. |
 | `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
 | `credentials` | `repeated SandboxCredential` |  |
+| `do_not_ask` | `bool` | When the rules do not permit it, only say so. Without this, the owners also get a request. |
 
 **You get**
 

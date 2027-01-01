@@ -82,6 +82,14 @@ func TestSandboxPolicies(t *testing.T) {
 	set(db.SandboxPolicy{ProjectID: lab, Isolation: "require-microvm", Approvals: true})
 	ask := good
 	ask.ProjectID, ask.Isolation = lab, "require-gvisor"
+	quiet := ask
+	quiet.DoNotAsk = true
+	if no := check(quiet); !strings.Contains(no, "nobody asked yet") {
+		t.Errorf("without asking: %q", no)
+	}
+	if none, err := db.ListSandboxApprovals(ctx, pools.app, org); err != nil || len(none) != 0 {
+		t.Errorf("a request that nobody made: %+v %v", none, err)
+	}
 	if no := check(ask); !strings.Contains(no, "require-microvm") || !strings.Contains(no, "An owner can accept it") {
 		t.Errorf("in the project: %q", no)
 	}
@@ -104,6 +112,9 @@ func TestSandboxPolicies(t *testing.T) {
 	must(db.AnswerSandboxApproval(ctx, pools.app, org, all[0].ID, true, boss))
 	if no := check(ask); no != "" {
 		t.Errorf("after a yes: %q", no)
+	}
+	if no := check(quiet); no != "" {
+		t.Errorf("after a yes, without asking: %q", no)
 	}
 	more := ask
 	more.EgressAllow = append(slices.Clone(ask.EgressAllow), "files.pythonhosted.org:443")

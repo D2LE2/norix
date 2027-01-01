@@ -43,6 +43,7 @@ type Sandbox struct {
 	IdleAction     string // stop or pause.
 	Volumes        []SandboxMount
 	PreparedFor    string    // Only to create it: a pool or a template.
+	DoNotAsk       bool      // Only to create it: the owners do not get a request when the rules refuse it.
 	AgentAllow     *[]string // What it reaches when its agent is installed. nil: nothing to install.
 
 	IdentityAudience string // For whom its token is (#491). Empty: it has none.
