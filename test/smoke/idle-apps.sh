@@ -115,7 +115,7 @@ wait "$ws" && [[ "$(cat "$WORK/ws")" == ok ]] || fail "the WebSocket was cut: $(
 
 log "it sleeps without visits, and it is not a problem"
 eventually 240 sleeps "$web"
-[[ "$(curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/v1/home" | jq '.attention | length')" == 0 ]] || fail "asleep needs attention"
+[[ "$(curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/home" | jq '.attention | length')" == 0 ]] || fail "asleep needs attention"
 
 log "100 visits at once by the domain: all get their page, and the app starts once"
 seq 100 | xargs -P 100 -I{} curl -fsSk -m 70 --resolve "$HOST:443:127.0.0.1" -o "$WORK/visit-{}" "https://$HOST/" || fail "a visit was lost"
