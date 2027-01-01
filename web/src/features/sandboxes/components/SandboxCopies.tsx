@@ -28,7 +28,7 @@ export function Choice({ type = 'checkbox', name, label, note, checked, onChange
   )
 }
 
-/** Sends a form once, and says what went wrong in it. */
+/** Sends a form once, and says what went wrong in it. `done` is for one that stays open. */
 export function useSend() {
   const { apiError } = useLocale()
   const [busy, setBusy] = useState(false)
@@ -43,7 +43,7 @@ export function useSend() {
       setBusy(false)
     }
   }
-  return { busy, error, send }
+  return { busy, error, send, done: () => setBusy(false) }
 }
 
 export function FormEnd({ busy, error, wait, action, onClose, disabled }: { busy: boolean; error: string; wait: string; action: string; onClose: () => void; disabled?: boolean }) {

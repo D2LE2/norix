@@ -44,7 +44,7 @@ norix sandbox kill --id lab
 | `container` | El kernel del servidor, con menos permisos y el filtro de Docker | No |
 | `microvm` (beta) | Una máquina virtual: un Linux solo para ese sandbox y, alrededor, un hipervisor sin permisos | Sí, lo mejor |
 
-Lo pides al crear el sandbox (`isolation`):
+Lo pides al crear el sandbox. En el panel, en **Más opciones**: el más fuerte que haya, solo en una micro-VM, o micro-VM o gVisor. La página de cada nodo dice cuáles tiene. En la CLI y la API, con `isolation`:
 
 | Valor | Recibes |
 |---|---|
@@ -265,6 +265,8 @@ En el panel, **Más → Duplicar**, con cuántos quieres y si tienen sus program
 
 ## Plantillas
 
+En el panel, **Sandboxes → Guardado → Nueva plantilla**: con qué empieza y sus pasos, uno por línea. Su página enseña la salida mientras se prepara. Si un paso falla, dice cuál, y se sigue usando la versión de antes. **Cambiar** prepara la versión siguiente, y **Tener algunos listos** guarda [sandboxes ya listos](#sandboxes-ya-listos). Para usarla, pulsa allí **Crear un sandbox**, o elige **Algo guardado** en el formulario de uno nuevo.
+
 Una plantilla es con lo que empieza un sandbox, hecho una vez: tus paquetes, tus archivos, y en una micro-VM también un programa que ya está en marcha.
 
 ```bash
@@ -314,6 +316,8 @@ Desde la petición hasta la respuesta del primer comando, medido por la CI en un
 La CI lo mide en cada cambio, 15 veces cada uno, y falla si es mucho más lento. La tabla de cada ejecución está en el resumen del trabajo *Sandboxes in micro-VMs*.
 
 ## Volúmenes
+
+En el panel, **Sandboxes → Guardado → Nuevo volumen**. Después elígelo en **Más opciones** al crear un sandbox. La lista dice quién usa cada uno; los que nadie usa se pueden duplicar y borrar.
 
 Un volumen tiene archivos que se quedan cuando un sandbox termina:
 

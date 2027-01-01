@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Sandboxes → Saved** in the panel (#451): templates with their output while they are prepared, copies and volumes, and new sandboxes from them. The form of a sandbox also has a volume, and a pause when nobody uses it. When the rules of the organization say no, it says what to change, and asks an owner only if you want. In the API, `do_not_ask` does the same.
+- **Choose the isolation of a sandbox in the panel** (#342): the strongest that there is, only a micro-VM, or never a simple container. The page of a node says which ones it has.
 - **The page of a sandbox does more** (#451): pause and continue, duplicate, make a copy, what it uses now, what happened and where it went on the internet, and a name of yours for a port. [Guide](docs/user/sandboxes.md#copies).
 - **Sandboxes in a micro-VM** (#391, #396, #397), in beta: on a node with KVM, each sandbox has its own Linux, and it is the first choice of `best-available`. `require-microvm` gets it, or an error that says what is missing. Everything works as in the other isolations: commands, files, terminals, ports, internet rules, secrets. Prepare the node with `scripts/microvm/fetch.sh`. **A node that has KVM and gVisor, and that you prepare for this, gives micro-VMs to the new sandboxes**; the ones that exist do not change. Tried in CI, and not on real servers yet. [Guide](docs/user/sandboxes.md#micro-vms).
 - **One more layer around each micro-VM** (#789): Cloud Hypervisor starts with Landlock, and opens only the files of its own sandbox. It needs Linux 6.2; without it, `norix nodes list` says it in `sandboxProblem`, as it does when gVisor or the hypervisor cannot be used.
@@ -71,6 +73,7 @@
 
 ### Changed
 
+- In the panel, a table becomes cards when its own space is narrow, and not only on a phone: on a tablet its last buttons were cut.
 - `NORIX_MICROVM_HYPERVISOR=auto` chooses Cloud Hypervisor, and Firecracker only when it is the only one installed (#723). **If you have both and use `auto`, your micro-VMs change to Cloud Hypervisor.** `scripts/microvm/fetch.sh` downloads the hypervisor and the kernel that Norix is tested with, and checks them (#461). It replaces `fetch-kernel.sh` and `fetch-firecracker-kernel.sh`, whose kernel did not start in any recent Firecracker.
 - For contributors: the tests of micro-VMs start a real one in CI, and fail without KVM (#471). [How](docs/runbooks/CI_KVM_RUNNER.md).
 - `norix nodes delete` and the panel refuse to remove a node that still has sandboxes, and to empty a node says which ones stay until their time ends (#401). `norix nodes drain --destroy-sandboxes` does not wait: it destroys them with their files.

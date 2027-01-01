@@ -44,7 +44,7 @@ norix sandbox kill --id lab
 | `container` | The kernel of the server, with fewer permissions and the filter of Docker | No |
 | `microvm` (beta) | A virtual machine: a Linux only for that sandbox, and around it a hypervisor without permissions | Yes, the best one |
 
-You ask for it when you create the sandbox (`isolation`):
+You ask for it when you create the sandbox. In the panel, in **More options**: the strongest that there is, only in a micro-VM, or micro-VM or gVisor. The page of each node says which ones it has. In the CLI and the API, with `isolation`:
 
 | Value | You get |
 |---|---|
@@ -265,6 +265,8 @@ In the panel, **More → Duplicate**, with how many you want and if they have it
 
 ## Templates
 
+In the panel, **Sandboxes → Saved → New template**: what it starts with and its steps, one in each line. Its page shows the output while it is prepared. If a step fails, it says which one, and the version of before is still used. **Change** prepares the next version, and **Have some ready** keeps [sandboxes that are ready](#sandboxes-that-are-ready). To use it, press **Create a sandbox** there, or choose **Something saved** in the form of a new one.
+
 A template is what a sandbox starts with, made once: your packages, your files, and in a micro-VM also a program that is already running.
 
 ```bash
@@ -314,6 +316,8 @@ From the request until the first command answered, measured by CI in a shared se
 CI measures it in each change, 15 times each one, and fails when it is much slower. The table of each run is in the summary of the job *Sandboxes in micro-VMs*.
 
 ## Volumes
+
+In the panel, **Sandboxes → Saved → New volume**. Then choose it in **More options** when you create a sandbox. The list says who uses each one; the ones that nobody uses can be duplicated and deleted.
 
 A volume has files that stay when a sandbox ends:
 

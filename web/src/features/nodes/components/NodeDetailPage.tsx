@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import type { Node } from '../../../gen/v1/agent_pb'
 import { Role } from '../../../gen/v1/auth_pb'
-import { useLocale } from '../../../shared/i18n'
+import { useLocale, type MessageKey } from '../../../shared/i18n'
+import '../../../shared/i18n/sandboxes'
 import { changes } from '../../../shared/lib/changes'
 import { relativeAge } from '../../../shared/lib/format'
 import { fetchControlPlaneStatus } from '../../../shared/lib/status'
@@ -198,6 +199,7 @@ function NodeView({ nodeId, section }: { nodeId: string; section: string }) {
             </Notice>
           ) : null}
           {!online ? null : diskTotal(node) > 0 ? <DiskCard node={node} canChange={canChange} onChanged={refresh} /> : <LayerCard title={t('home.use')}><NodeUse node={node} /></LayerCard>}
+          {online && works ? <SandboxTiers node={node} /> : null}
           <LayerCard flush title={t('nodes.runs')}>
             {resources.length ? <Resources items={resources} /> : <p className="p-(--nx-pad) text-sm text-fg-dim">{t('nodes.runsNothing')}</p>}
           </LayerCard>
@@ -228,6 +230,23 @@ function Notice({ title, bad, children }: { title: string; bad?: boolean; childr
       <h2 className="mb-1 font-[650] text-fg">{title}</h2>
       <div className="text-fg-dim [overflow-wrap:anywhere]">{children}</div>
     </section>
+  )
+}
+
+/** The isolation that its sandboxes can have (#342). */
+function SandboxTiers({ node }: { node: Node }) {
+  const { t } = useLocale()
+  const names = ['microvm', 'gvisor', 'container'].filter((tier) => node.sandboxTiers.includes(tier)).map((tier, index) => {
+    const name = t(`sandboxes.tier.${tier}` as MessageKey)
+    return index && tier !== 'gvisor' ? name.toLowerCase() : name
+  })
+  const text = names.length > 1 ? t('nodes.sandboxes.and', { first: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' }) : names[0]
+  const more = !names.length ? t('nodes.sandboxes.none') : node.sandboxTiers.includes('microvm') ? '' : t(node.capabilities?.kvmLevel ? 'nodes.sandboxes.prepare' : 'nodes.sandboxes.noKvm')
+  return (
+    <LayerCard title={t('nodes.sandboxes')}>
+      {text ? <p className="text-sm">{text}</p> : null}
+      {more ? <p className="max-w-[70ch] text-sm text-fg-dim">{more}</p> : null}
+    </LayerCard>
   )
 }
 

@@ -104,7 +104,7 @@ export function ComposeForm({ target, back }: { target: Target; back: string }) 
         <form onSubmit={(event) => { event.preventDefault(); void run(() => deploy(source, settings)) }}>
           <h2 className="text-base font-[650] text-fg">{t('compose.servicesTitle', { file: source.composePath })}</h2>
           <p className="mt-1 text-sm text-fg-dim">{t('compose.splitHelp')}</p>
-          <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--nx-divider)]">
+          <div className="@container mt-4 overflow-x-auto rounded-lg border border-[var(--nx-divider)]">
             <table className="nx-table nx-table--stack">
               <thead>
                 <tr>
