@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::Ipv4Addr;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -151,6 +151,23 @@ fn kernel() -> PathBuf {
     asset("NORIX_MICROVM_KERNEL", "vmlinux")
 }
 
+/// What the sandbox writes goes straight to the disk. Through the memory of the server it would count as memory of
+/// the micro-VM, and a program that writes fast would end it. Not all the file systems can.
+fn straight(disk: &Path) -> &'static str {
+    #[repr(align(4096))]
+    struct Block([u8; 512]);
+    let mut block = Block([0; 512]);
+    let open = std::fs::File::options()
+        .read(true)
+        .custom_flags(libc::O_DIRECT)
+        .open(disk);
+    // The disk of the guest has blocks of 512 bytes, and some real ones are larger.
+    match open.and_then(|file| file.read_exact_at(&mut block.0, 512)) {
+        Ok(()) => ",direct=on",
+        Err(_) => "",
+    }
+}
+
 /// NORIX_SANDBOX_DISK_MBPS, in bytes in a second: what each sandbox can read, and write, of the disk of the node.
 /// 0: no limit.
 pub(crate) fn disk_speed() -> u64 {
@@ -283,7 +300,7 @@ fn silent(error: std::io::Error) -> anyhow::Error {
 /// to the socket of another sandbox: this one is only its own. The path works while the file is open.
 pub(crate) fn socket(dir: &Path, name: &str) -> Result<(std::fs::File, PathBuf)> {
     use std::os::fd::AsRawFd;
-    use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+    use std::os::unix::fs::FileTypeExt;
     let open = |path: &Path, flags| {
         let mut how = std::fs::OpenOptions::new();
         how.read(true)
@@ -760,12 +777,18 @@ impl Vms {
             "cid=3,socket=/vm/vsock",
             "--disk",
             &format!("path=/image,readonly=on,image_type=raw,sparse=off{slow}"),
-            &format!("path=/disk,image_type=raw,sparse=on{slow}"),
+            &format!(
+                "path=/disk,image_type=raw,sparse=on{}{slow}",
+                straight(&folder.join("disk"))
+            ),
         ]
         .map(String::from)
         .into();
-        for n in 0..volumes.len() {
-            options.push(format!("path=/volume{n},image_type=raw,sparse=on{slow}"));
+        for (n, disk) in volumes.iter().enumerate() {
+            options.push(format!(
+                "path=/volume{n},image_type=raw,sparse=on{}{slow}",
+                straight(disk)
+            ));
         }
         if landlock() {
             options.push("--landlock-rules".into());
@@ -1411,6 +1434,15 @@ mod tests {
         let (gone, came) = tokio::join!(UnixStream::connect(path), listen.accept());
         assert!(gone.is_ok() && came.is_ok());
         std::fs::remove_dir_all(all).unwrap();
+    }
+
+    #[test]
+    fn a_disk_goes_straight_when_its_file_system_can() {
+        assert_eq!(straight(Path::new("/proc/self/status")), "");
+        let disk = std::env::temp_dir().join(format!("norix-disk-{}", std::process::id()));
+        std::fs::write(&disk, [0; 4096]).unwrap();
+        assert!(["", ",direct=on"].contains(&straight(&disk)));
+        std::fs::remove_file(&disk).unwrap();
     }
 
     #[test]
