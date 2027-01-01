@@ -230,8 +230,8 @@ cli create --project "$NORIX_SANDBOX_PROJECT" --name far --snapshot far >/dev/nu
 [[ "$(cli exec --id far -- sh -c 'head -c 21 /root/plain; wc -c </root/there/big')" == "nobody can read this"$'\n'"9000000" ]] || fail "from outside: $(cli exec --id far -- ls -la /root)"
 cli kill --id far >/dev/null
 lose
-docker exec "$S3" sh -c 'f=$(find /tmp/norix -type f -path "*/sandboxes/*"); printf x | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null'
-! cli create --project "$NORIX_SANDBOX_PROJECT" --name bad --snapshot far >"$WORK/bad" 2>&1 || fail "a copy that somebody changed"
+docker exec "$S3" sh -c 'f=$(find /tmp/norix -type f -path "*/sandboxes/*"); new=x; [ "$(dd if="$f" bs=1 skip=5000 count=1 2>/dev/null)" != x ] || new=y; printf $new | dd of="$f" bs=1 seek=5000 conv=notrunc 2>/dev/null'
+! cli create --project "$NORIX_SANDBOX_PROJECT" --name bad --snapshot far >"$WORK/bad" 2>&1 || fail "a copy that somebody changed was good: $(cat "$WORK/bad")"
 grep -q "damaged" "$WORK/bad" || fail "a copy that somebody changed: $(cat "$WORK/bad")"
 cli snapshot rm far >/dev/null
 until_is 0 stored

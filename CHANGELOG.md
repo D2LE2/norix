@@ -138,6 +138,8 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 
 ### Fixed
 
+- **A sandbox that was ready has its variables and its secrets from its first command** (#815). For an instant, a command could run without them.
+- **A program that writes a lot to the disk does not end its micro-VM** (#812): what it wrote counted as memory of the sandbox, and a slow disk could not free it in time. Norix started it again with its files, and without what was in memory. The limit of memory does not change.
 - **The output of a short command in a micro-VM is not lost when the server is very busy** (#808): the command ended well and with an empty output, because nobody had had time to read it.
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
 - **Many micro-VMs at once on a rented server of Amazon do not end by themselves** (#802). When one moved from a processor to another, the processor could refuse to go on with it. There, each one now stays in its own. Other servers do not change. Tried in CI, on the machines of Amazon that it has.
