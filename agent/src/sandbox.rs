@@ -1317,6 +1317,36 @@ pub(crate) async fn end_programs(name: &str, operation: &str, signal: i32) {
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn only_the_image_of_a_template_asks_its_registry() {
+        let (reports, _) = mpsc::channel(1);
+        let all = Sandboxes {
+            node_id: "n".into(),
+            workdir: std::env::temp_dir(),
+            panel: String::new(),
+            vms: Arc::new(Vms::new(&std::env::temp_dir())),
+            volumes: Volumes::new(&std::env::temp_dir()),
+            network: Mutex::default(),
+            list: Mutex::default(),
+            busy: Mutex::default(),
+            fresh_copies: Mutex::default(),
+            fetching: std::sync::Mutex::default(),
+            recovered: tokio::sync::OnceCell::new(),
+            reports,
+            limits: Mutex::default(),
+            disks: Mutex::default(),
+        };
+        for pull in [true, false] {
+            let item = Wanted {
+                pull,
+                image: "debian:12".into(),
+                ..Wanted::default()
+            };
+            let args = all.run_args(&item, "x", Vec::new(), None).join(" ");
+            assert_eq!(args.contains("--pull always"), pull, "{args}");
+        }
+    }
+
     #[test]
     fn a_copy_that_nobody_waits_for_can_come_again() {
         let all = std::sync::Mutex::default();
