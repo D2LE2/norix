@@ -79,6 +79,12 @@ const (
 	// WorkloadServiceStopWorkloadProcedure is the procedure name of the WorkloadService's StopWorkload
 	// RPC.
 	WorkloadServiceStopWorkloadProcedure = "/v1.WorkloadService/StopWorkload"
+	// WorkloadServiceSetWorkloadIdleProcedure is the procedure name of the WorkloadService's
+	// SetWorkloadIdle RPC.
+	WorkloadServiceSetWorkloadIdleProcedure = "/v1.WorkloadService/SetWorkloadIdle"
+	// WorkloadServiceWakeWorkloadProcedure is the procedure name of the WorkloadService's WakeWorkload
+	// RPC.
+	WorkloadServiceWakeWorkloadProcedure = "/v1.WorkloadService/WakeWorkload"
 	// WorkloadServiceGetWorkloadLogsProcedure is the procedure name of the WorkloadService's
 	// GetWorkloadLogs RPC.
 	WorkloadServiceGetWorkloadLogsProcedure = "/v1.WorkloadService/GetWorkloadLogs"
@@ -330,6 +336,20 @@ var (
 			Procedure:  WorkloadServiceStopWorkloadProcedure,
 		}
 	})
+	workloadServiceSetWorkloadIdleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("SetWorkloadIdle"),
+			Procedure:  WorkloadServiceSetWorkloadIdleProcedure,
+		}
+	})
+	workloadServiceWakeWorkloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_workload_proto.Services().ByName("WorkloadService").Methods().ByName("WakeWorkload"),
+			Procedure:  WorkloadServiceWakeWorkloadProcedure,
+		}
+	})
 	workloadServiceGetWorkloadLogsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -506,6 +526,8 @@ type WorkloadServiceClient interface {
 	UpdateWorkload(context.Context, *v1.UpdateWorkloadRequest) (*v1.UpdateWorkloadResponse, error)
 	DeleteWorkload(context.Context, *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error)
 	StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error)
+	SetWorkloadIdle(context.Context, *v1.SetWorkloadIdleRequest) (*v1.SetWorkloadIdleResponse, error)
+	WakeWorkload(context.Context, *v1.WakeWorkloadRequest) (*v1.WakeWorkloadResponse, error)
 	GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error)
 	ListBuilds(context.Context, *v1.ListBuildsRequest) (*v1.ListBuildsResponse, error)
 	GetBuildLogs(context.Context, *v1.GetBuildLogsRequest) (*v1.GetBuildLogsResponse, error)
@@ -557,6 +579,8 @@ type WorkloadServiceHandler interface {
 	UpdateWorkload(context.Context, *v1.UpdateWorkloadRequest) (*v1.UpdateWorkloadResponse, error)
 	DeleteWorkload(context.Context, *v1.DeleteWorkloadRequest) (*v1.DeleteWorkloadResponse, error)
 	StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error)
+	SetWorkloadIdle(context.Context, *v1.SetWorkloadIdleRequest) (*v1.SetWorkloadIdleResponse, error)
+	WakeWorkload(context.Context, *v1.WakeWorkloadRequest) (*v1.WakeWorkloadResponse, error)
 	GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error)
 	ListBuilds(context.Context, *v1.ListBuildsRequest) (*v1.ListBuildsResponse, error)
 	GetBuildLogs(context.Context, *v1.GetBuildLogsRequest) (*v1.GetBuildLogsResponse, error)
@@ -604,6 +628,8 @@ func RegisterWorkloadServiceHandler(server *connect.Server, svc WorkloadServiceH
 		connect.Method{Spec: workloadServiceUpdateWorkloadSpec(), Handler: adapter.updateWorkload},
 		connect.Method{Spec: workloadServiceDeleteWorkloadSpec(), Handler: adapter.deleteWorkload},
 		connect.Method{Spec: workloadServiceStopWorkloadSpec(), Handler: adapter.stopWorkload},
+		connect.Method{Spec: workloadServiceSetWorkloadIdleSpec(), Handler: adapter.setWorkloadIdle},
+		connect.Method{Spec: workloadServiceWakeWorkloadSpec(), Handler: adapter.wakeWorkload},
 		connect.Method{Spec: workloadServiceGetWorkloadLogsSpec(), Handler: adapter.getWorkloadLogs},
 		connect.Method{Spec: workloadServiceListBuildsSpec(), Handler: adapter.listBuilds},
 		connect.Method{Spec: workloadServiceGetBuildLogsSpec(), Handler: adapter.getBuildLogs},
@@ -702,6 +728,14 @@ func (UnimplementedWorkloadServiceHandler) DeleteWorkload(context.Context, *v1.D
 
 func (UnimplementedWorkloadServiceHandler) StopWorkload(context.Context, *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.StopWorkload is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) SetWorkloadIdle(context.Context, *v1.SetWorkloadIdleRequest) (*v1.SetWorkloadIdleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.SetWorkloadIdle is not implemented")
+}
+
+func (UnimplementedWorkloadServiceHandler) WakeWorkload(context.Context, *v1.WakeWorkloadRequest) (*v1.WakeWorkloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.WorkloadService.WakeWorkload is not implemented")
 }
 
 func (UnimplementedWorkloadServiceHandler) GetWorkloadLogs(context.Context, *v1.GetWorkloadLogsRequest) (*v1.GetWorkloadLogsResponse, error) {
@@ -935,6 +969,22 @@ func (c *workloadServiceClient) DeleteWorkload(ctx context.Context, req *v1.Dele
 func (c *workloadServiceClient) StopWorkload(ctx context.Context, req *v1.StopWorkloadRequest) (*v1.StopWorkloadResponse, error) {
 	var res v1.StopWorkloadResponse
 	if err := c.client.CallUnary(ctx, workloadServiceStopWorkloadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) SetWorkloadIdle(ctx context.Context, req *v1.SetWorkloadIdleRequest) (*v1.SetWorkloadIdleResponse, error) {
+	var res v1.SetWorkloadIdleResponse
+	if err := c.client.CallUnary(ctx, workloadServiceSetWorkloadIdleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workloadServiceClient) WakeWorkload(ctx context.Context, req *v1.WakeWorkloadRequest) (*v1.WakeWorkloadResponse, error) {
+	var res v1.WakeWorkloadResponse
+	if err := c.client.CallUnary(ctx, workloadServiceWakeWorkloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1328,6 +1378,30 @@ func (h workloadServiceHandler) stopWorkload(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.StopWorkload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) setWorkloadIdle(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWorkloadIdleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWorkloadIdle(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workloadServiceHandler) wakeWorkload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WakeWorkloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WakeWorkload(ctx, &req)
 	if err != nil {
 		return err
 	}

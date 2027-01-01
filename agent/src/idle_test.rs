@@ -383,3 +383,143 @@ async fn the_panel_wakes_it_changes_its_time_and_turns_it_off() {
     home.doors.sync(&[], &[], &[wanted]).await;
     assert!(home.doors.none());
 }
+
+/// With the engine of this machine: on, asleep, a deploy while it sleeps, stopped by a person, and off.
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn real_containers_sleep_and_wake_up() {
+    use crate::client::ObservedWorkload;
+
+    let runtime = Runtime::detect().await.unwrap();
+    let dir = std::env::temp_dir().join(format!("norix-725-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    start(&runtime, &dir).await;
+    let doors = doors().unwrap();
+    let id = format!("{:032x}", 0x725_0000_u128 + u128::from(std::process::id()));
+    let free = || {
+        let free = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
+        i32::from(free.local_addr().unwrap().port())
+    };
+    let mut app = DesiredWorkload {
+        id: id.clone(),
+        workload_id: id.clone(),
+        name: "idle".into(),
+        image: "nginx:alpine".into(),
+        runtime: "container".into(),
+        memory_limit_mb: 64,
+        container_port: 80,
+        host_port: free(),
+        surge_host_port: free(),
+        desired_generation: 1,
+        action: "run".into(),
+        probe_spec_json: r#"{"readiness":{"type":"http"}}"#.into(),
+        ..Default::default()
+    };
+    let docker = |args: &str| {
+        let args = args.split(' ');
+        let out = std::process::Command::new("docker").args(args).output();
+        String::from_utf8_lossy(&out.unwrap().stdout)
+            .trim()
+            .to_string()
+    };
+    let up = || docker(&format!("ps -q --filter label=norix.replica_id={id}"));
+    let apply = |app: DesiredWorkload| {
+        let runtime = &runtime;
+        async move {
+            let observed = runtime.reconcile(std::slice::from_ref(&app)).await;
+            runtime
+                .remove_replaced(std::slice::from_ref(&app), true)
+                .await;
+            observed.into_iter().next().unwrap()
+        }
+    };
+    // Until the app is there, as the panel does: it learns the new port, and asks for nothing more.
+    let deploy = |mut app: DesiredWorkload| async move {
+        for _ in 0..60 {
+            let observed: ObservedWorkload = apply(app.clone()).await;
+            if observed.status == "running"
+                && observed.observed_generation == app.desired_generation
+            {
+                app.host_port = observed.host_port;
+                app.action = "none".into();
+                return app;
+            }
+            sleep(Duration::from_millis(300)).await;
+        }
+        panic!("the deploy does not end");
+    };
+    let get = |port: i32| {
+        visit(
+            port as u16,
+            "GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n",
+        )
+    };
+    let asleep = |app: DesiredWorkload| async move {
+        for _ in 0..80 {
+            let observed = apply(app.clone()).await;
+            if observed.idle.is_some_and(|idle| idle.state == "asleep") {
+                assert!(observed.ready && observed.status == "running");
+                return;
+            }
+            sleep(Duration::from_millis(250)).await;
+        }
+        panic!("the app does not sleep");
+    };
+
+    let mut app = {
+        app = deploy(app).await;
+        assert!(get(app.host_port).await.contains("200 OK"));
+        assert!(doors.none());
+        app
+    };
+
+    app.idle_seconds = 2;
+    app.surge_host_port = free();
+    (app.desired_generation, app.action) = (2, "run".into());
+    app = deploy(app).await;
+    assert!(get(app.host_port).await.contains("200 OK"));
+    asleep(app.clone()).await;
+    assert_eq!(up(), "");
+
+    let answers = futures_util::future::join_all((0..100).map(|_| get(app.host_port))).await;
+    assert!(
+        answers.iter().all(|one| one.contains("200 OK")),
+        "{answers:?}"
+    );
+    let report = doors.report(app.host_port).unwrap();
+    assert_eq!((report.state.as_str(), report.wakes_today), ("awake", 1));
+
+    asleep(app.clone()).await;
+    app.surge_host_port = free();
+    (app.desired_generation, app.action) = (3, "run".into());
+    app = deploy(app).await;
+    assert!(get(app.host_port).await.contains("200 OK"));
+
+    asleep(app.clone()).await;
+    (app.desired_generation, app.action, app.keep_container) = (4, "stop".into(), true);
+    assert_eq!(apply(app.clone()).await.status, "stopped");
+    assert_eq!(get(app.host_port).await, "");
+    assert_eq!(up(), "");
+    (app.desired_generation, app.action) = (5, "run".into());
+    app = deploy(app).await;
+    assert!(get(app.host_port).await.contains("200 OK"));
+
+    asleep(app.clone()).await;
+    app.idle_seconds = 0;
+    app.surge_host_port = free();
+    (app.desired_generation, app.action) = (6, "run".into());
+    app = deploy(app).await;
+    assert!(get(app.host_port).await.contains("200 OK"));
+    sleep(Duration::from_secs(4)).await;
+    apply(app.clone()).await;
+    assert!(get(app.host_port).await.contains("200 OK"));
+    assert!(doors.none());
+
+    (app.desired_generation, app.action, app.keep_container) = (7, "stop".into(), false);
+    apply(app.clone()).await;
+    assert_eq!(
+        docker(&format!("ps -aq --filter label=norix.replica_id={id}")),
+        ""
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
