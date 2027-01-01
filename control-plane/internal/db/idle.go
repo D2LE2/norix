@@ -24,6 +24,8 @@ type ObservedIdle struct {
 	WakesToday  int32  `json:"wakes_today"`
 	LastWakeMs  int64  `json:"last_wake_ms"`
 	Error       string `json:"error"`
+	// Told: the owner knows that it does not wake up. Each visit tries again, and that is not news.
+	Told bool `json:"told,omitempty"`
 }
 
 // WorkloadIdle is the option of an app and what it does now.
@@ -146,32 +148,43 @@ func idleAllows(ctx context.Context, tx pgx.Tx, workload Workload) error {
 	return nil
 }
 
-// saveObservedIdle keeps what the node said. The first time that the app does not wake up, it tells it.
+// saveObservedIdle keeps what the node said. When the app stops waking up, it tells the owner once.
 func saveObservedIdle(ctx context.Context, tx pgx.Tx, tenantID, workloadID string, observed *ObservedIdle) error {
-	raw := "{}"
-	if observed != nil {
-		observed.Error = truncate(observed.Error, 500)
-		encoded, err := json.Marshal(observed)
-		if err != nil {
-			return err
-		}
-		raw = string(encoded)
-	}
-	var projectID, project, name string
-	err := tx.QueryRow(ctx, `
-		UPDATE workloads w SET idle = $2::jsonb
-		FROM workloads old JOIN projects p ON p.id = old.project_id
-		WHERE w.id = $1::uuid AND old.id = w.id AND w.idle IS DISTINCT FROM $2::jsonb
-		RETURNING CASE WHEN COALESCE(old.idle->>'state', '') <> 'failed' THEN p.id::text ELSE '' END, p.name, w.name`,
-		workloadID, raw).Scan(&projectID, &project, &name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil || projectID == "" || observed == nil || observed.State != "failed" {
+	var raw, projectID, project, name string
+	if err := tx.QueryRow(ctx, `
+		SELECT w.idle::text, p.id::text, p.name, w.name FROM workloads w JOIN projects p ON p.id = w.project_id WHERE w.id = $1::uuid`,
+		workloadID).Scan(&raw, &projectID, &project, &name); err != nil {
 		return err
 	}
-	return EnqueueNotification(ctx, tx, tenantID, projectID, "wake.failed", fmt.Sprintf("wake.failed:%s:%d", workloadID, observed.Since), map[string]string{
+	if observed == nil {
+		if raw == "{}" {
+			return nil
+		}
+		_, err := tx.Exec(ctx, `UPDATE workloads SET idle = '{}'::jsonb WHERE id = $1::uuid`, workloadID)
+		return err
+	}
+	var before ObservedIdle
+	if err := json.Unmarshal([]byte(raw), &before); err != nil {
+		return err
+	}
+	now := *observed
+	now.Error = truncate(now.Error, 500)
+	now.Told = now.State == "failed" || before.Told && now.State == "waking"
+	if now == before {
+		return nil
+	}
+	encoded, err := json.Marshal(now)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE workloads SET idle = $2::jsonb WHERE id = $1::uuid`, workloadID, string(encoded)); err != nil {
+		return err
+	}
+	if !now.Told || before.Told {
+		return nil
+	}
+	return EnqueueNotification(ctx, tx, tenantID, projectID, "wake.failed", fmt.Sprintf("wake.failed:%s:%d", workloadID, now.Since), map[string]string{
 		"event": "wake.failed", "project_id": projectID, "project_name": project, "workload_id": workloadID, "workload_name": name,
-		"message": observed.Error,
+		"message": now.Error,
 	})
 }
