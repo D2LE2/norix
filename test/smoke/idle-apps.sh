@@ -2,6 +2,7 @@
 # Apps that stop without visits and wake up with the next one (#359, #725), with the real panel, agent, CLI and Caddy.
 #
 #   test/smoke/idle-apps.sh
+#   MEASURE=20 test/smoke/idle-apps.sh   # only the table of docs/user/footprint.md, with 20 apps of each kind (#362)
 #
 # It needs the ports 80, 443 and 2019. Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset)
 set -euo pipefail
@@ -93,6 +94,48 @@ domain() { curl -fsSk -m 120 --resolve "$HOST:443:127.0.0.1" "https://$HOST${1:-
 runs() { docker ps -q --filter "label=norix.workload_id=$1" | grep -q .; }
 sleeps() { says "$1" .status asleep && ! runs "$1"; }
 
+measure() {
+  local kind image app apps id port
+  printf 'FROM node:24-alpine\nCMD ["node", "-e", "require(\\"http\\").createServer((_, r) => r.end(\\"hello\\\\n\\")).listen(80)"]\n' >"$WORK/Dockerfile"
+  docker build -q -t "$IMAGE" "$WORK" >/dev/null
+  rss() { awk '/VmRSS/ {printf "%.1f", $2 / 1024}' "/proc/${PID[agent]}/status"; }
+  used() { # shellcheck disable=SC2046
+    docker stats --no-stream --format '{{.MemUsage}}' $(docker ps -q --filter label=norix.workload_id) | awk '{n = $1 + 0; if ($1 ~ /GiB/) n *= 1024; sum += n} END {printf "%.0f", sum}'; }
+  sleeping() { [[ "$(sql "select count(*) from workloads where idle->>'state' = 'asleep'")" == "${#APPS[@]}" ]] && [[ -z "$(docker ps -q --filter label=norix.workload_id)" ]]; }
+  grep -m1 'model name' /proc/cpuinfo; nproc; free -m | awk '/Mem/ {print $2 " MiB"}'; docker version -f '{{.Server.Version}}'; date -u +%F
+  printf '| Apps | On, memory of all | Asleep, memory of all | Agent before, and with all asleep | First visit, p50 / p95 | The next one, p50 |\n|---|---:|---:|---:|---:|---:|\n' >"$WORK/table"
+  for kind in nginx:alpine "$IMAGE"; do
+    local before; before="$(rss)"; apps=()
+    for n in $(seq "$MEASURE"); do
+      image="$kind"
+      app="$(rpc WorkloadService/CreateWorkload "$(jq -nc --arg p "$PROJECT" --arg n "${kind%%:*}-$n" --arg i "$image" '{workload:{projectId:$p, name:$n, imageOrSource:$i, sourceKind:"image",
+        runtime:"RUNTIME_TYPE_CONTAINER", memoryLimitMb:128, containerPort:80, replicaCount:1}}')" | jq -r .workload.id)"
+      APPS+=("$app") apps+=("$app")
+      norix idle on --workload-id "$app" --after 2m >/dev/null
+      rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$app\"},\"containerPort\":80}" >/dev/null
+    done
+    all_on() { [[ "$(docker ps -q --filter label=norix.workload_id | wc -l)" == "$MEASURE" ]]; }
+    eventually 170 all_on
+    sleep 5
+    local on; on="$(used)"
+    eventually 400 sleeping
+    sleep 5
+    local after; after="$(rss)"
+    : >"$WORK/first"; : >"$WORK/next"
+    for id in "${apps[@]}"; do
+      port="$(app "$id" .hostPort)"
+      curl -fsS -o /dev/null -w '%{time_total}\n' "http://127.0.0.1:$port/" >>"$WORK/first"
+      curl -fsS -o /dev/null -w '%{time_total}\n' "http://127.0.0.1:$port/" >>"$WORK/next"
+    done
+    at() { sort -n "$WORK/$1" | awk -v p="$2" '{a[NR] = $1} END {i = int(NR * p + 0.999); printf "%.0f", a[i] * 1000}'; }
+    [[ "$(wc -l <"$WORK/first")" == "$MEASURE" ]] || fail "a visit was lost"
+    printf '| %s %s | %s MiB | 0 | %s / %s MiB | %s / %s ms | %s ms |\n' "$MEASURE" "${kind%%:*}" "$on" "$before" "$after" "$(at first 0.5)" "$(at first 0.95)" "$(at next 0.5)" >>"$WORK/table"
+    eventually 400 sleeping
+  done
+  cat "$WORK/table"
+}
+if [[ -n "${MEASURE:-}" ]]; then measure; exit; fi
+
 log "off by default"
 deploy web '{"SLOW":"1"}'
 web="$APP"
@@ -142,6 +185,7 @@ eventually 60 says "$web" .idle.state awake
 log "stopped by a person: a visit does not start it"
 rpc WorkloadService/StopWorkload "{\"workloadId\":\"$web\"}" >/dev/null
 eventually 60 says "$web" .status stopped
+eventually 60 gone # The agent was waiting for the panel.
 curl -sS -m 5 "http://127.0.0.1:$port/" >/dev/null 2>&1 && fail "somebody answers"
 sleep 3
 runs "$web" && fail "a visit started it"

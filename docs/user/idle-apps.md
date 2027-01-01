@@ -72,6 +72,7 @@ With the option on, Norix also refuses a volume or more replicas, and the [autos
 - The traffic of these apps goes through the agent. When the agent starts again, as in an update, their open connections are cut, and the new ones wait about a second.
 - **With a firewall such as `ufw`**, the port of the app needs a rule to be reached from outside: the ports of Docker skip the firewall, and this one does not. A domain works without it.
 - Another app that calls it by the name of its container does not wake it. Use its domain.
-- Everybody who can reach the app can wake it. That never costs more than the app always on, because its limits are the same.
+- Everybody who can reach the app can wake it. That never costs more than the app always on, because its limits are the same. Each app takes up to 4,096 connections at once, and all of them together 8,192 on a node.
+- An app with [limited internet](./network.md) can reach these apps by the port of the server, as it can reach the domains of that server.
 
 The design, and what was measured: [ADR-008](../adr/ADR-008-idle-apps.md).
