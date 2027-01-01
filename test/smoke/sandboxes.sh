@@ -173,15 +173,15 @@ variant() { # name, module options, cold
   (cd "$ROOT/control-plane" && NORIX_LAB_COLD=$3 NORIX_TOKEN="$(login)" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run TestLiveSandboxLatency -count=1 -v -timeout 20m 2>&1 | grep -v SKIP | tail -25)
   echo "@@@ $1: $(( $(plain | grep -c 'ended by itself\|did not start') - before )) of 150 ended"
   journalctl -u 'norix-vm-*' --since "@$from" -o cat --no-pager | grep -a 'VCPU generated' | grep -o 'FailEntry([0-9]*' | sort | uniq -c
-  journalctl -k --since "@$from" --no-pager -o cat | head -${4:-5}
+journalctl -k --since "@$from" --no-pager -o cat | grep -v 'norix-sbx0\|^nxv\|cloud-hyperviso' | head -${4:-3}
 }
 cat /sys/module/kvm_intel/parameters/* | tr '\n' ' '; ls /sys/module/kvm_intel/parameters | tr '\n' ' '; lscpu | head -20
-variant "cold" "" 1
-variant "template" "" "" 130
-variant "template, no apicv" "enable_apicv=0" ""
-variant "template, no preemption timer" "preemption_timer=0" ""
-variant "template, no ept a/d and pml" "eptad=0 pml=0" ""
-variant "template, as it was" "nested=0" ""
+grep -m1 'model name' /proc/cpuinfo; grep -m1 '^vmx flags' /proc/cpuinfo; cat /sys/devices/system/clocksource/clocksource0/current_clocksource
+variant "cold, with the dump" "" 1 200
+variant "cold, no vpid" "vpid=0" 1
+variant "cold, no ipiv" "enable_ipiv=0" 1
+variant "cold, no ept" "ept=0" 1
+variant "cold, no unrestricted guest" "unrestricted_guest=0" 1
 exit 0
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
