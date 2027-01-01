@@ -19,12 +19,14 @@ import { listNodes } from '../../nodes/services/nodes-api'
 import { buildApp, deployApp, fromGit, needsBuild, patchApp, type AppPatch } from '../services/app-page-api'
 import { getProjectPage, type ProjectPage } from '../services/project-page-api'
 import { deleteWorkload, listWorkloads, stopWorkload } from '../services/projects-api'
+import { shownStatus } from '../lib/idle'
 import { isRemoving } from '../lib/removal'
 import { ApplicationRemovalPanel } from './ApplicationRemovalPanel'
 import { DuplicateApp } from './DuplicateApp'
 import { AppBackups } from './app/AppBackups'
 import { AppDeployments } from './app/AppDeployments'
 import { AppDomains } from './app/AppDomains'
+import { IdleTerminal } from './app/AppIdle'
 import { AppLog } from './app/AppLog'
 import { AppSettings } from './app/AppSettings'
 import { AppSummary } from './app/AppSummary'
@@ -176,7 +178,7 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
     id: app.id,
     name: app.name,
     kind: t('application.kind'),
-    status,
+    status: shownStatus(app),
     crumbs: [
       { label: t('nav.projects'), to: '/projects' },
       { label: owner?.name || t('ui.project'), to: project },
@@ -197,7 +199,7 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
             label: t('app.duplicate'),
             onSelect: () => (others.length ? setDuplicating(true) : navigate(`${project}?newEnvironment=1`)),
           }]),
-          ...(['running', 'unready', 'deploying', 'failed'].includes(status) ? [{ label: t('application.action.stop'), onSelect: () => setStopping(true), disabled: busy, destructive: true as const }] : []),
+          ...(['running', 'unready', 'deploying', 'failed', 'asleep', 'waking'].includes(status) ? [{ label: t('application.action.stop'), onSelect: () => setStopping(true), disabled: busy, destructive: true as const }] : []),
           { label: t('application.action.delete'), onSelect: () => setDeleting(true), destructive: true as const },
         ]}
       />
@@ -251,7 +253,7 @@ function AppView({ projectId, workloadId, base, section }: { projectId: string; 
         <AppBackups app={app} base={base} />
       ) : section === 'terminal' ? (
         <LayerCard title={t('appDetail.shellTitle')} description={t('appDetail.shellDesc')}>
-          <NodeShellPanel mode="workload" nodeId={app.assignedNodeId || ''} workloadId={app.id} />
+          {status === 'asleep' ? <IdleTerminal app={app} /> : <NodeShellPanel mode="workload" nodeId={app.assignedNodeId || ''} workloadId={app.id} />}
         </LayerCard>
       ) : section === 'configuration' ? (
         <AppSettings key={saved} {...props} onDelete={() => setDeleting(true)} />

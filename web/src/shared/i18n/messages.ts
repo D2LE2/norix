@@ -1,6 +1,7 @@
 import { en as repositories } from './modules/repositories'
 import { en as backups } from './modules/backups'
 import { en as shell } from './modules/shell'
+import { en as idle } from './modules/idle'
 import { en as jobs } from './modules/jobs'
 import { en as overview } from './modules/overview'
 import { en as projects } from './modules/projects'
@@ -409,6 +410,7 @@ const en = {
   ...shell,
   ...overview,
   ...projects,
+  ...idle,
   ...jobs,
   ...backups,
   ...repositories,
@@ -596,6 +598,12 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^email notifications need/, 'notify.noMail'],
   [/^email address is invalid$/, 'error.email'],
   [/^only an app in a container can be limited$/, 'error.limitContainer'],
+  // agent/src/idle.rs.
+  [/^the app ends just after it starts$/, 'error.idle.ended'],
+  [/^the app ended with the code (?<code>\d+)$/, 'error.idle.code'],
+  [/^it needs more memory than its limit$/, 'error.idle.memory'],
+  [/^it does not answer (?<n>\d+) seconds after it started$/, 'error.idle.slow'],
+  [/^it does not answer$/, 'error.idle.silent'],
   [/^(?<node>.+): nft is not installed/, 'error.nftMissing'],
 ]
 

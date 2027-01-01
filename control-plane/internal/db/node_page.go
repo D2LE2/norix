@@ -26,7 +26,8 @@ func ListNodeResources(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID
 	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		// The id comes from the address of the browser, so it may be anything.
 		rows, err := tx.Query(ctx, `
-			SELECT 'app', w.id::text, w.project_id::text, w.name, w.status, COUNT(*)::int, w.memory_limit_mb * COUNT(*),
+			SELECT 'app', w.id::text, w.project_id::text, w.name, `+shownStatusSQL+`, COUNT(*)::int,
+			       CASE WHEN w.status = 'running' AND w.idle->>'state' = 'asleep' THEN 0 ELSE w.memory_limit_mb * COUNT(*) END,
 			       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0
 			FROM (
 				SELECT workload_id FROM workload_replicas
