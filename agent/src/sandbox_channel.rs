@@ -338,6 +338,10 @@ async fn serve(
                         if let Some(limits) = list.limits {
                             sandboxes.set_limits(limits).await;
                         }
+                        if let Err(error) = sandboxes.know(&list.sandboxes).await {
+                            warn!(%error, "could not look at the sandboxes");
+                            continue;
+                        }
                         terminals.retain(|id| list.sandboxes.iter().any(|it| it.id == id));
                         drop(lists.send((list.sandboxes, list.snapshots)));
                         // What failed when the agent started can work now.
