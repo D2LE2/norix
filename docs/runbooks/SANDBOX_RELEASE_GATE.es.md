@@ -19,7 +19,7 @@ Cada fila dice qué lo demuestra. Para comprobarlo otra vez, abre la última eje
 | Límites, historia y código hostil | ✅ | `TestLiveHostile…` en los tres (#419, #432); cuotas (#409) |
 | Nunca menos aislamiento que el pedido | ✅ | `TestLiveSandboxIsolationIsNeverLower` |
 | Vuelve cuando se reinicia el agente, el panel o el servidor | ✅ | `test/smoke/sandboxes.sh` (#413) |
-| Una tarea real de un asistente en gVisor y en una micro-VM | ✅ | `examples/sandbox-agent-demo` en los tres, en los trabajos *Sandboxes in micro-VMs* y *Multi-node E2E* (#418) |
+| Una tarea real de un asistente en gVisor y en una micro-VM | ✅ | `examples/sandbox-agent-demo` en los tres, en los trabajos *Sandboxes in micro-VMs* y *Sandboxes in containers and gVisor* (#418) |
 | La parte de E2B | ✅ Experimental | Los paquetes publicados, en los tres (#417) |
 | Cuánto tarda en arrancar, medido en cada cambio | ✅ | La tabla del resumen de *Sandboxes in micro-VMs* (#400) |
 | Actualizar conserva lo que está vivo | ✅ | *Upgrade smoke (N-1 → N)* (#473) |

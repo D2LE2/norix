@@ -409,7 +409,10 @@ mod tests {
         file.set_len(MOST_WORDS + 1).unwrap();
         assert!(take(&from, "config.json", &to, MOST_WORDS).is_err());
         file.set_len(10).unwrap();
-        take(&from, "config.json", &to, MOST_WORDS).unwrap();
+        // It ends as a file of root, and only root can do that.
+        let root = std::fs::metadata(&from).unwrap().uid() == 0;
+        let taken = take(&from, "config.json", &to, MOST_WORDS);
+        assert_eq!(taken.is_ok(), root, "{taken:?}");
         std::os::unix::fs::symlink("/etc/passwd", from.join("state.json")).unwrap();
         assert!(take(&from, "state.json", &to, MOST_WORDS).is_err());
         std::fs::remove_dir_all(all).unwrap();
