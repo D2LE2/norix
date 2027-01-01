@@ -46,8 +46,10 @@ const (
 case "$1" in */bash) [ -x "$1" ] || { shift; set -- /bin/sh "$@"; };; esac
 exec "$@"`
 	// $1 is /proc/<number>. With the programs that it started, if it has a group of its own.
+	// One that ended is not there, also while nobody asked for its code yet, or if it ends just now.
 	e2bSignalScript = `[ -d "$1" ] || exit 44
-kill -s "$2" -- "-${1#/proc/}" 2>/dev/null || kill -s "$2" "${1#/proc/}"`
+! grep -qs '^State:.*[ZX] (' "$1/status" || exit 44
+kill -s "$2" -- "-${1#/proc/}" 2>/dev/null || kill -s "$2" "${1#/proc/}" 2>/dev/null || exit 44`
 	e2bMoveScript = `[ -e "$1" ] || [ -L "$1" ] || exit 44
 mv -f -- "$1" "$2"`
 )
