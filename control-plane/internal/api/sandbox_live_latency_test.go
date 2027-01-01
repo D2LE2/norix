@@ -84,7 +84,11 @@ func TestLiveSandboxLatency(t *testing.T) {
 			}
 			for n := range rounds {
 				fmt.Println("round", n, time.Now().UTC().Format(time.TimeOnly))
-				s.many(file, with(object{"template": template}))
+				body := with(object{"template": template})
+				if cpu, _ := strconv.Atoi(os.Getenv("NORIX_LAB_CPU")); cpu > 0 {
+					body["cpu"] = cpu
+				}
+				s.many(file, body)
 				time.Sleep(20 * time.Second)
 			}
 			return

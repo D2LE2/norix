@@ -177,12 +177,11 @@ journalctl -k --since "@$from" --no-pager -o cat | grep -v 'norix-sbx0\|^nxv\|cl
 }
 cat /sys/module/kvm_intel/parameters/* | tr '\n' ' '; ls /sys/module/kvm_intel/parameters | tr '\n' ' '; lscpu | head -20
 grep -m1 'model name' /proc/cpuinfo; grep -m1 '^vmx flags' /proc/cpuinfo; cat /sys/devices/system/clocksource/clocksource0/current_clocksource
-halt() { echo "$1" >/sys/module/kvm/parameters/halt_poll_ns; }
-variant "template" "" ""
-touch /run/norix-lab-pin; variant "template, each one in one processor" "" ""; rm /run/norix-lab-pin
-halt 0; variant "template, no halt polling" "" ""
-touch /run/norix-lab-pin; variant "template, both" "" ""; rm /run/norix-lab-pin; halt 200000
-variant "template, again" "" ""
+(while sleep 10; do for pid in $(pgrep -f /cloud-hypervisor | tail -1); do echo "== $(grep -h Cpus_allowed_list $(grep -l "^vcpu" /proc/$pid/task/*/comm | sed s/comm/status/) | tr "\n" " ")"; done; done >/tmp/where 2>/dev/null) &
+variant "the fix, cold" "" 1
+variant "the fix, template" "" ""
+NORIX_LAB_CPU=2 variant "the fix, two processors each" "" 1
+sort /tmp/where | uniq -c | sort -rn | head -20
 exit 0
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies
