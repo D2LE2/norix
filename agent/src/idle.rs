@@ -275,8 +275,15 @@ impl<E: Engine> Doors<E> {
             rlim_cur: 1024,
             rlim_max: 1024,
         };
-        // SAFETY: it only writes in `limit`.
-        unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+        // SAFETY: both calls only read or write `limit`. A program can raise its own limit up to the second one, and
+        // in a container of Docker the first one can be 1024: 40 connections for each app.
+        unsafe {
+            libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit);
+            limit.rlim_cur = limit.rlim_cur.max(limit.rlim_max.min(65_536));
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &limit) != 0 {
+                libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit);
+            }
+        }
         #[allow(clippy::unnecessary_cast)]
         let files = (limit.rlim_cur as u64).clamp(1024, 1 << 20) as usize;
         let room = ((files - 512) / 3).min(ROOM);
