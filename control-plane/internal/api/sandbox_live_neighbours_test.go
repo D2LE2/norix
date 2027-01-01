@@ -64,6 +64,13 @@ func TestLiveSandboxNeighbours(t *testing.T) {
 		s.sh("rm /dev/shm/full")
 		until("its memory comes back", func() bool { return metric(s, "memoryBytes") < full-35*megabyte })
 
+		// A program that writes without end does not end its sandbox: what waits for the disk is not its memory.
+		s.sh("touch /dev/shm/before")
+		s.exec(object{"timeoutSeconds": 120}, "sh", "-c", "for i in 1 2 3 4 5 6; do dd if=/dev/zero of=/root/big bs=1M count=180; done; sync; rm /root/big")
+		if got := s.sh("ls /dev/shm/before"); got != "/dev/shm/before" {
+			t.Errorf("it ended, and started again, after many writes: %q", got)
+		}
+
 		speed, _ := strconv.Atoi(os.Getenv("NORIX_SANDBOX_DISK_MBPS"))
 		if speed == 0 {
 			t.Fatal("NORIX_SANDBOX_DISK_MBPS is missing: test/smoke/sandboxes.sh has it")
