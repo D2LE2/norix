@@ -35,6 +35,10 @@ type Workload struct {
 
 	DesiredGeneration  int64 `json:"desiredGeneration,string,omitempty"`
 	ObservedGeneration int64 `json:"observedGeneration,string,omitempty"`
+
+	Idle struct {
+		Seconds int32 `json:"seconds"`
+	} `json:"idle,omitzero"` // Only in ListWorkloads.
 }
 
 type DomainRoute struct {
@@ -128,6 +132,11 @@ func (c *Client) UpdateWorkload(ctx context.Context, w Workload) (Workload, erro
 		return Workload{}, err
 	}
 	return resp.Workload, nil
+}
+
+// SetIdle changes after how long without visits the app stops. 0 is always on.
+func (c *Client) SetIdle(ctx context.Context, id string, seconds int32) error {
+	return c.Call(ctx, "v1.WorkloadService/SetWorkloadIdle", map[string]any{"workloadId": id, "seconds": seconds}, nil)
 }
 
 func (c *Client) ListWorkloads(ctx context.Context, projectID string) ([]Workload, error) {

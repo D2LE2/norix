@@ -12,7 +12,7 @@ norix idle wake --workload-id APP_ID             # encenderla ahora, sin una vis
 norix idle off --workload-id APP_ID              # siempre en marcha, como antes
 ```
 
-En la API, `SetWorkloadIdle` con `workloadId` y `seconds` (0 es siempre en marcha), y `WakeWorkload`. Activarlo o desactivarlo cambia el contenedor como un despliegue: el nuevo está listo antes de que se vaya el anterior. Cambiar el tiempo no lo hace.
+En la API, `SetWorkloadIdle` con `workloadId` y `seconds` (0 es siempre en marcha), y `WakeWorkload`. En Terraform, `idle_seconds` de `norix_workload`. Un [asistente](./mcp.md) tiene `norix_idle`. Activarlo o desactivarlo cambia el contenedor como un despliegue: el nuevo está listo antes de que se vaya el anterior. Cambiar el tiempo no lo hace.
 
 `norix workloads` dice `asleep` en `status`, y en `idle` la última visita, cuántas veces ha despertado hoy y lo que tardó la última. El día es el de UTC.
 

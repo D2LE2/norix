@@ -12,7 +12,7 @@ norix idle wake --workload-id APP_ID             # start it now, without a visit
 norix idle off --workload-id APP_ID              # always on, as before
 ```
 
-In the API, `SetWorkloadIdle` with `workloadId` and `seconds` (0 is always on), and `WakeWorkload`. Turning it on or off replaces the container as a deploy does: the new one is ready before the old one leaves. Changing the time does not.
+In the API, `SetWorkloadIdle` with `workloadId` and `seconds` (0 is always on), and `WakeWorkload`. In Terraform, `idle_seconds` of `norix_workload`. An [assistant](./mcp.md) has `norix_idle`. Turning it on or off replaces the container as a deploy does: the new one is ready before the old one leaves. Changing the time does not.
 
 `norix workloads` says `asleep` in `status`, and in `idle` the last visit, how many times it woke up today and how long the last time took. The day is the one of UTC.
 

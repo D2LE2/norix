@@ -32,7 +32,9 @@ func ListAssistantResources(ctx context.Context, pool *pgxpool.Pool, organizatio
 			SELECT r.id::text, r.kind, r.name, p.id::text, p.name, COALESCE(e.id::text, ''), COALESCE(e.name, ''), r.status, r.error,
 			       r.replicas, r.source, r.domain, COALESCE(n.name, ''), COALESCE(n.status, '')
 			FROM (
-				SELECT w.id, 'app' AS kind, w.name, w.project_id, w.environment_id, w.status, w.last_error AS error, w.replica_count AS replicas,
+				SELECT w.id, 'app' AS kind, w.name, w.project_id, w.environment_id,
+				       CASE WHEN w.status = 'running' AND w.idle->>'state' IN ('asleep', 'waking', 'failed') THEN w.idle->>'state' ELSE w.status END AS status,
+				       COALESCE(NULLIF(w.last_error, ''), w.idle->>'error', '') AS error, w.replica_count AS replicas,
 				       COALESCE(NULLIF(w.git_url, ''), w.image_or_source) AS source, w.assigned_node_id AS node_id,
 				       COALESCE((SELECT hostname FROM domain_routes WHERE workload_id = w.id AND status = 'active' ORDER BY created_at LIMIT 1), '') AS domain
 				FROM workloads w

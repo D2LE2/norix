@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { requireE2E, signedIn } from './helpers'
 
-const FAILURES = ['deploy.failed', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low', 'export.late', 'replica.late']
+const FAILURES = ['deploy.failed', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low', 'export.late', 'replica.late', 'wake.failed']
 const TOKEN = '123456:ABCdefGhIJKlmNoPQRsTUVwxyZ_-12'
 
 test.describe('Notifications (#310)', () => {

@@ -27,7 +27,7 @@ func TestAccNorixProjectWorkloadDomain(t *testing.T) {
 	}
 	name := fmt.Sprintf("tf-acc-%d", os.Getpid())
 
-	config := func(memory int, variables string) string {
+	config := func(memory int, variables, more string) string {
 		return fmt.Sprintf(`
 provider "norix" {
   endpoint = %q
@@ -47,6 +47,7 @@ resource "norix_workload" "app" {
   replica_count   = 1
   memory_limit_mb = %d
   env_vars        = { %s }
+  %s
 }
 
 resource "norix_domain" "local" {
@@ -57,7 +58,7 @@ resource "norix_domain" "local" {
 }
 
 data "norix_nodes" "all" {}
-`, endpoint, os.Getenv("NORIX_TOKEN"), name, memory, variables, name)
+`, endpoint, os.Getenv("NORIX_TOKEN"), name, memory, variables, more, name)
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -77,21 +78,23 @@ data "norix_nodes" "all" {}
 		},
 		Steps: []resource.TestStep{
 			{
-				Config: config(512, `TOKEN = "s3cret", OLD = "1"`),
+				Config: config(512, `TOKEN = "s3cret", OLD = "1"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("norix_project.demo", "name", name),
 					resource.TestCheckResourceAttrSet("norix_project.demo", "id"),
 					resource.TestCheckResourceAttr("norix_workload.app", "name", "web"),
 					resource.TestCheckResourceAttrSet("norix_workload.app", "id"),
 					resource.TestCheckResourceAttr("norix_workload.app", "status", "running"),
+					resource.TestCheckResourceAttr("norix_workload.app", "idle_seconds", "0"),
 					resource.TestCheckResourceAttrSet("norix_domain.local", "id"),
 					resource.TestCheckResourceAttrSet("data.norix_nodes.all", "id"),
 				),
 			},
 			{
-				Config: config(256, `TOKEN = "s3cret"`),
+				Config: config(256, `TOKEN = "s3cret"`, "idle_seconds = 600"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("norix_workload.app", "memory_limit_mb", "256"),
+					resource.TestCheckResourceAttr("norix_workload.app", "idle_seconds", "600"),
 					resource.TestCheckResourceAttr("norix_workload.app", "status", "running"),
 					resource.TestCheckResourceAttr("norix_workload.app", "env_vars.TOKEN", "s3cret"),
 					resource.TestCheckNoResourceAttr("norix_workload.app", "env_vars.OLD"),

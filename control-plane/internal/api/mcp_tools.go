@@ -91,6 +91,12 @@ func init() { // not a literal: the tools call functions that use the map
 			fields: ofApp(map[string]any{"replicas": number("How many replicas", 1, 100)}), needs: []string{"app", "replicas"}, changes: true,
 			run: assistantCall.scale,
 		},
+		"norix_idle": {
+			about: "Stop an app when nobody visits it, and wake it with the next visit. Not for an app that works when nobody enters. " +
+				"Its status is then asleep, which is not a problem.",
+			fields: ofApp(map[string]any{"minutes": number("Minutes without visits before it stops; 0 is always on", 0, db.MaxIdleSeconds/60)}), needs: []string{"app", "minutes"}, changes: true,
+			run: assistantCall.idle,
+		},
 	}
 	maps.Copy(assistantTools, sandboxTools())
 }
@@ -340,6 +346,14 @@ func (call assistantCall) rollback(args assistantArgs) (any, error) {
 		return nil, fmt.Errorf("%s has no previous version", item.Name)
 	}
 	return started(item.Name), call.rpc("WorkloadService/RollbackWorkload", map[string]any{"workloadId": item.ID, "releaseId": list.Releases[1].ID}, nil)
+}
+
+func (call assistantCall) idle(args assistantArgs) (any, error) {
+	item, err := call.app(args)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"app": item.Name, "minutes": args.Minutes}, call.rpc("WorkloadService/SetWorkloadIdle", map[string]any{"workloadId": item.ID, "seconds": args.Minutes * 60}, nil)
 }
 
 func (call assistantCall) scale(args assistantArgs) (any, error) {
