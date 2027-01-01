@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -58,10 +59,14 @@ func (service SandboxService) storeSnapshot(ctx context.Context, org string, cop
 		if text = append(text, chunk.Data...); len(text) > 4<<20 {
 			return errors.New("the node answers something else")
 		}
-		if json.Unmarshal(text, &said) != nil {
+		line, rest, whole := bytes.Cut(text, []byte("\n"))
+		if !whole {
 			continue // The rest comes later.
 		}
-		text = nil
+		text = rest
+		if err := json.Unmarshal(line, &said); err != nil {
+			return errors.New("the node answers something else")
+		}
 		if len(said.Etags) > 0 {
 			continue
 		}

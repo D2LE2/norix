@@ -329,6 +329,41 @@ if [[ "$NORIX_SANDBOX_TIERS" == *microvm* ]]; then
   systemctl kill -s KILL "norix-vm-$ID"
   until_is kept run 'cat /root/file'
   log "a micro-VM that was lost starts again with its files"
+  # The agent ends in the middle of something (#794): nothing stays frozen, or half done.
+  run 'head -c 80000000 /dev/urandom >/root/large; echo before >/root/state; sync' >/dev/null
+  interrupt() { # cut <seconds> <what the CLI does>
+    local after="$1" asked; shift
+    cli "$@" >"$WORK/asked" 2>&1 & asked=$!
+    sleep "$after"
+    kill -9 "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true
+    start_agent
+    wait "$asked"
+  }
+  writes() { cli resume --id stays >/dev/null 2>&1 || true; run 'echo more >>/root/log && cat /root/state'; }
+  interrupt 0.3 snapshot create --id stays --name cut-memory --memory || true
+  until_is before writes
+  interrupt 0.3 snapshot create --id stays --name cut-files || true
+  until_is before writes
+  interrupt 0.2 pause --id stays || true
+  until_is before writes
+  making() { cli snapshot ls | grep -c creating || true; }
+  until_is 0 making
+  for name in cut-memory cut-files; do cli snapshot rm "$name" >/dev/null 2>&1 || true; done
+  if interrupt 0.15 create --project "$NORIX_SANDBOX_PROJECT" --name middle --memory-mb 128 --env A=b; then
+    [[ "$(cli exec --id middle -- echo works)" == works ]] || fail "one that was starting: $(cat "$WORK/asked")"
+    cli kill --id middle >/dev/null
+  fi
+  until_is 1 there
+  log "an agent that ends in the middle of a start, a copy or a pause leaves nothing half done"
+  # What was written a moment before the end is in the volume.
+  cli volume create --project "$NORIX_SANDBOX_PROJECT" --name quick --size-mb 64 >/dev/null
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name writer --memory-mb 128 --volume quick:/data >/dev/null
+  cli exec --id writer -- sh -c 'echo now >/data/file' && cli kill --id writer >/dev/null
+  cli create --project "$NORIX_SANDBOX_PROJECT" --name reader --memory-mb 128 --volume quick:/data >/dev/null
+  [[ "$(cli exec --id reader -- cat /data/file)" == now ]] || fail "the last moment of a volume was lost"
+  cli kill --id reader >/dev/null; cli volume rm quick >/dev/null
+  until_is 1 there
+  log "a volume has what was written a moment before the end"
 fi
 # The firewall of the server starts again, and takes the rules away.
 nft delete table inet norix_sandbox

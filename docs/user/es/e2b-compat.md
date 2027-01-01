@@ -33,7 +33,7 @@ Probado en CI con los paquetes `e2b` 2.68.0 de TypeScript y 2.68.1 de Python, ta
 |---|---|
 | `Sandbox.create` con una plantilla, `timeoutMs`, `envs`, `cpuCount`, `memoryMB`, `allowInternetAccess` | Sí. La plantilla `base` es `blank`; las demás son las de Norix, como `python`, o [las tuyas](sandboxes.md) |
 | `Sandbox.connect`, `getInfo`, `list` (también por estado), `isRunning`, `setTimeout`, `kill` | Sí |
-| `pause`, y `connect` después | Sí. Con sus programas, solo en una micro-VM; en los demás, con `mode: "filesystem"` |
+| `pause`, y `connect` después | Sí. Con sus programas, solo en una micro-VM; en los demás, con `mode: "filesystem"`. Uno en pausa se queda 7 días como mucho, y `connect` le da el tiempo que digas |
 | `commands.run`, también en segundo plano, con `cwd`, `envs`, `timeoutMs`, `onStdout`, `onStderr` | Sí |
 | `commands.kill` | Sí |
 | `files.read`, `write`, `list`, `makeDir`, `rename`, `remove`, `exists`, `getInfo` | Sí. El dueño y el grupo de un archivo salen vacíos |

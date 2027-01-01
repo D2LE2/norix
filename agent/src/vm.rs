@@ -435,7 +435,10 @@ impl Vms {
 
     /// The disk of an image, only to read, that all of its micro-VMs share. It has the name of its contents, so
     /// an image that changes is another file (#397).
-    async fn image(&self, name: &str) -> Result<(String, ImageConfig)> {
+    async fn image(&self, name: &str, pull: bool) -> Result<(String, ImageConfig)> {
+        if pull {
+            crate::sandbox::engine(&["pull", "-q", name], Duration::from_secs(600)).await?;
+        }
         // One that is there does not wait for the work of another.
         if let Some((file, config, _)) = self.look_at(name, false).await? {
             if self.has_image(&file)? {
@@ -608,7 +611,7 @@ impl Vms {
             std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
             return Ok(saved);
         }
-        let (image, config) = self.image(&item.image).await?;
+        let (image, config) = self.image(&item.image, item.pull).await?;
         let disk = folder.join("disk");
         // It takes the space that it uses, and never more than this.
         std::fs::File::create(&disk)?.set_len((item.disk_mb.max(16) as u64) << 20)?;
