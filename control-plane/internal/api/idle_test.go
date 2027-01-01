@@ -140,8 +140,9 @@ func TestIdleApps(t *testing.T) {
 	// It does not wake up: one notice, also when the node says it again.
 	sql(`INSERT INTO notification_channels (organization_id, project_id, name, kind, events, target_ciphertext, target_nonce)
 		VALUES ($1::uuid, $2::uuid, 'c', 'webhook', '["wake.failed"]', '\x00', '\x00')`, f.org, project)
-	for range 2 {
-		report(&db.ObservedIdle{State: "failed", Since: 30, Error: "the app ended with the code 1"})
+	for since := range int64(3) { // A visit tries again every 30 seconds.
+		report(&db.ObservedIdle{State: "waking", Since: 30 + since*30})
+		report(&db.ObservedIdle{State: "failed", Since: 31 + since*30, Error: "the app ended with the code 1"})
 	}
 	if got := app(); got.Status != "failed" || got.LastError != "the app ended with the code 1" {
 		t.Fatalf("app = %+v", got)
