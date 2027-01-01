@@ -269,6 +269,7 @@ async fn who_says_nothing_wakes_nobody() {
     assert_eq!((home.phase(), home.fake.starts()), (Phase::Asleep, 0));
 
     // And it does not take the place of who wants the app.
+    assert!(home.doors.most > WAITING);
     let silent = (0..WAITING).map(|_| TcpStream::connect(("127.0.0.1", home.port)));
     let silent = futures_util::future::join_all(silent).await;
     assert!(home.get().await.ends_with("ok"));
