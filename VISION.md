@@ -33,7 +33,7 @@ Most self-hosted PaaS tools are Compose-centric: one server (or SSH to several),
 1. **A real scheduler, not just "deploy to server X".** Spread / binpack, zones, affinity / anti-affinity, `require-KVM`, cordon / drain and orphan reclaim — in the control plane, with tests.
 2. **Multi-tenancy as a database property.** Postgres Row-Level Security (`FORCE`, 84 tables, cross-tenant isolation test in CI; requests run as a role that cannot skip it), plus RBAC, OIDC and TOTP. Tenancy is enforced below the application code.
 3. **Isolation beyond containers (beta).** [Sandboxes](docs/user/sandboxes.md) run in a micro-VM of Cloud Hypervisor or in gVisor, so the code of a person or of an AI agent does not share the kernel of the node. They start in less than half a second in CI, pause, fork and start from a template. For apps, micro-VMs and Wasmtime are experimental.
-4. **Tiny footprint.** Rust agent (8 MiB binary, 9 MiB of memory) and a single Go control-plane binary (37 MiB, UI embedded). With 10 apps, Norix and its PostgreSQL use 118 MiB of memory ([measured](docs/user/footprint.md)). No Swarm, no Kubernetes.
+4. **Tiny footprint.** Rust agent (9 MiB binary, 9 MiB of memory) and a single Go control-plane binary (38 MiB, UI embedded). With 10 apps, Norix and its PostgreSQL use 124 MiB of memory ([measured](docs/user/footprint.md)). No Swarm, no Kubernetes.
 5. **One typed API for everything.** The dashboard, agent, CLI and SDKs speak the same protobuf contracts, so integrations and automation are first-class, not an afterthought.
 6. **Built-in HA and mesh primitives.** Control-plane leases, WireGuard mesh planning, and a Patroni deployment recipe for Postgres.
 

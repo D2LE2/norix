@@ -131,6 +131,20 @@ The 2 failed checks are one app that was not created: the script creates and dep
 
 Between two real servers, the time of the network is added to each command, and the files go at the speed of the slower one.
 
+### Many at once in micro-VMs
+
+Each change makes 50 sandboxes from a template on one node with 4 processors and 16 GB, with 10 clients at the same time, and runs a command in each one. Two kinds of virtual machine of GitHub, between 2026-12-31 and 2027-01-01:
+
+| Measure | In Azure, 4 times | In Amazon, once |
+|---|---:|---:|
+| To make the 50 | 8.5 to 12.2 s | 40.7 s |
+| A command in each of the 50 | 0.6 to 0.8 s | 22.2 s |
+| Memory of each one, that does nothing | 5 MiB | 13 MiB |
+| To start one alone, from zero, half of the times | 313 to 406 ms | 321 ms |
+| The same, from a template | 209 to 264 ms | 169 ms |
+
+Before the templates and the ones that are ready, every start was from zero. These micro-VMs are inside of another virtual machine. In the one of Amazon, one alone is as fast, and 50 together wait much longer for a processor: measure yours before you put many on a rented server. No real server was measured yet.
+
 ## Related
 
 - Playwright E2E: [`web/e2e/`](../../web/e2e/) · [web/README.md](../../web/README.md)
