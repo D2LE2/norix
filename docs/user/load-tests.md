@@ -143,7 +143,7 @@ Each change makes 50 sandboxes from a template on one node with 4 processors and
 | To start one alone, from zero, half of the times | 313 to 406 ms | 321 ms |
 | The same, from a template | 209 to 264 ms | 169 ms |
 
-Before the templates and the ones that are ready, every start was from zero. These micro-VMs are inside of another virtual machine. In the one of Amazon, one alone is as fast, and 50 together wait much longer for a processor: measure yours before you put many on a rented server. No real server was measured yet.
+Before the templates and the ones that are ready, every start was from zero. These micro-VMs are inside of another virtual machine. In the one of Amazon, one alone is as fast, and 50 together wait much longer for a processor: measure yours before you put many on a rented server. There, Norix leaves each micro-VM in the same processor, because one that moves can end (#802). No real server was measured yet.
 
 ## Related
 
