@@ -129,7 +129,7 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 88 AND NOT dirty FROM schema_migrations) THEN
+            IF NOT (SELECT version = 89 AND NOT dirty FROM schema_migrations) THEN
               RAISE EXCEPTION 'expected schema_migrations version=86 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
@@ -857,6 +857,10 @@ jobs:
       - name: Apps that enter Vault without a saved key
         if: always()
         run: ./test/smoke/identity.sh
+
+      - name: Apps that sleep without visits and wake up with the next one (#725)
+        if: always()
+        run: ./test/smoke/idle-apps.sh
 
       - name: A replica of PostgreSQL on another server, with the first one killed
         if: always()

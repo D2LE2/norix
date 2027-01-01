@@ -197,6 +197,7 @@ pub async fn run_probe<R: CommandRunner>(
     } else {
         desired.host_port
     };
+    let port = crate::idle::behind(port);
     let timeout_secs = if probe.timeout_seconds > 0 {
         probe.timeout_seconds as u64
     } else {

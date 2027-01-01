@@ -121,6 +121,9 @@ func TestAssistants(t *testing.T) {
 		t.Errorf("replicas: %d", replicas)
 	}
 	has(use(looks, "norix_scale", `{"app":"web","replicas":3}`), "can only look")
+	has(use(admin, "norix_idle", `{"app":"web","minutes":15}`), "ERROR", "more than one replica")
+	has(use(admin, "norix_scale", `{"app":"web","replicas":1}`), "started")
+	has(use(admin, "norix_idle", `{"app":"web","minutes":15}`), `"minutes":15`)
 
 	// Two with the same name: it does nothing.
 	other, _ := f.project("blog")
@@ -140,7 +143,7 @@ func TestAssistants(t *testing.T) {
 
 	var records int
 	f.must(f.system.QueryRow(f.ctx, `SELECT count(*) FROM audit_events WHERE organization_id = $1::uuid AND action = 'assistant.scale' AND metadata->>'assistant' = 'claude'`, f.org).Scan(&records))
-	if records != 2 {
+	if records != 3 {
 		t.Errorf("audit records: %d", records)
 	}
 }

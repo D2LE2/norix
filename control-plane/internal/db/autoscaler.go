@@ -45,6 +45,7 @@ func ListScalableWorkloads(ctx context.Context, pool *pgxpool.Pool, tenantID str
 		WHERE w.organization_id = $1::uuid
 		  AND w.status IN ('running', 'deploying')
 		  AND w.replica_count >= 1
+		  AND w.idle_seconds = 0
 		ORDER BY w.created_at, w.name`, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("list scalable workloads: %w", err)

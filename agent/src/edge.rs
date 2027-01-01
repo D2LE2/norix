@@ -107,6 +107,11 @@ pub async fn apply_edge(plan: &DesiredEdgePlan, workdir: &Path) -> ObservedEdge 
             route_statuses.insert(route.domain_id.clone(), "active".into());
             continue;
         }
+        // For an app that stops without visits, this would be one. Its own health check says how it is.
+        if of_a_door(&route.upstream) {
+            route_statuses.insert(route.domain_id.clone(), "active".into());
+            continue;
+        }
         let health_url = route.upstream.replace("host.docker.internal", "127.0.0.1");
         if let Err(error) = health_check(&client, &health_url).await {
             warn!(hostname = %route.hostname, %error, "edge health check failed");
@@ -578,6 +583,12 @@ fn agent_can_probe_upstream(upstream: &str) -> bool {
         host,
         "localhost" | "127.0.0.1" | "::1" | "host.docker.internal"
     ) || host.parse::<std::net::IpAddr>().is_ok()
+}
+
+fn of_a_door(upstream: &str) -> bool {
+    let port = upstream.rsplit_once(':').map(|(_, port)| port);
+    let port = port.and_then(|port| port.trim_end_matches('/').parse().ok());
+    crate::idle::doors().is_some_and(|doors| port.is_some_and(|port| doors.has(port)))
 }
 
 async fn health_check(client: &Client, upstream: &str) -> Result<()> {

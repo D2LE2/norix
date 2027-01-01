@@ -189,14 +189,20 @@ func fingerprintDesired(snap desiredSnapshot) string {
 		gen int64
 		act string
 		img string
+		// Only of the apps that stop without visits.
+		idle string
 	}
 	wls := make([]wlKey, 0, len(snap.Workloads))
 	for _, w := range snap.Workloads {
-		wls = append(wls, wlKey{w.GetId(), w.GetDesiredGeneration(), w.GetAction(), w.GetImage()})
+		idle := ""
+		if w.GetIdleSeconds() > 0 {
+			idle = fmt.Sprintf(":idle:%d:%d", w.GetIdleSeconds(), w.GetWake())
+		}
+		wls = append(wls, wlKey{w.GetId(), w.GetDesiredGeneration(), w.GetAction(), w.GetImage(), idle})
 	}
 	sort.Slice(wls, func(i, j int) bool { return wls[i].id < wls[j].id })
 	for _, w := range wls {
-		fmt.Fprintf(h, "wl:%s:%d:%s:%s\n", w.id, w.gen, w.act, w.img)
+		fmt.Fprintf(h, "wl:%s:%d:%s:%s%s\n", w.id, w.gen, w.act, w.img, w.idle)
 	}
 	bids := make([]string, 0, len(snap.Builds))
 	for _, b := range snap.Builds {

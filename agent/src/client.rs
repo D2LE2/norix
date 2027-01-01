@@ -72,6 +72,25 @@ pub struct DesiredWorkload {
     /// It has a token of its own (#491).
     #[serde(default)]
     pub identity: bool,
+    /// It stops after this time without visits (#357). 0: always on.
+    #[serde(default, deserialize_with = "deserialize_i32")]
+    pub idle_seconds: i32,
+    /// Grows each time that somebody asks to wake it.
+    #[serde(default, deserialize_with = "deserialize_i64")]
+    pub wake: i64,
+}
+
+/// What an app that stops without visits does now (#357).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedIdle {
+    /// awake | asleep | waking | failed
+    pub state: String,
+    pub since: i64,
+    pub last_visit_at: i64,
+    pub wakes_today: i32,
+    pub last_wake_ms: i64,
+    pub error: String,
 }
 
 /// One replica found on the node by label scan (#315).
@@ -115,6 +134,8 @@ pub struct ObservedWorkload {
     pub ready: bool,
     #[serde(default)]
     pub probe_status_json: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle: Option<ObservedIdle>,
 }
 
 #[derive(Serialize)]
