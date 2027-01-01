@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -162,6 +164,11 @@ func saveObservedIdle(ctx context.Context, tx pgx.Tx, tenantID, workloadID strin
 		return err
 	}
 	now := *observed
+	if !slices.Contains([]string{"awake", "asleep", "waking", "failed"}, now.State) {
+		now.State = ""
+	}
+	// PostgreSQL reads it as a date, and a wrong one would break the home page.
+	now.Since = min(max(now.Since, 0), time.Now().Unix())
 	now.Error = truncate(now.Error, 500)
 	now.Told = now.State == "failed" || before.Told && now.State == "waking"
 	if now == before {
