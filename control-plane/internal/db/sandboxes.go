@@ -86,7 +86,7 @@ func querySandboxes(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([
 
 const (
 	defaultSandboxMemoryMB = 512
-	maxSandboxTTLSeconds   = 7 * 86400
+	MaxSandboxTTLSeconds   = 7 * 86400
 )
 
 // ErrInvalidSandbox wraps the reasons why the settings of a sandbox are refused.
@@ -104,7 +104,7 @@ func NormalizeSandbox(sandbox Sandbox) (Sandbox, error) {
 		value         *int32
 		initial, high int32
 	}{
-		{"ttl_seconds", &sandbox.TTLSeconds, 3600, maxSandboxTTLSeconds},
+		{"ttl_seconds", &sandbox.TTLSeconds, 3600, MaxSandboxTTLSeconds},
 		{"cpu", &sandbox.CPU, 1, 64},
 		{"memory_mb", &sandbox.MemoryMB, defaultSandboxMemoryMB, 262144},
 	} {
@@ -254,8 +254,16 @@ func ListSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID 
 
 func GetSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (item Sandbox, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		item, err = oneSandbox(ctx, tx, sandboxID)
-		return err
+		// One that waits in a pool is of nobody yet.
+		found, err := querySandboxes(ctx, tx, `WHERE s.id::text = $1 AND NOT EXISTS (SELECT 1 FROM sandbox_pools p WHERE p.id = s.prepared_for)`, sandboxID)
+		if err != nil {
+			return fmt.Errorf("get sandbox: %w", err)
+		}
+		if len(found) == 0 {
+			return ErrSandboxNotFound
+		}
+		item = found[0]
+		return nil
 	})
 	return item, err
 }

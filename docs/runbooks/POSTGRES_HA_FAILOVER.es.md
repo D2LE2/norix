@@ -80,7 +80,7 @@ Cada nodo está conectado a un panel. Para los sandboxes, pon además en cada un
 NORIX_PANEL_ADDRESS=http://10.0.0.2:8080
 ```
 
-- Un comando, un archivo, una terminal o un puerto que llega a otro panel pasa por el que tiene el nodo. Los paneles demuestran quiénes son con la clave de la instalación, y solo durante un minuto. Sin HTTPS en esta dirección, lo que pasa entre ellos se puede leer en esa red.
+- Un comando, un archivo, una terminal o un puerto que llega a otro panel pasa por el que tiene el nodo. Los paneles demuestran quiénes son con la clave de la instalación, y cada prueba vale para una llamada y un minuto. Sin HTTPS en esta dirección, lo que pasa entre ellos se puede leer en esa red.
 - Cuando se pierde un panel, sus nodos se conectan de nuevo en unos segundos a los que quedan. Los sandboxes y sus programas siguen, y mientras tanto no responden. Los comandos que estaban en marcha en ese momento se cortan; las terminales de la CLI vuelven solas.
 - Los nodos no vuelven todos a la vez.
 

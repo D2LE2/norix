@@ -23,7 +23,7 @@ Each row says what shows it. To check it again, open the last run of `main`, and
 | The part of E2B | ✅ Experimental | The published packages in the three (#417) |
 | How fast it starts, measured in each change | ✅ | The table in the summary of *Sandboxes in micro-VMs* (#400) |
 | The upgrade keeps what is alive | ✅ | *Upgrade smoke (N-1 → N)* (#473) |
-| No critical or high finding open | ✅ of the AI reviews | The table of the last review. Nobody from outside looked yet |
+| No critical or high finding open | ✅ of the AI reviews | The table of the [last review](https://github.com/D2LE2/norix/issues/795). Nobody from outside looked yet |
 | The documents do not promise more | ✅ | [VISION.md](../../VISION.md), [Sandboxes](../user/sandboxes.md) |
 
 **Result: Beta.** The owner of the project decides the tag, in #470.

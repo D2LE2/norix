@@ -213,7 +213,7 @@ func takePrepared(ctx context.Context, tx pgx.Tx, nodes []SandboxNode, want Sand
 	var id string
 	err = tx.QueryRow(ctx, `
 		UPDATE sandboxes SET name = $8, ttl_seconds = $9, expires_at = NOW() + $9::int * INTERVAL '1 second', egress_mode = $10, egress_allow = $11, env_vars = $12, secrets = $13::jsonb,
-			idle_timeout_seconds = $14, idle_action = $15, agent_allow = $16, credentials = $18::jsonb, credential_values = $19::jsonb, prepared_for = NULL, created_at = NOW(), updated_at = NOW(), last_active_at = NOW()
+			idle_timeout_seconds = $14, idle_action = $15, agent_allow = $16, credentials = $18::jsonb, credential_values = $19::jsonb, ports = '[]', prepared_for = NULL, created_at = NOW(), updated_at = NOW(), last_active_at = NOW()
 		WHERE id = (SELECT s.id FROM sandboxes s JOIN sandbox_pools p ON p.id = s.prepared_for
 			WHERE s.project_id = $1::uuid AND s.isolation = $2 AND s.cpu = $3 AND s.memory_mb = $4 AND s.disk_mb = $5 AND s.state = 'running'
 			  AND CASE WHEN $6 = '' THEN s.snapshot_id IS NULL AND s.template = $17 ELSE s.snapshot_id::text = $6 END AND s.node_id::text = ANY($7)

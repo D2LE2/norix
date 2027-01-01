@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -136,11 +137,15 @@ func SaveSandboxUse(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID st
 		if err != nil {
 			return err
 		}
+		said := map[string]bool{}
 		for _, signal := range use.Signals {
-			if _, ok := here[signal.ID]; !ok {
+			// One of each kind for each sandbox in a message: a node that somebody controls cannot fill the database.
+			once := signal.ID + signal.Kind
+			if _, ok := here[signal.ID]; !ok || said[once] || !slices.Contains([]string{"connections", "bandwidth", "scan", "mining"}, signal.Kind) {
 				continue
 			}
-			detail := truncateText(signal.Kind+": "+signal.Detail, 300)
+			said[once] = true
+			detail := truncateText(signal.Kind+": "+strings.ToValidUTF8(strings.ReplaceAll(signal.Detail, "\x00", ""), "?"), 300)
 			batch.Queue(`INSERT INTO sandbox_events (organization_id, sandbox_id, kind, detail) VALUES ($1::uuid, $2::uuid, 'signal', $3)`, tenantID, signal.ID, detail)
 			if limits.Mode == SandboxLimitsStop {
 				batch.Queue(`UPDATE sandboxes SET state = 'stopping', state_message = $2, pool_ready = FALSE, updated_at = NOW() WHERE id = $1::uuid AND state = 'running'`,

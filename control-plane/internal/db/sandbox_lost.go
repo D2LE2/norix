@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,8 +52,18 @@ func MoveLostSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 					nodes[i].Tiers = []string{item.Tier}
 				}
 			}
-			node, _, err := ChooseSandboxNode(nodes, item, false)
 			var problem *SandboxProblem
+			if strings.HasPrefix(item.Template, SandboxAgentPrefix) || item.SnapshotID == "" && !slices.Contains(builtInTemplates, strings.ToLower(item.Template)) {
+				continue // Its agent would not be there, or what it started from does not exist any more.
+			}
+			if item.SnapshotID != "" {
+				if nodes, err = nodesOfSnapshot(ctx, tx, nodes, &item); errors.As(err, &problem) {
+					continue // It waits: a node can get the copy later.
+				} else if err != nil {
+					return err
+				}
+			}
+			node, _, err := ChooseSandboxNode(nodes, item, false)
 			if errors.As(err, &problem) {
 				continue // It waits: a node can have room later.
 			}
@@ -60,7 +71,7 @@ func MoveLostSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 				return err
 			}
 			// Generation 1 is what lets a node make its container (WantedSandbox.Fresh).
-			if _, err := tx.Exec(ctx, `UPDATE sandboxes SET node_id = $2::uuid, state = 'creating', generation = 1, snapshot_id = NULL, pool_ready = FALSE, updated_at = NOW(),
+			if _, err := tx.Exec(ctx, `UPDATE sandboxes SET node_id = $2::uuid, state = 'creating', generation = 1, pool_ready = FALSE, updated_at = NOW(),
 				state_message = '' WHERE id = $1::uuid`, item.ID, node.ID); err != nil {
 				return err
 			}

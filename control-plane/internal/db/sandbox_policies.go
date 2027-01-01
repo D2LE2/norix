@@ -84,6 +84,16 @@ func openPresets(allow []string) ([]string, error) {
 	return out, nil
 }
 
+// SandboxOpensLess says if a sandbox reaches nothing new with a change.
+func SandboxOpensLess(before, after Sandbox) bool {
+	if after.EgressMode == "deny" || before.EgressMode == "open" {
+		return true
+	}
+	return before.EgressMode == "restricted" && after.EgressMode == "restricted" && !slices.ContainsFunc(after.EgressAllow, func(asked string) bool {
+		return !slices.ContainsFunc(before.EgressAllow, func(one string) bool { return covers(one, asked) })
+	})
+}
+
 // covers says if this address of a policy also opens the one that somebody asks for.
 func covers(policy, asked string) bool {
 	host, port, _ := strings.Cut(policy, ":")
@@ -241,7 +251,8 @@ func CheckSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		text, _ := json.Marshal([]any{actor.UserID, ask.ProjectID, ask.Template, ask.Isolation, ask.EgressMode, allow})
 		sum := sha256.Sum256(text)
 		mark := hex.EncodeToString(sum[:])
-		wants := truncateText(strings.TrimSpace(fmt.Sprintf("%s, %s, internet %s %s", ask.Template, ask.Isolation, ask.EgressMode, strings.Join(allow, " "))), 1000)
+		// All of it: what an owner accepts is all of it too.
+		wants := strings.TrimSpace(fmt.Sprintf("%s, %s, internet %s %s", ask.Template, ask.Isolation, ask.EgressMode, strings.Join(allow, " ")))
 		var id, state string
 		var good bool
 		err = tx.QueryRow(ctx, `SELECT id::text, state, until > NOW() FROM sandbox_approvals WHERE mark = $1`, mark).Scan(&id, &state, &good)

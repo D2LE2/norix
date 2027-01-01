@@ -158,7 +158,9 @@ func StartSandboxFetch(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 
 func EndSandboxFetch(ctx context.Context, pool *pgxpool.Pool, tenantID, snapshotID, nodeID string, ready bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		query := `UPDATE sandbox_snapshot_nodes SET ready = TRUE WHERE snapshot_id::text = $1 AND node_id::text = $2`
+		// Another request for the same copy can have failed, and taken the row away.
+		query := `INSERT INTO sandbox_snapshot_nodes (organization_id, snapshot_id, node_id, ready) SELECT c.organization_id, c.id, n.id, TRUE FROM sandbox_snapshots c, nodes n
+			WHERE c.id::text = $1 AND n.id::text = $2 ON CONFLICT (snapshot_id, node_id) DO UPDATE SET ready = TRUE`
 		if !ready {
 			query = `DELETE FROM sandbox_snapshot_nodes WHERE NOT ready AND snapshot_id::text = $1 AND node_id::text = $2`
 		}
@@ -197,8 +199,9 @@ func CleanSandboxStore(ctx context.Context, pool *pgxpool.Pool, tenantID string)
 	}
 	var all []gone
 	stores := map[string]*backupStore{}
+	var failed error // One that cannot be deleted does not stop the others.
 	if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, stored_key, COALESCE(stored_in::text, '') FROM sandbox_stored_gone ORDER BY id LIMIT 100`)
+		rows, err := tx.Query(ctx, `SELECT id, stored_key, COALESCE(stored_in::text, '') FROM sandbox_stored_gone ORDER BY random() LIMIT 100`)
 		if err != nil {
 			return err
 		}
@@ -207,9 +210,12 @@ func CleanSandboxStore(ctx context.Context, pool *pgxpool.Pool, tenantID string)
 		}
 		for _, it := range all {
 			if stores[it.StoreID] == nil {
-				if stores[it.StoreID], err = storeOf(ctx, tx, it.StoreID); err != nil {
-					return err
+				store, err := storeOf(ctx, tx, it.StoreID)
+				if err != nil {
+					failed = errors.Join(failed, err)
+					continue
 				}
+				stores[it.StoreID] = store
 			}
 		}
 		return nil
@@ -219,8 +225,12 @@ func CleanSandboxStore(ctx context.Context, pool *pgxpool.Pool, tenantID string)
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	for _, it := range all {
+		if stores[it.StoreID] == nil {
+			continue
+		}
 		if err := stores[it.StoreID].delete(ctx, it.File); err != nil {
-			return err
+			failed = errors.Join(failed, err)
+			continue
 		}
 		if err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 			_, err := tx.Exec(ctx, `DELETE FROM sandbox_stored_gone WHERE id = $1`, it.ID)
@@ -229,5 +239,5 @@ func CleanSandboxStore(ctx context.Context, pool *pgxpool.Pool, tenantID string)
 			return err
 		}
 	}
-	return nil
+	return failed
 }

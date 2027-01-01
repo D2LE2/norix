@@ -60,6 +60,6 @@ Somebody who did not write Norix, with public work on virtual machines or contai
 |---|---|
 | Threat model with every new part | Done |
 | Attack tests in the three isolations, in CI | Done |
-| Review by an AI that did not write the code, with its corrections | See the issue linked from #476 |
+| Review by an AI that did not write the code, with its corrections | [#795](https://github.com/D2LE2/norix/issues/795) |
 | A real server with KVM, not a machine of CI | Pending |
 | Who does it, and when | Pending |
