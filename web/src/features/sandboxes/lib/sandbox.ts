@@ -1,5 +1,5 @@
-import { SandboxState } from '../../../gen/v1/sandbox_pb'
-import type { MessageKey } from '../../../shared/i18n'
+import { SandboxState, type Sandbox, type SandboxEvent } from '../../../gen/v1/sandbox_pb'
+import type { MessageKey, TFn } from '../../../shared/i18n'
 import type { StatusTone } from '../../../shared/ui/StatusBadge'
 
 /** What a sandbox starts with. The values are the ones of the API and the CLI. */
@@ -13,8 +13,39 @@ export const TEMPLATES = [
 /** In seconds. The longest is the limit of the server. */
 export const DURATIONS = ['600', '3600', '86400', '604800'] as const
 
-export function templateLabel(template: string): MessageKey {
-  return TEMPLATES.find((item) => item.value === template)?.label ?? 'sandboxes.blank'
+const PLAIN = ['', 'alpine', 'container', 'default']
+
+/** One of yours has only its name, such as tools@2. */
+export function templateName(t: TFn, template: string): string {
+  const known = TEMPLATES.find((item) => item.value === template)?.label ?? (PLAIN.includes(template) ? 'sandboxes.blank' : '')
+  return known ? t(known) : template
+}
+
+/** Why its programs cannot be in a copy, or nothing. The server says the same. */
+export function onlyFiles(sandbox: Sandbox): MessageKey | '' {
+  if (sandbox.tier !== 'microvm') return 'sandboxes.why.microvm'
+  if (sandbox.secretNames.length || sandbox.identityAudience) return 'sandboxes.why.secrets'
+  if (sandbox.volumes.length) return 'sandboxes.why.volume'
+  return sandbox.state === SandboxState.RUNNING ? '' : 'sandboxes.why.running'
+}
+
+const SIGNALS = ['connections', 'bandwidth', 'scan', 'mining']
+
+/** What an event of a sandbox says (control-plane/internal/db/sandbox_activity.go). */
+export function eventText(t: TFn, apiError: (cause: unknown) => string, { kind, detail }: Pick<SandboxEvent, 'kind' | 'detail'>): string {
+  if (kind === 'command') {
+    const [, program = detail, code] = /^(.*): (?:exit (-?\d+)|.*)$/.exec(detail) ?? []
+    return code === '0' ? t('sandboxes.activity.ran', { program }) : code ? t('sandboxes.activity.ranCode', { program, code }) : t('sandboxes.activity.ranLong', { program })
+  }
+  if (kind === 'signal') {
+    const signal = detail.split(':')[0]
+    return SIGNALS.includes(signal) ? t(`sandboxes.activity.${signal}` as MessageKey) : detail
+  }
+  const state = SandboxState[kind.toUpperCase() as keyof typeof SandboxState]
+  const text = state ? t(stateOf(state).label) : kind
+  if (!detail) return text
+  const why = detail === 'nobody used it' ? t('sandboxes.activity.idle') : detail.startsWith('it went over the limits') ? t('sandboxes.activity.limits') : apiError(detail)
+  return `${text}: ${why}`
 }
 
 /** Time left in the biggest unit that fits, rounded up: never “0 minutes” while it still runs. */

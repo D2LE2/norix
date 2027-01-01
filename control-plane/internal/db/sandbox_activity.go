@@ -68,9 +68,9 @@ const (
 	longestSample = 2 * time.Minute
 )
 
-// sandboxHistory is NORIX_SANDBOX_HISTORY_DAYS: how long the events and the destinations stay. What was used stays
+// SandboxHistory is NORIX_SANDBOX_HISTORY_DAYS: how long the events and the destinations stay. What was used stays
 // for 400 days, to compare a month with the one of a year ago.
-func sandboxHistory() int {
+func SandboxHistory() int {
 	if days, err := strconv.Atoi(os.Getenv("NORIX_SANDBOX_HISTORY_DAYS")); err == nil && days > 0 {
 		return days
 	}
@@ -325,7 +325,7 @@ func ForgetOldSandboxActivity(ctx context.Context, pool *pgxpool.Pool, tenantID 
 			`DELETE FROM sandbox_events WHERE created_at < NOW() - $1::int * INTERVAL '1 day'`,
 			`DELETE FROM sandbox_reached WHERE last_at < NOW() - $1::int * INTERVAL '1 day'`,
 		} {
-			if _, err := tx.Exec(ctx, query, sandboxHistory()); err != nil {
+			if _, err := tx.Exec(ctx, query, SandboxHistory()); err != nil {
 				return err
 			}
 		}

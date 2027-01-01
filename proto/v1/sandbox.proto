@@ -719,6 +719,8 @@ message ListSandboxEventsRequest {
 
 message ListSandboxEventsResponse {
   repeated SandboxEvent events = 1;
+  // How many days they stay.
+  int32 days = 2;
 }
 
 // Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.

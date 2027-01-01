@@ -689,6 +689,7 @@ Who asks for the same template, isolation and size gets one of these.
 | Field | Type | |
 |---|---|---|
 | `events` | `repeated SandboxEvent` |  |
+| `days` | `int32` | How many days they stay. |
 
 ### ListSandboxDestinations
 

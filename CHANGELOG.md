@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The page of a sandbox does more** (#451): pause and continue, duplicate, make a copy, what it uses now, what happened and where it went on the internet, and a name of yours for a port. [Guide](docs/user/sandboxes.md#copies).
 - **Sandboxes in a micro-VM** (#391, #396, #397), in beta: on a node with KVM, each sandbox has its own Linux, and it is the first choice of `best-available`. `require-microvm` gets it, or an error that says what is missing. Everything works as in the other isolations: commands, files, terminals, ports, internet rules, secrets. Prepare the node with `scripts/microvm/fetch.sh`. **A node that has KVM and gVisor, and that you prepare for this, gives micro-VMs to the new sandboxes**; the ones that exist do not change. Tried in CI, and not on real servers yet. [Guide](docs/user/sandboxes.md#micro-vms).
 - **One more layer around each micro-VM** (#789): Cloud Hypervisor starts with Landlock, and opens only the files of its own sandbox. It needs Linux 6.2; without it, `norix nodes list` says it in `sandboxProblem`, as it does when gVisor or the hypervisor cannot be used.
 - **Copies of a sandbox** (#403, #423): `norix sandbox snapshot create`, and start others from it with `--snapshot`. In a micro-VM, `--memory` also keeps the programs where they are. Each new sandbox has its own identity and random numbers (#426), and a memory with secrets is never copied. [Guide](docs/user/sandboxes.md#copies).

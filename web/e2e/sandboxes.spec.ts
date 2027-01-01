@@ -236,7 +236,7 @@ test('stop, start, more time and delete', async ({ page }) => {
   await open(page, '/sandboxes/sb1/summary', { sandbox: {} })
   await answer(page, 'StopSandbox', {})
   await top(page, 'Stop').click()
-  await expect(page.getByRole('alertdialog')).toContainText('its files stay')
+  await expect(page.getByRole('alertdialog')).toContainText('Its files stay')
   await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, state: 'SANDBOX_STATE_STOPPED' } })
   const stopped = sent(page, 'StopSandbox')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Stop' }).click()
@@ -275,6 +275,145 @@ test('one on the server of the panel only promises commands', async ({ page }) =
   await expect(main(page)).not.toContainText('norix sandbox shell')
 })
 
+const VM = { tier: 'microvm' }
+const more = async (page: Page, item: string | RegExp) => {
+  await top(page, /^(More actions|Más acciones)$/).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+test('a micro-VM pauses without a question, and goes on where it was', async ({ page }) => {
+  await open(page, '/sandboxes/sb1', { sandbox: VM })
+  await refuse(page, 'PauseSandbox', 'it could not be paused, and it goes on: the hypervisor does not answer', 'failed_precondition')
+  await top(page, 'Pause').click()
+  await expect(page.getByText('It could not be paused, and it goes on.')).toBeVisible()
+  await answer(page, 'PauseSandbox', {})
+  await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, ...VM, state: 'SANDBOX_STATE_PAUSED' } })
+  const paused = sent(page, 'PauseSandbox')
+  await top(page, 'Pause').press('Enter')
+  expect(await paused).toEqual({ id: 'sb1' })
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(main(page)).toContainText('Its programs are where you left them, and they use no memory. Its time goes on.')
+  await answer(page, 'StartSandbox', {})
+  const started = sent(page, 'StartSandbox')
+  await top(page, 'Continue').click()
+  expect(await started).toEqual({ id: 'sb1' })
+  await answer(page, 'GetSandbox', { sandbox: { ...SANDBOX, ...VM } })
+  await page.reload()
+  await more(page, 'Stop')
+  await expect(page.getByRole('alertdialog')).toContainText('Its programs end. Its files stay.')
+  // Another isolation cannot pause.
+  await open(page, '/sandboxes/sb1', { sandbox: {} })
+  await expect(top(page, 'Stop')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0)
+})
+
+test('a copy: what it has, where it is kept and when it is deleted', async ({ page }) => {
+  await open(page, '/sandboxes/sb1/summary', { sandbox: VM })
+  await page.route('**/api/ops/destination', (route) => route.fulfill({ json: { source: 'panel', service: 'r2', bucket: 'my-backups' } }))
+  await more(page, 'Make a copy')
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Name').fill('ready')
+  await form.getByLabel('Also its programs').check()
+  await form.getByLabel('Keep it in Cloudflare R2 too').check()
+  await expect(form.getByLabel('It is deleted in')).toHaveText('30 days')
+  await refuse(page, 'SnapshotSandbox', 'invalid sandbox: this project already has a copy called ready')
+  await form.getByRole('button', { name: 'Make a copy' }).click()
+  await expect(form.getByRole('alert')).toHaveText('This project already has a copy called ready.')
+  await form.getByLabel('Name').fill('ready-2')
+  await answer(page, 'SnapshotSandbox', { snapshotId: 'c1' })
+  const copied = sent(page, 'SnapshotSandbox')
+  await page.keyboard.press('Enter')
+  expect(await copied).toEqual({ id: 'sb1', name: 'ready-2', memory: true, outside: true, ttlSeconds: 2592000 })
+  await expect(page.getByText('The copy ready-2 is ready')).toBeVisible()
+})
+
+test('a copy without its programs says why, and without a place outside there is no choice', async ({ page }) => {
+  for (const [sandbox, why] of [
+    [{}, 'Only in a micro-VM.'], [{ ...VM, secretNames: ['API_KEY'] }, 'it has secrets, and they would be in its memory.'],
+    [{ ...VM, volumes: [{ volume: 'data', path: '/data' }] }, 'it has a volume.'], [{ ...VM, state: 'SANDBOX_STATE_STOPPED' }, 'it is not running.'],
+  ] as const) {
+    await open(page, '/sandboxes/sb1/summary', { sandbox })
+    await page.route('**/api/ops/destination', (route) => route.fulfill({ json: { source: '' } }))
+    await more(page, 'Make a copy')
+    const form = page.getByRole('dialog')
+    await expect(form.getByRole('checkbox')).toHaveCount(1)
+    await expect(form.getByLabel('Also its programs')).toBeDisabled()
+    await expect(form).toContainText(why)
+    await expect(form.getByText('What is in the volume data is not in the copy.')).toHaveCount('volumes' in sandbox ? 1 : 0)
+    await page.keyboard.press('Escape')
+    await more(page, 'Duplicate')
+    await expect(form.getByLabel('Its files and programs')).toBeDisabled()
+    await expect(form.getByLabel('Only its files')).toBeChecked()
+    await expect(form).toContainText(why)
+  }
+})
+
+test('duplicate: how many, with its programs, and then the list', async ({ page }) => {
+  await open(page, '/sandboxes/sb1/summary', { sandbox: VM })
+  await more(page, 'Duplicate')
+  const form = page.getByRole('dialog')
+  await form.getByLabel('How many, from 1 to 10').fill('11')
+  await form.getByRole('button', { name: 'Duplicate' }).click()
+  await expect(form.getByRole('alert')).toHaveText('Write a number between 1 and 10.')
+  await form.getByLabel('How many, from 1 to 10').fill('3')
+  await answer(page, 'ForkSandbox', {})
+  const forked = sent(page, 'ForkSandbox')
+  await form.getByRole('button', { name: 'Duplicate' }).click()
+  expect(await forked).toEqual({ id: 'sb1', count: 3 })
+  await expect(page).toHaveURL(/\/sandboxes$/)
+  await expect(page.getByText('There are 3 more sandboxes')).toBeVisible()
+})
+
+test('activity: the newest first, where it went, and how long it is kept', async ({ page }) => {
+  await open(page, PAGES['sandbox-activity'])
+  const rows = main(page).getByRole('row')
+  await expect(rows.nth(1)).toContainText('python ran: it ended well')
+  await expect(rows.nth(2)).toContainText('It went to pypi.org:443 · 12 times')
+  await expect(rows.nth(2)).toContainText('Allowed')
+  await expect(main(page)).toContainText('pytest ran: it ended with the code 1')
+  await expect(main(page)).toContainText('It tried too many different addresses')
+  await expect(main(page)).toContainText('It is kept for 30 days. Norix does not keep what is written in the terminal')
+  await main(page).getByLabel('Only internet').check()
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(2)).toContainText('Closed')
+  // Also when it is not running, and with the days of the panel.
+  await open(page, PAGES['sandbox-activity'], { sandbox: { state: 'SANDBOX_STATE_STOPPED' }, answers: { ListSandboxEvents: { days: 7 }, ListSandboxDestinations: {} } })
+  await expect(main(page)).toContainText('Nothing happened yet')
+  await expect(main(page)).toContainText('It is kept for 7 days.')
+})
+
+test('the summary has what it uses now, and deleting keeps the volume', async ({ page }) => {
+  await open(page, PAGES['sandbox-summary'], { sandbox: { ...VM, diskMb: 5120, volumes: [{ volume: 'data', path: '/data' }] } })
+  await expect(main(page)).toContainText('38 %')
+  await expect(main(page)).toContainText('61 %')
+  await expect(main(page)).toContainText('21.0 MB')
+  await expect(main(page)).toContainText('data in /data')
+  await more(page, 'Delete')
+  await expect(page.getByRole('alertdialog')).toContainText('What is in the volume data stays.')
+  await open(page, PAGES['sandbox-summary'], { sandbox: VM, answers: { GetSandboxMetrics: { metrics: {} } } })
+  await expect(main(page)).toContainText('The node says it every 15 seconds.')
+})
+
+test('a port with a name of yours', async ({ page }) => {
+  await open(page, PAGES['sandbox-ports'])
+  await button(page, 'Open a port').click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Port').fill('3000')
+  await form.getByLabel('Everybody').check()
+  await expect(form.getByLabel('Name')).toBeHidden()
+  await form.getByText('Use a name of yours').click()
+  await expect(form).toContainText('First, point its DNS to the server of the panel.')
+  await form.getByLabel('Name').fill('shop.example.com')
+  await refuse(page, 'ExposeSandboxPort', 'shop.example.com is the domain of an app: remove it there first')
+  await form.getByRole('button', { name: 'Open a port' }).click()
+  await expect(form.getByRole('alert')).toHaveText('shop.example.com is the domain of an app. Remove it there first.')
+  await form.getByLabel('Name').fill('demo.example.com')
+  await answer(page, 'ExposeSandboxPort', { port: { port: 3000, access: 'public', url: 'https://demo.example.com', domain: 'demo.example.com' } })
+  const exposed = sent(page, 'ExposeSandboxPort')
+  await form.getByRole('button', { name: 'Open a port' }).click()
+  expect(await exposed).toEqual({ id: 'sb1', port: 3000, access: 'public', domain: 'demo.example.com' })
+})
+
 const NEW = /^(New sandbox|Nuevo sandbox)$/
 const create = (page: Page) => main(page).getByRole('button', { name: NEW }).click()
 const STATES: Record<string, Options & { path: string; act?: (page: Page) => Promise<unknown> }> = {
@@ -284,7 +423,10 @@ const STATES: Record<string, Options & { path: string; act?: (page: Page) => Pro
   member: { path: PAGES.sandbox, role: 3 },
   create: { path: PAGES.sandboxes, act: async (page) => { await create(page); await page.getByRole('dialog').getByLabel(/^(Only these addresses|Solo estas direcciones)$/).check(); await page.getByRole('dialog').locator('summary').click() } },
   agent: { path: PAGES.sandboxes, act: async (page) => { await create(page); await page.getByRole('dialog').getByLabel(/^(A coding agent|Un agente de programación)$/).check() } },
-  port: { path: PAGES['sandbox-ports'], act: (page) => main(page).getByRole('button', { name: /^(Open a port|Abrir un puerto)$/ }).click() },
+  port: { path: PAGES['sandbox-ports'], act: async (page) => { await main(page).getByRole('button', { name: /^(Open a port|Abrir un puerto)$/ }).click(); await page.getByRole('dialog').locator('summary').click() } },
+  activity: { path: PAGES['sandbox-activity'] }, paused: { path: PAGES.sandbox, sandbox: { ...VM, state: 'SANDBOX_STATE_PAUSED' } },
+  copy: { path: PAGES['sandbox-summary'], sandbox: { ...VM, secretNames: ['API_KEY'], volumes: [{ volume: 'data', path: '/data' }] }, act: (page) => more(page, /^(Make a copy|Hacer una copia)$/) },
+  duplicate: { path: PAGES['sandbox-summary'], sandbox: VM, act: (page) => more(page, /^(Duplicate|Duplicar)$/) },
 }
 for (const [name, { path, act, ...state }] of Object.entries(STATES)) {
   test(`${name}: it fits in every screen, theme and language, and with large text`, async ({ page }) => {
