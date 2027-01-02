@@ -29,6 +29,7 @@ type assistantArgs struct {
 	Allow                                     []string
 	Model, Label, Checkpoint, Session         string
 	Code, Language                            string
+	Repository, Ref, Title, Description       string
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }

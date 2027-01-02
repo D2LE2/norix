@@ -101,6 +101,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Traces of a sandbox | Beta | What a sandbox did goes as OpenTelemetry traces to a destination of yours: commands, models with their tokens, places and approvals (#489). In the panel, the CLI and the API |
 | Recordings of a sandbox | Beta, off by default | What its commands and its terminals showed, without the secrets that Norix knows (#489). In the CLI and the API; its page comes later |
 | Code that keeps its variables | Beta | Python and JavaScript in a sandbox, with tables and charts in the answer (#438). In the CLI, the API, the SDKs and MCP; its page comes later |
+| Code of a repository in a sandbox | Beta | It starts with the code, and Norix opens a pull request with the changes; no key enters there (#492). Tried with a simulated Gitea, and not with a real account. In the CLI, the API, the SDKs and MCP; its page comes later |
 | Checkpoints of a sandbox | Beta | It goes back to where it was, in its place, and others start from there (#487). In the CLI, the API, the SDKs and MCP; its page comes later |
 | Sandboxes that work together | Beta | The ones of a session have a private network in one node, and end together (#488). In the CLI, the API, the SDKs and MCP; its page comes later |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |

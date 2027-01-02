@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -144,6 +145,21 @@ func (a App) token(ctx context.Context, repository int64, permissions map[string
 // CloneToken is for the node that builds: it reads one repository, for one hour.
 func (a App) CloneToken(ctx context.Context, repository int64) (string, error) {
 	return a.token(ctx, repository, map[string]string{"contents": "read"})
+}
+
+// Once gives a server whose token is only for this repository and these permissions, and ends it when work returns:
+// the one of GitHub would be good for an hour.
+func (a App) Once(ctx context.Context, repository int64, permissions map[string]string, work func(*Server) error) error {
+	token, err := a.token(ctx, repository, permissions)
+	if err != nil {
+		return err
+	}
+	server := github(func(context.Context) (string, error) { return token, nil })
+	err = work(server)
+	if _, endErr := server.call(context.WithoutCancel(ctx), http.MethodDelete, "/installation/token", nil, nil); endErr != nil && err == nil {
+		slog.Warn("a token of GitHub stays until its hour ends", "error", endErr)
+	}
+	return err
 }
 
 // Read is for the lists of the panel.

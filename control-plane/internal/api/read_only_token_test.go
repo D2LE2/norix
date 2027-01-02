@@ -58,6 +58,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		ProjectService/ListProjectSharedVariables
 		ProjectService/ListProjects
 		SandboxService/GetSandbox
+		SandboxService/GetSandboxDiff
 		SandboxService/GetSandboxLimits
 		SandboxService/GetSandboxMetrics
 		SandboxService/GetSandboxPlace

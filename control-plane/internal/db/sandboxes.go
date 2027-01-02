@@ -59,11 +59,31 @@ type Sandbox struct {
 	// The session that it is in, and its name there (#488).
 	SessionID, SessionName string
 
+	NeedsNode bool // Only to create it: never on the server of the panel.
+
+	Git *SandboxGit // The repository that it started with (#492).
+
 	Record bool // What its commands write is saved (#489).
 
 	HoldAddresses []string // Only for its node: the names that wait for a person (#490).
 
 	secrets, credentialValues string // Encrypted.
+}
+
+// SandboxGit is where the code of a sandbox came from.
+type SandboxGit struct {
+	ConnectionID string `json:"connection_id,omitempty"` // Empty: nobody can propose its changes from here.
+	RepositoryID int64  `json:"repository_id,omitempty"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	Ref          string `json:"ref"`
+	Commit       string `json:"commit"`
+	Path         string `json:"path"`
+}
+
+// SetSandboxGit saves it when the code is there.
+func SetSandboxGit(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, git SandboxGit) (item Sandbox, err error) {
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `git = $2`, git)
 }
 
 // SandboxPort is an address for a port of a sandbox. TokenHash is of the one for access "token".
@@ -80,13 +100,13 @@ const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text,
 	s.ttl_seconds, s.cpu, s.memory_mb, s.egress_mode, s.egress_allow, s.expires_at, s.pool_ready, s.idle_timeout_seconds,
 	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, COALESCE(s.snapshot_id::text, ''), s.idle_action, s.volumes, s.ports, s.agent_allow, s.identity_audience, s.credentials, s.credential_values::text, s.secrets::text,
 	COALESCE(s.model_id::text, ''), COALESCE((SELECT m.name FROM sandbox_models m WHERE m.id = s.model_id), ''), COALESCE((SELECT m.provider FROM sandbox_models m WHERE m.id = s.model_id), ''),
-	COALESCE(s.session_id::text, ''), s.session_name, s.record, COALESCE(s.checkpoint_id::text, ''), s.restore_generation, COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
+	s.git, COALESCE(s.session_id::text, ''), s.session_name, s.record, COALESCE(s.checkpoint_id::text, ''), s.restore_generation, COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
 
 func scanSandbox(row pgx.CollectableRow) (item Sandbox, err error) {
 	err = row.Scan(&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.State, &item.StateMessage, &item.Generation,
 		&item.NodeID, &item.NodeName, &item.Isolation, &item.Tier,
 		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.EgressAllow, &item.ExpiresAt, &item.PoolReady, &item.IdleSeconds,
-		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.Credentials, &item.credentialValues, &item.secrets, &item.ModelID, &item.ModelName, &item.ModelProvider, &item.SessionID, &item.SessionName, &item.Record, &item.CheckpointID, &item.restoreGeneration, &item.SecretNames)
+		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.Credentials, &item.credentialValues, &item.secrets, &item.ModelID, &item.ModelName, &item.ModelProvider, &item.Git, &item.SessionID, &item.SessionName, &item.Record, &item.CheckpointID, &item.restoreGeneration, &item.SecretNames)
 	return item, err
 }
 
@@ -208,13 +228,13 @@ func insertSandbox(ctx context.Context, tx pgx.Tx, tenantID string, sandbox Sand
 	var id string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO sandboxes (organization_id, project_id, name, template, ttl_seconds, cpu, memory_mb, egress_mode, egress_allow, expires_at,
-			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes, prepared_for, credentials, credential_values, model_id, record, session_id, session_name)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb), NULLIF($23, '')::uuid, COALESCE($24::jsonb, '[]'::jsonb), $25::jsonb, NULLIF($26, '')::uuid, $27, NULLIF($28, '')::uuid, $29)
+			node_id, isolation, tier, idle_timeout_seconds, disk_mb, env_vars, secrets, agent_allow, identity_audience, snapshot_id, idle_action, volumes, prepared_for, credentials, credential_values, model_id, record, session_id, session_name, git)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, '')::uuid, $12, $13, $14, $15, $16, $17::jsonb, $18, $19, NULLIF($20, '')::uuid, $21, COALESCE($22::jsonb, '[]'::jsonb), NULLIF($23, '')::uuid, COALESCE($24::jsonb, '[]'::jsonb), $25::jsonb, NULLIF($26, '')::uuid, $27, NULLIF($28, '')::uuid, $29, $30)
 		RETURNING id::text`,
 		tenantID, sandbox.ProjectID, sandbox.Name, sandbox.Template, sandbox.TTLSeconds, sandbox.CPU, sandbox.MemoryMB, sandbox.EgressMode,
 		nonNil(sandbox.EgressAllow), expires, sandbox.NodeID, sandbox.Isolation, sandbox.Tier, sandbox.IdleSeconds, sandbox.DiskMB,
 		nonNilMap(sandbox.Env), secrets, sandbox.AgentAllow, sandbox.IdentityAudience, sandbox.SnapshotID, firstNonEmpty(sandbox.IdleAction, "stop"), sandbox.Volumes, sandbox.PreparedFor, sandbox.Credentials,
-		firstNonEmpty(sandbox.credentialValues, "{}"), sandbox.ModelID, sandbox.Record, sandbox.SessionID, sandbox.SessionName).Scan(&id); err != nil {
+		firstNonEmpty(sandbox.credentialValues, "{}"), sandbox.ModelID, sandbox.Record, sandbox.SessionID, sandbox.SessionName, sandbox.Git).Scan(&id); err != nil {
 		return Sandbox{}, nameTaken(err, sandbox.Name)
 	}
 	return oneSandbox(ctx, tx, id)

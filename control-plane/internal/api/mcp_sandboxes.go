@@ -29,13 +29,15 @@ func sandboxTools() map[string]assistantTool {
 		"norix_sandbox_create": {
 			about: "Create a temporary computer to run code. It has no internet unless allow says what it can reach. It is deleted alone when its time ends.",
 			fields: map[string]any{
-				"name":     text("Name, such as lab"),
-				"project":  text("Project, needed if there are several"),
-				"template": map[string]any{"type": "string", "enum": []string{"blank", "python", "node", "go"}, "description": "What it starts with"},
-				"minutes":  number("How long it lives, 60 if it is not given", 1, 7*24*60),
-				"allow":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What it can reach, such as pypi.org:443. Ask the person before you add one"},
-				"session":  text("A session of norix_sandbox_session, by its name: it sees the other sandboxes of the session, as name.session"),
-				"model":    text("One of norix_models, by its name, if the programs of the sandbox need an AI model"),
+				"name":       text("Name, such as lab"),
+				"project":    text("Project, needed if there are several"),
+				"template":   map[string]any{"type": "string", "enum": []string{"blank", "python", "node", "go"}, "description": "What it starts with"},
+				"minutes":    number("How long it lives, 60 if it is not given", 1, 7*24*60),
+				"allow":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What it can reach, such as pypi.org:443. Ask the person before you add one"},
+				"repository": text("Start with the code of this one: owner/name of an account of Repositories, or the address of a public one"),
+				"ref":        text("Its branch, tag or commit. Without it, the main branch"),
+				"session":    text("A session of norix_sandbox_session, by its name: it sees the other sandboxes of the session, as name.session"),
+				"model":      text("One of norix_models, by its name, if the programs of the sandbox need an AI model"),
 			},
 			needs: []string{"name"}, changes: true, run: assistantCall.createSandbox,
 		},
@@ -79,6 +81,15 @@ func sandboxTools() map[string]assistantTool {
 			about:  "End a session, with all of its sandboxes and their files.",
 			fields: map[string]any{"session": text("Its name or its id")},
 			needs:  []string{"session"}, changes: true, run: assistantCall.endSession,
+		},
+		"norix_sandbox_diff": {
+			about:  "What a sandbox changed in the repository that it started with.",
+			fields: sandbox, needs: []string{"sandbox"}, changes: true, run: assistantCall.sandboxDiff,
+		},
+		"norix_sandbox_pull_request": {
+			about:  "Open a pull request with what a sandbox changed in its repository. Show the changes to the person and ask before you do it.",
+			fields: with(map[string]any{"title": text("One line"), "description": text("What changed and why")}),
+			needs:  []string{"sandbox", "title"}, changes: true, run: assistantCall.proposeCode,
 		},
 		"norix_sandbox_checkpoint": {
 			about:  "Save a sandbox as it is now, to go back to it with norix_sandbox_undo. Do it before something that can break it. Of the old ones, the last 20 stay.",
@@ -183,10 +194,14 @@ func (call assistantCall) createSandbox(args assistantArgs) (any, error) {
 		}
 		model = all[at].ID
 	}
-	var made struct{ Sandbox struct{ ID string } }
-	if err := call.rpc("SandboxService/CreateSandbox", map[string]any{
+	asked := map[string]any{
 		"projectId": project, "name": args.Name, "template": args.Template, "ttlSeconds": args.Minutes * 60, "egressAllow": args.Allow, "modelId": model, "sessionId": args.Session,
-	}, &made); err != nil {
+	}
+	if args.Repository != "" {
+		asked["git"] = map[string]any{"repository": args.Repository, "ref": args.Ref}
+	}
+	var made struct{ Sandbox struct{ ID string } }
+	if err := call.rpc("SandboxService/CreateSandbox", asked, &made); err != nil {
 		return nil, err
 	}
 	item, err := db.GetSandbox(call.ctx, call.appPool, call.identity.OrganizationID, made.Sandbox.ID)
@@ -306,6 +321,43 @@ func (call assistantCall) endSession(args assistantArgs) (any, error) {
 		return nil, assistantError(err)
 	}
 	return map[string]any{"ended": found[0].Name, "sandboxes": len(found[0].Members)}, nil
+}
+
+func (call assistantCall) sandboxDiff(args assistantArgs) (any, error) {
+	item, err := call.sandbox(args)
+	if err == nil {
+		item, err = usableSandbox(call.ctx, call.appPool, call.identity.OrganizationID, item.ID)
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	_, patch, changes, err := SandboxService{pool: call.appPool}.changedCode(call.ctx, item)
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	files := []map[string]any{}
+	for _, one := range changes[:min(len(changes), 300)] {
+		files = append(files, map[string]any{"path": one.Path, "state": one.State, "added": one.Additions, "removed": one.Removed})
+	}
+	return map[string]any{"files": files, "totalFiles": len(changes), "patch": sandboxText(patch[:min(len(patch), maxAssistantOutput)]), "cut": len(patch) > maxAssistantOutput}, nil
+}
+
+// proposeCode never allows what starts alone in the server of the repository: a person does that.
+func (call assistantCall) proposeCode(args assistantArgs) (any, error) {
+	item, err := call.sandbox(args)
+	if err == nil {
+		item, err = usableSandbox(call.ctx, call.appPool, call.identity.OrganizationID, item.ID)
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	service := SandboxService{pool: call.appPool}
+	made, number, page, err := service.propose(call.ctx, item, pullRequest{title: args.Title, description: args.Description})
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	service.audit(call.ctx, call.identity, "pull_request", item, map[string]string{"repository": item.Git.Name, "branch": made.branch, "url": page})
+	return map[string]any{"url": page, "number": number, "branch": made.branch, "into": made.into}, nil
 }
 
 func checkpointForAssistant(item db.SandboxSnapshot, current string) map[string]any {

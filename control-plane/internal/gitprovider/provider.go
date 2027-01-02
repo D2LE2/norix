@@ -4,6 +4,7 @@ package gitprovider
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +44,8 @@ type Repository struct {
 	Private       bool   `json:"private"`
 	DefaultBranch string `json:"default_branch"`
 	CloneURL      string `json:"clone_url"`
+	// HTTPS is the address for a key of the account, also when CloneURL is another one.
+	HTTPS string `json:"-"`
 	// NeedsKey: CloneURL is of SSH, for a key that only reads this repository.
 	NeedsKey bool `json:"-"`
 }
@@ -192,6 +195,7 @@ func (s *Server) repository(raw rawRepository) Repository {
 	if s.Provider == GitLab {
 		out.Name, out.Private, out.CloneURL, ssh = raw.PathName, raw.Visibility != "public", raw.HTTPToRepo, raw.SSHToRepo
 	}
+	out.HTTPS = out.CloneURL
 	if s.Provider != GitHub && (out.Private || !strings.HasPrefix(out.CloneURL, "https://")) {
 		out.CloneURL, out.NeedsKey = ssh, true
 	}
@@ -360,6 +364,38 @@ func (s *Server) AddKey(ctx context.Context, repository Repository, public strin
 func (s *Server) RemoveKey(ctx context.Context, repository Repository, id int64) error {
 	_, err := s.call(ctx, http.MethodDelete, fmt.Sprintf("%s/%d", s.keys(repository), id), nil, nil)
 	return err
+}
+
+// OpenPullRequest proposes a branch. It returns its number and its page.
+func (s *Server) OpenPullRequest(ctx context.Context, repository Repository, branch, into, title, text string) (number int64, page string, err error) {
+	if s.Provider == GitLab {
+		var out struct {
+			IID    int64  `json:"iid"`
+			WebURL string `json:"web_url"`
+		}
+		_, err = s.call(ctx, http.MethodPost, s.path(repository)+"/merge_requests", map[string]string{"source_branch": branch, "target_branch": into, "title": title, "description": text}, &out)
+		return out.IID, out.WebURL, err
+	}
+	var out struct {
+		Number  int64  `json:"number"`
+		HTMLURL string `json:"html_url"`
+	}
+	_, err = s.call(ctx, http.MethodPost, s.path(repository)+"/pulls", map[string]string{"head": branch, "base": into, "title": title, "body": text}, &out)
+	return out.Number, out.HTMLURL, err
+}
+
+// Authorization is the header for git over HTTPS.
+func (s *Server) Authorization(ctx context.Context) (string, error) {
+	token, err := s.token(ctx)
+	if err != nil {
+		return "", err
+	}
+	// The name is the one that GitHub asks for, and the others take any.
+	name := "x-access-token"
+	if s.Provider == GitLab {
+		name = "oauth2"
+	}
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte(name+":"+token)), nil
 }
 
 // Comment writes in a pull request, or changes the comment that Norix wrote before. It returns its id.

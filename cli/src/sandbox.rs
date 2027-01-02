@@ -69,6 +69,15 @@ pub enum SandboxCmd {
         /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
         #[arg(long)]
         model: Option<String>,
+        /// Start with the code of a repository: owner/name of an account of Repositories, or the address of a public one
+        #[arg(long)]
+        git: Option<String>,
+        /// Its branch, tag or commit. Without it, the main branch
+        #[arg(long, default_value = "", requires = "git")]
+        git_ref: String,
+        /// Where the code goes: /root/ and its name, if you do not say it
+        #[arg(long, default_value = "", requires = "git")]
+        git_path: String,
         /// A session of this project, by its name or its id. The others find it as <name>.session
         #[arg(long = "in", value_name = "SESSION")]
         session: Option<String>,
@@ -323,6 +332,9 @@ pub enum SandboxCmd {
     /// Sandboxes that work together, with a private network between them
     #[command(subcommand)]
     Session(SessionCmd),
+    /// What a sandbox changed in the repository that it started with, and a pull request with it
+    #[command(subcommand)]
+    Git(GitCmd),
     /// Points where a sandbox can go back to
     #[command(subcommand)]
     Checkpoint(CheckpointCmd),
@@ -544,6 +556,36 @@ pub enum HoldCmd {
     },
     /// Say no. The same question is a no for 10 minutes
     Deny { hold: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum GitCmd {
+    /// The changes, for `git apply`. Without the files of .gitignore
+    Diff {
+        #[arg(long)]
+        id: String,
+        /// Only the names of the files, and how many lines
+        #[arg(long)]
+        stat: bool,
+    },
+    /// Open a pull request with the changes, in a new branch. Look at `git diff` before
+    Propose {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long, default_value = "")]
+        description: String,
+        /// A new one: norix/ and the name of the sandbox, if you do not say it
+        #[arg(long, default_value = "")]
+        branch: String,
+        /// Where it goes: the branch that the sandbox started from, if you do not say it
+        #[arg(long, default_value = "")]
+        into: String,
+        /// Also with files that start something in the server of the repository, such as .github/workflows
+        #[arg(long)]
+        allow_work: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -938,6 +980,9 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             model,
+            git,
+            git_ref,
+            git_path,
             session,
             record,
             ttl,
@@ -991,6 +1036,10 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("modelId", json!(model)),
                 ("record", json!(record)),
                 ("sessionId", json!(session)),
+                (
+                    "git",
+                    json!(git.map(|it| json!({"repository": it, "ref": git_ref, "path": git_path}))),
+                ),
                 ("volumes", json!(volumes)),
                 (
                     "credentials",
@@ -1400,6 +1449,48 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command}, "record": record,
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Git(GitCmd::Diff { id, stat }) => {
+            let body = json!({"id": find(client, &id)?});
+            let answer = call(client, "GetSandboxDiff", &body, Duration::from_secs(330))?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            if !stat {
+                let patch = answer["patch"].as_str().unwrap_or_default();
+                let mut out = Screen::new(io::stdout());
+                out.write_all(&B64.decode(patch)?)?;
+                return Ok(out.flush()?);
+            }
+            for it in answer["files"].as_array().into_iter().flatten() {
+                let count = |name: &str| it[name].as_i64().unwrap_or(0);
+                let name = for_screen(it["path"].as_str().unwrap_or_default()).to_string();
+                let lines = match count("additions") {
+                    -1 => "binary".to_string(),
+                    added => format!("+{added} -{}", count("deletions")),
+                };
+                println!("{}\t{lines}\t{name}", it["state"].as_str().unwrap_or("-"));
+            }
+            Ok(())
+        }
+        SandboxCmd::Git(GitCmd::Propose {
+            id,
+            title,
+            description,
+            branch,
+            into,
+            allow_work,
+        }) => {
+            let body = json!({
+                "id": find(client, &id)?, "title": title, "description": description, "branch": branch, "into": into, "allowWork": allow_work,
+            });
+            let limit = Duration::from_secs(330);
+            let answer = call(client, "OpenSandboxPullRequest", &body, limit)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            println!("{}", for_screen(answer["url"].as_str().unwrap_or("-")));
+            Ok(())
         }
         SandboxCmd::Session(SessionCmd::Create {
             project,

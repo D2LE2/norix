@@ -25,6 +25,7 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3g. [Ask a person before](./sandbox-approvals.md) — what a sandbox only does after a yes (Beta)
 3h. [The traces of an assistant](./agent-tracing.md) — what it did in its sandbox, in your OpenTelemetry (Beta)
 3i. [Recordings of a sandbox](./sandbox-recordings.md) — see again what its commands showed (Beta)
+3j. [Code from a repository](./sandbox-git.md) — a sandbox that starts with it, and a pull request with what changed (Beta)
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose

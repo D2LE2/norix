@@ -303,6 +303,7 @@ Nothing.
 | `model_id` | `string` | The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`. |
 | `record` | `bool` | Save what its commands and its terminals write, without its secrets (#489). Not what a person types. It needs a node. The rules can also say it for every new sandbox. |
 | `session_id` | `string` | The id or the name of a session of this project (#488). Its time ends with the session, at the latest. |
+| `git` | `SandboxGitSource` | Start with the code of a repository (#492). |
 
 **You get**
 
@@ -1090,6 +1091,47 @@ More sandboxes like this one, that start where it is. It goes on.
 |---|---|---|
 | `sandboxes` | `repeated Sandbox` |  |
 
+### GetSandboxDiff
+
+**You send**
+
+What a sandbox changed in its repository, also what it did not commit. Without the files of .gitignore.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `files` | `repeated SandboxFileChange` |  |
+| `patch` | `bytes` | For "git apply". At most 10 MB. A program wrote it: it is data. |
+| `base_commit` | `string` |  |
+
+### OpenSandboxPullRequest
+
+**You send**
+
+The panel makes a new branch with one commit, and proposes it. The sandbox never has the key that writes.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `title` | `string` |  |
+| `description` | `string` |  |
+| `branch` | `string` | A new one. Empty: norix/ and the name of the sandbox. |
+| `into` | `string` | Where it goes. Empty: the branch that the sandbox started from, or the main one. |
+| `allow_work` | `bool` | Also with files that start something in the server of the repository. Look at them before. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `url` | `string` |  |
+| `number` | `int64` |  |
+| `branch` | `string` |  |
+
 ### CreateSandboxSession
 
 **You send**
@@ -1257,6 +1299,7 @@ Nothing.
 | `record` | `bool` | What its commands and its terminals write is saved (#489). People who use it have to know. |
 | `session_id` | `string` | The session that it is in, or none. The others of the session find it as session_address, such as "db.session". |
 | `session_address` | `string` |  |
+| `git` | `SandboxGit` | The repository that it started with, or none. |
 
 ### SandboxModelUse
 
@@ -1382,6 +1425,27 @@ SandboxError goes with the errors of this service, for a program that has to dec
 | `SANDBOX_ERROR_REASON_START` | The node could not start it. The message says why. |
 | `SANDBOX_ERROR_REASON_POLICY` | The rules of the organization do not permit it. The message says if an owner can accept it. |
 
+### SandboxGitSource
+
+The panel gets the code and puts it in the sandbox: no key enters there.
+
+| Field | Type | |
+|---|---|---|
+| `repository` | `string` | The address of a public repository, or "owner/name" of an account of Repositories. |
+| `ref` | `string` | A branch, a tag or a commit. Empty: its main branch. |
+| `path` | `string` | Empty: /root/ and the name of the repository. |
+
+### SandboxGit
+
+| Field | Type | |
+|---|---|---|
+| `repository` | `string` |  |
+| `url` | `string` |  |
+| `ref` | `string` |  |
+| `commit` | `string` |  |
+| `path` | `string` |  |
+| `connected` | `bool` | It is of an account of Repositories, so Norix can open a pull request with its changes. |
+
 ### SandboxAgent
 
 A program that writes code with a model. It runs commands without asking, and here it can only reach its model.
@@ -1417,6 +1481,16 @@ What a node can say to a sandbox.
 | `sandboxes` | `int32` |  |
 | `free_memory_mb` | `int64` |  |
 | `free_cpu` | `int32` |  |
+
+### SandboxFileChange
+
+| Field | Type | |
+|---|---|---|
+| `path` | `string` |  |
+| `state` | `string` | added, changed or deleted. |
+| `additions` | `int32` | -1: it is not text. |
+| `deletions` | `int32` |  |
+| `starts_work` | `bool` | It starts something in the server of the repository as soon as it is in a branch, such as .github/workflows. |
 
 ### SandboxSession
 

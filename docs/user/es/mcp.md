@@ -52,6 +52,7 @@ Una pregunta que no tiene sentido no sale: por ejemplo, volver atrás si no hay 
 | `norix_sandbox_code` | Ejecutar Python o JavaScript [que conserva sus variables](./sandboxes.md#ejecutar-código-como-en-un-cuaderno), y ver sus gráficos | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Leer y escribir sus archivos | No |
 | `norix_sandbox_session`, `norix_sandbox_session_end` | Empezar y terminar un grupo de [sandboxes que trabajan juntos](./sandboxes.md#sandboxes-que-trabajan-juntos) | No |
+| `norix_sandbox_diff`, `norix_sandbox_pull_request` | Ver qué cambió un sandbox en [su repositorio](./sandbox-git.md), y abrir una pull request | No |
 | `norix_sandbox_checkpoint` | Guardar un sandbox como está, para [volver a él](./sandboxes.md#volver-a-donde-estaba) | No |
 | `norix_sandbox_checkpoints` | Lo que se guardó de un sandbox | Sí |
 | `norix_sandbox_undo` | Volver un sandbox a un punto de restauración | No |

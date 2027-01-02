@@ -71,6 +71,7 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		Record:             item.Record,
 		SessionId:          item.SessionID,
 		SessionAddress:     sessionAddress(item.SessionName),
+		Git:                gitToProto(item.Git),
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
 	if out.Agent == item.Template {
@@ -275,9 +276,26 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)
 	}
+	var code gitSource
+	if request.GetGit() != nil {
+		if code, err = service.findGit(ctx, identity.OrganizationID, request.GetGit()); err != nil {
+			return nil, sandboxError("create sandbox", err)
+		}
+		asked.NeedsNode = true
+	}
 	item, err := service.create(ctx, identity, asked, request.GetSecrets())
 	if err != nil {
 		return nil, err
+	}
+	if request.GetGit() != nil {
+		with, err := service.putGit(ctx, item, code)
+		if err != nil {
+			if destroyErr := service.destroy(context.WithoutCancel(ctx), identity.OrganizationID, item.ID); destroyErr != nil {
+				slog.Warn("a sandbox without its code stays", "sandbox", item.ID, "error", destroyErr)
+			}
+			return nil, sandboxError("create sandbox", err)
+		}
+		item = with
 	}
 	return &paasv1.CreateSandboxResponse{Sandbox: sandboxToProto(item)}, nil
 }
@@ -325,7 +343,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			err = bringErr
 		}
 	}
-	onlyNode := asked.PreparedFor != "" || asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0 || asked.ModelID != "" || wanted.Record || asked.SessionID != ""
+	onlyNode := asked.PreparedFor != "" || asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0 || asked.ModelID != "" || wanted.Record || asked.SessionID != "" || asked.NeedsNode
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}

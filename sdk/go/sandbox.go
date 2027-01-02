@@ -80,6 +80,8 @@ type SandboxOptions struct {
 	Record bool `json:"record,omitempty"`
 	// SessionID is one of CreateSandboxSession: the others of the session find it as <name>.session.
 	SessionID string `json:"sessionId,omitempty"`
+	// Git is a repository to start with.
+	Git *GitSource `json:"git,omitempty"`
 }
 
 // SandboxMount is a volume, by its name or its id, in a folder.
@@ -228,6 +230,26 @@ func (s *Sandbox) Snapshot(ctx context.Context, name string, memory bool) (id st
 	var out struct{ SnapshotID string }
 	err = s.client.SandboxAPI(ctx, "SnapshotSandbox", map[string]any{"id": s.ID, "name": name, "memory": memory}, &out)
 	return out.SnapshotID, err
+}
+
+// GitSource is "owner/name" of an account of Repositories, or the address of a public repository.
+type GitSource struct {
+	Repository string `json:"repository"`
+	Ref        string `json:"ref,omitempty"`
+}
+
+// Diff is what changed in that repository, for "git apply".
+func (s *Sandbox) Diff(ctx context.Context) ([]byte, error) {
+	var out struct{ Patch []byte }
+	err := s.client.SandboxAPI(ctx, "GetSandboxDiff", map[string]any{"id": s.ID}, &out)
+	return out.Patch, err
+}
+
+// OpenPullRequest proposes the changes in a new branch, and returns its address. Look at Diff before.
+func (s *Sandbox) OpenPullRequest(ctx context.Context, title, description string) (address string, err error) {
+	var out struct{ URL string }
+	err = s.client.SandboxAPI(ctx, "OpenSandboxPullRequest", map[string]any{"id": s.ID, "title": title, "description": description}, &out)
+	return out.URL, err
 }
 
 // CodeResult is what a piece of code did.
