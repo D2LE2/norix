@@ -114,12 +114,14 @@ start_server() {
 
 start_server one
 PROJECT="$(rpc ProjectService/CreateProject '{"name":"shop"}' | jq -r .project.id)"
-DB="$(rpc DatabaseService/CreateManagedDatabase "{\"projectId\":\"$PROJECT\",\"name\":\"shop\",\"engine\":\"MANAGED_DATABASE_ENGINE_POSTGRES\"}" | jq -r .database.id)"
+DB="$(rpc DatabaseService/CreateManagedDatabase "{\"projectId\":\"$PROJECT\",\"name\":\"shop\",\"memoryLimitMb\":\"512\",\"engine\":\"MANAGED_DATABASE_ENGINE_POSTGRES\"}" | jq -r .database.id)"
 short="${DB//-/}"; BOX="norix-mdb-${short:0:12}"
 state() { sql "select d.status || ' on ' || n.name from managed_databases d join nodes n on n.id = d.node_id"; }
 # ready: and Norix knows how far it is.
 replica() { sql "select r.status || case when r.safe_until is null then ', no data' else '' end || ' on ' || n.name from managed_database_replicas r join nodes n on n.id = r.node_id order by r.created_at desc limit 1"; }
 query() { on "$1" exec "$BOX" psql -U norix -d shop -Atqc "$2"; }
+# What Linux allows to its container (#832).
+memory_on() { on "$1" exec "$BOX" sh -c 'cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes'; }
 until_is "ready on one" 90 state
 until_is 1 30 query one "SELECT 1"
 query one "CREATE TABLE visits (id BIGSERIAL PRIMARY KEY, who TEXT, at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp())"
@@ -142,6 +144,10 @@ query one "INSERT INTO visits (who) VALUES ('hello')"
 until_is 1 15 query two "SELECT count(*) FROM visits WHERE who = 'hello'"
 if query two "INSERT INTO visits (who) VALUES ('wrong')" 2>"$WORK/out"; then fail "the replica accepts writes"; fi
 grep -q 'read-only' "$WORK/out" || fail "$(cat "$WORK/out")"
+until_is $((512 << 20)) 15 memory_on two
+norix databases memory shop 768 >/dev/null
+until_is $((768 << 20)) 30 memory_on one
+until_is $((768 << 20)) 30 memory_on two
 [[ "$(on one inspect -f '{{.State.StartedAt}}' "$BOX")" == "$STARTED" ]] || fail "the main database was restarted"
 [[ "$(on one inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$BOX")" == no ]] || fail "Docker can start the main one alone"
 log "the replica follows, and only reads: $(cat "$WORK/out")"
@@ -175,7 +181,8 @@ app_writes_on() { query "$1" "SELECT count(*) > 0 FROM visits WHERE who = 'app' 
 until_is t 120 app_writes_on two
 until_is two 60 sql "select n.name from workload_replicas r join nodes n on n.id = r.assigned_node_id where r.container_id <> ''"
 until_is "" 30 on one ps -aq --filter "name=$BOX"
-log "the app follows it, with the same address, and the old one is gone"
+[[ "$(memory_on two)" == $((768 << 20)) ]] || fail "the new main database has another limit: $(memory_on two)"
+log "the app follows it, with the same address, the old one is gone, and the limit of memory stays"
 
 norix databases replica add shop --node one
 until_is "ready on one" 90 replica
