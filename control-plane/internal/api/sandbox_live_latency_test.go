@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -40,9 +41,10 @@ func TestLiveSandboxLatency(t *testing.T) {
 			}
 			return body
 		}
+		var names atomic.Int64 // Two at once can have the same time.
 		one := func(template string) time.Duration {
 			started := time.Now()
-			made, problem := s.call("CreateSandbox", with(object{"name": fmt.Sprint("late-", started.UnixNano()), "template": template}))
+			made, problem := s.call("CreateSandbox", with(object{"name": fmt.Sprint("late-", names.Add(1), "-", started.UnixNano()), "template": template}))
 			if problem != "" {
 				t.Error(problem)
 				return 0
