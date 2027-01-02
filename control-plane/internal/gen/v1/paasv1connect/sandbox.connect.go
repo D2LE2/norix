@@ -107,6 +107,12 @@ const (
 	// SandboxServiceStreamExecSandboxProcedure is the procedure name of the SandboxService's
 	// StreamExecSandbox RPC.
 	SandboxServiceStreamExecSandboxProcedure = "/v1.SandboxService/StreamExecSandbox"
+	// SandboxServiceRunSandboxCodeProcedure is the procedure name of the SandboxService's
+	// RunSandboxCode RPC.
+	SandboxServiceRunSandboxCodeProcedure = "/v1.SandboxService/RunSandboxCode"
+	// SandboxServiceStreamSandboxCodeProcedure is the procedure name of the SandboxService's
+	// StreamSandboxCode RPC.
+	SandboxServiceStreamSandboxCodeProcedure = "/v1.SandboxService/StreamSandboxCode"
 	// SandboxServiceStartSandboxProcessProcedure is the procedure name of the SandboxService's
 	// StartSandboxProcess RPC.
 	SandboxServiceStartSandboxProcessProcedure = "/v1.SandboxService/StartSandboxProcess"
@@ -435,6 +441,20 @@ var (
 			Procedure:  SandboxServiceStreamExecSandboxProcedure,
 		}
 	})
+	sandboxServiceRunSandboxCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("RunSandboxCode"),
+			Procedure:  SandboxServiceRunSandboxCodeProcedure,
+		}
+	})
+	sandboxServiceStreamSandboxCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("StreamSandboxCode"),
+			Procedure:  SandboxServiceStreamSandboxCodeProcedure,
+		}
+	})
 	sandboxServiceStartSandboxProcessSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -755,6 +775,8 @@ type SandboxServiceClient interface {
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
 	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest) (SandboxServiceStreamExecSandboxClientStream, error)
+	RunSandboxCode(context.Context, *v1.RunSandboxCodeRequest) (*v1.RunSandboxCodeResponse, error)
+	StreamSandboxCode(context.Context, *v1.StreamSandboxCodeRequest) (SandboxServiceStreamSandboxCodeClientStream, error)
 	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
 	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
 	FollowSandboxProcess(context.Context, *v1.FollowSandboxProcessRequest) (SandboxServiceFollowSandboxProcessClientStream, error)
@@ -822,6 +844,27 @@ func (s SandboxServiceStreamExecSandboxClientStream) Receive() (*v1.StreamExecSa
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s SandboxServiceStreamExecSandboxClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// SandboxServiceStreamSandboxCodeClientStream is the client stream for the SandboxService's
+// StreamSandboxCode RPC.
+type SandboxServiceStreamSandboxCodeClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s SandboxServiceStreamSandboxCodeClientStream) Receive() (*v1.StreamSandboxCodeResponse, error) {
+	var res v1.StreamSandboxCodeResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s SandboxServiceStreamSandboxCodeClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -898,6 +941,8 @@ type SandboxServiceHandler interface {
 	SetSandboxEgress(context.Context, *v1.SetSandboxEgressRequest) (*v1.SetSandboxEgressResponse, error)
 	SetSandboxCredentials(context.Context, *v1.SetSandboxCredentialsRequest) (*v1.SetSandboxCredentialsResponse, error)
 	StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error
+	RunSandboxCode(context.Context, *v1.RunSandboxCodeRequest) (*v1.RunSandboxCodeResponse, error)
+	StreamSandboxCode(context.Context, *v1.StreamSandboxCodeRequest, SandboxServiceStreamSandboxCodeServerStream) error
 	StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error)
 	ListSandboxProcesses(context.Context, *v1.ListSandboxProcessesRequest) (*v1.ListSandboxProcessesResponse, error)
 	FollowSandboxProcess(context.Context, *v1.FollowSandboxProcessRequest, SandboxServiceFollowSandboxProcessServerStream) error
@@ -974,6 +1019,8 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceSetSandboxEgressSpec(), Handler: adapter.setSandboxEgress},
 		connect.Method{Spec: sandboxServiceSetSandboxCredentialsSpec(), Handler: adapter.setSandboxCredentials},
 		connect.Method{Spec: sandboxServiceStreamExecSandboxSpec(), Handler: adapter.streamExecSandbox},
+		connect.Method{Spec: sandboxServiceRunSandboxCodeSpec(), Handler: adapter.runSandboxCode},
+		connect.Method{Spec: sandboxServiceStreamSandboxCodeSpec(), Handler: adapter.streamSandboxCode},
 		connect.Method{Spec: sandboxServiceStartSandboxProcessSpec(), Handler: adapter.startSandboxProcess},
 		connect.Method{Spec: sandboxServiceListSandboxProcessesSpec(), Handler: adapter.listSandboxProcesses},
 		connect.Method{Spec: sandboxServiceFollowSandboxProcessSpec(), Handler: adapter.followSandboxProcess},
@@ -1031,6 +1078,22 @@ func (s SandboxServiceStreamExecSandboxServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s SandboxServiceStreamExecSandboxServerStream) Send(res *v1.StreamExecSandboxResponse) error {
+	return s.stream.Send(res)
+}
+
+// SandboxServiceStreamSandboxCodeServerStream is the server stream for the SandboxService's
+// StreamSandboxCode RPC.
+type SandboxServiceStreamSandboxCodeServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s SandboxServiceStreamSandboxCodeServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s SandboxServiceStreamSandboxCodeServerStream) Send(res *v1.StreamSandboxCodeResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1183,6 +1246,14 @@ func (UnimplementedSandboxServiceHandler) SetSandboxCredentials(context.Context,
 
 func (UnimplementedSandboxServiceHandler) StreamExecSandbox(context.Context, *v1.StreamExecSandboxRequest, SandboxServiceStreamExecSandboxServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.StreamExecSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) RunSandboxCode(context.Context, *v1.RunSandboxCodeRequest) (*v1.RunSandboxCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.RunSandboxCode is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) StreamSandboxCode(context.Context, *v1.StreamSandboxCodeRequest, SandboxServiceStreamSandboxCodeServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.StreamSandboxCode is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) StartSandboxProcess(context.Context, *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error) {
@@ -1583,6 +1654,22 @@ func (c *sandboxServiceClient) StreamExecSandbox(ctx context.Context, req *v1.St
 		return SandboxServiceStreamExecSandboxClientStream{}, err
 	}
 	return SandboxServiceStreamExecSandboxClientStream{stream: stream}, nil
+}
+
+func (c *sandboxServiceClient) RunSandboxCode(ctx context.Context, req *v1.RunSandboxCodeRequest) (*v1.RunSandboxCodeResponse, error) {
+	var res v1.RunSandboxCodeResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceRunSandboxCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) StreamSandboxCode(ctx context.Context, req *v1.StreamSandboxCodeRequest) (SandboxServiceStreamSandboxCodeClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, sandboxServiceStreamSandboxCodeSpec(), req)
+	if err != nil {
+		return SandboxServiceStreamSandboxCodeClientStream{}, err
+	}
+	return SandboxServiceStreamSandboxCodeClientStream{stream: stream}, nil
 }
 
 func (c *sandboxServiceClient) StartSandboxProcess(ctx context.Context, req *v1.StartSandboxProcessRequest) (*v1.StartSandboxProcessResponse, error) {
@@ -2257,6 +2344,26 @@ func (h sandboxServiceHandler) streamExecSandbox(ctx context.Context, _ connect.
 		return err
 	}
 	return h.svc.StreamExecSandbox(ctx, &req, SandboxServiceStreamExecSandboxServerStream{stream: stream})
+}
+
+func (h sandboxServiceHandler) runSandboxCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunSandboxCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunSandboxCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) streamSandboxCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StreamSandboxCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.StreamSandboxCode(ctx, &req, SandboxServiceStreamSandboxCodeServerStream{stream: stream})
 }
 
 func (h sandboxServiceHandler) startSandboxProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

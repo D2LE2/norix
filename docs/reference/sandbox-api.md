@@ -510,6 +510,56 @@ The output of a command while it runs.
 | `stderr` | `bytes` |  |
 | `exit` | `SandboxExit` |  |
 
+### RunSandboxCode
+
+**You send**
+
+A piece of code that keeps its variables for the next one (#438), as a notebook does. The sandbox needs python3 or node: the templates python and node have them.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `code` | `string` | At most 1 MiB. In Python, the lines that start with "!" are for the shell. |
+| `language` | `string` | python (when it is empty) or javascript. |
+| `context` | `string` | Each one has its own variables. Empty: main. Two pieces at once in the same one go one after the other. |
+| `timeout_seconds` | `int32` | 0: 5 minutes. At the end of it, the code is interrupted and its variables stay. |
+| `restart` | `bool` | Forget the variables before. Without code, only that. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `stdout` | `string` | The first 1 MiB of each. |
+| `stderr` | `string` |  |
+| `outputs` | `repeated SandboxCodeOutput` |  |
+| `error` | `SandboxCodeError` | None: it ended well. |
+| `end` | `SandboxCodeEnd` |  |
+
+### StreamSandboxCode
+
+**You send**
+
+As RunSandboxCode, and the answer comes while the code runs.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `code` | `string` |  |
+| `language` | `string` |  |
+| `context` | `string` |  |
+| `timeout_seconds` | `int32` |  |
+| `restart` | `bool` |  |
+
+**You get**, many times
+
+| Field | Type | |
+|---|---|---|
+| `stdout` | `bytes` |  |
+| `stderr` | `bytes` |  |
+| `output` | `SandboxCodeOutput` |  |
+| `error` | `SandboxCodeError` |  |
+| `end` | `SandboxCodeEnd` | The last one. |
+
 ### StartSandboxProcess
 
 **You send**
@@ -1418,6 +1468,46 @@ A point where a sandbox can go back to (#487). It ends with its sandbox.
 |---|---|---|
 | `code` | `int32` |  |
 | `timed_out` | `bool` | It passed timeout_seconds. |
+
+### SandboxTable
+
+A list of rows, such as a DataFrame of pandas or of polars, or an array of objects of JavaScript.
+
+| Field | Type | |
+|---|---|---|
+| `columns` | `repeated string` |  |
+| `rows` | `repeated string` | Each one is an array of JSON, with a value for each column. At most 1000 rows and 200 columns. |
+| `index` | `repeated string` | The names of the rows, if they have one. |
+| `total_rows` | `int64` |  |
+| `total_columns` | `int32` |  |
+
+### SandboxCodeOutput
+
+The code of the sandbox made it: show "text/html" and "image/svg+xml" only where they can do nothing.
+
+| Field | Type | |
+|---|---|---|
+| `data` | `map<string, string>` | By its type: text/plain, text/html, text/markdown, image/png, image/svg+xml, application/json... The images that are not text are base64. |
+| `table` | `SandboxTable` |  |
+| `result` | `bool` | The value of the last line, and not something that the code showed before. |
+
+### SandboxCodeError
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` | ZeroDivisionError. |
+| `value` | `string` |  |
+| `traceback` | `string` |  |
+
+### SandboxCodeEnd
+
+| Field | Type | |
+|---|---|---|
+| `count` | `int64` | How many pieces this context ran. 1: it had no variables of before. |
+| `milliseconds` | `int64` |  |
+| `timed_out` | `bool` |  |
+| `lost` | `bool` | The program ended in the middle, and its variables are lost: it used all the memory, for example. |
+| `cut` | `bool` | There was more than 100 outputs, or 20 MB. |
 
 ### SandboxProcess
 

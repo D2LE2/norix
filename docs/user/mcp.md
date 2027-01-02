@@ -49,6 +49,7 @@ A question that makes no sense is not there: for example, to go back when there 
 | `norix_models` | The [models](./sandbox-models.md) that a sandbox can use, what they used this month and their budgets | Yes |
 | `norix_sandbox_create`, `norix_sandbox_delete` | Create a sandbox, without internet unless you allow an address, and delete it. It can have one of those models | No |
 | `norix_sandbox_run` | Run a command in a sandbox | No |
+| `norix_sandbox_code` | Run Python or JavaScript [that keeps its variables](./sandboxes.md#run-code-as-a-notebook), and see its charts | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Read and write its files | No |
 | `norix_sandbox_session`, `norix_sandbox_session_end` | Start and end a group of [sandboxes that work together](./sandboxes.md#sandboxes-that-work-together) | No |
 | `norix_sandbox_checkpoint` | Save a sandbox as it is, to [go back to it](./sandboxes.md#go-back-to-where-it-was) | No |

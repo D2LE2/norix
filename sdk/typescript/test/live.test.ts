@@ -88,6 +88,12 @@ test.skipIf(!project)(
       await box.destroy();
     }
     expect((await client.getSandbox(box.id)).state).toBe("deleted");
+    const lab = await client.createSandbox({ projectId: project, template: "node" });
+    await lab.runCode("const x = [{ a: 1 }]", { language: "javascript" });
+    const ran = await lab.runCode("x", { language: "javascript" });
+    expect(ran.outputs[0]!.table!.columns).toEqual(["a"]);
+    expect((await lab.runCode("null.y", { language: "javascript" })).error!.name).toBe("TypeError");
+    await lab.destroy();
     // A node with micro-VMs has what this one asks for.
     if (box.data.tier !== "microvm") expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
   },

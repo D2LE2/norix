@@ -41,6 +41,29 @@ class Output:
 
 
 @dataclass(frozen=True)
+class CodeResult:
+    """What a piece of code did. ``outputs`` has what it showed, with the value of the last line at the end."""
+
+    stdout: str
+    stderr: str
+    outputs: list[dict[str, Any]]
+    error: Optional[dict[str, str]]
+    timed_out: bool
+    lost: bool
+
+    @property
+    def text(self) -> str:
+        """The value of the last line."""
+        last = self.outputs[-1] if self.outputs else {}
+        return last.get("data", {}).get("text/plain", "") if last.get("result") else ""
+
+    @property
+    def images(self) -> list[bytes]:
+        found = (one.get("data", {}) for one in self.outputs)
+        return [base64.b64decode(data.get("image/png") or data["image/jpeg"]) for data in found if "image/png" in data or "image/jpeg" in data]
+
+
+@dataclass(frozen=True)
 class File:
     path: str
     size: int
@@ -153,6 +176,14 @@ class Sandbox:
 
     def destroy(self) -> None:
         self._call("DestroySandbox")
+
+    def run_code(self, code: str, *, language: str = "", context: str = "", timeout: int = 0, restart: bool = False) -> CodeResult:
+        """Runs Python, or JavaScript, that keeps its variables for the next time. An error of the code is in
+        ``error``, and not an exception here."""
+        limit = (timeout or 300) + 60
+        found = self._call("RunSandboxCode", limit, code=code, language=language, context=context, timeoutSeconds=timeout, restart=restart)
+        end = found.get("end", {})
+        return CodeResult(found.get("stdout", ""), found.get("stderr", ""), found.get("outputs", []), found.get("error"), end.get("timedOut", False), end.get("lost", False))
 
     def start_process(self, command: Command, *, env: Optional[Mapping[str, str]] = None, cwd: str = "") -> "Process":
         """A program in the background. It goes on when nobody looks."""

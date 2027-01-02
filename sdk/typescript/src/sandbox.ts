@@ -70,6 +70,20 @@ export type Output = { data: Uint8Array; error: boolean };
 /** 124 with timedOut: it reached its limit of time. */
 export type Exit = { exitCode: number; timedOut: boolean };
 export type Result = Exit & { stdout: string; stderr: string };
+export type CodeOutput = {
+  /** By its type: text/plain, text/html, image/png… The code of the sandbox made it: do not trust a page. */
+  data: Record<string, string>;
+  table?: { columns: string[]; rows?: string[]; index?: string[]; totalRows?: string; totalColumns?: number };
+  /** The value of the last line. */
+  result?: boolean;
+};
+export type CodeResult = {
+  stdout: string;
+  stderr: string;
+  outputs: CodeOutput[];
+  error?: { name: string; value?: string; traceback?: string };
+  end: { count?: string; milliseconds?: string; timedOut?: boolean; lost?: boolean; cut?: boolean };
+};
 export type File = { path: string; size: number; directory: boolean; modifiedAt: number; mode: number };
 export type Port = { port: number; access: string; url?: string; token?: string; domain?: string };
 
@@ -171,6 +185,12 @@ export class Sandbox {
       if (undoOnError) await this.restore(point.id);
       throw cause;
     }
+  }
+
+  /** Runs Python, or JavaScript, that keeps its variables for the next time. An error of the code is in `error`. */
+  async runCode(code: string, options: { language?: "python" | "javascript"; context?: string; timeoutSeconds?: number; restart?: boolean } = {}): Promise<CodeResult> {
+    const { stdout = "", stderr = "", outputs = [], end = {}, error } = await this.call<Partial<CodeResult>>("RunSandboxCode", { code, ...options });
+    return { stdout, stderr, outputs, end, ...(error && { error }) };
   }
 
   /** A program in the background. It goes on when nobody looks. */

@@ -28,6 +28,7 @@ type assistantArgs struct {
 	Minutes, Seconds                          int32
 	Allow                                     []string
 	Model, Label, Checkpoint, Session         string
+	Code, Language                            string
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }
@@ -127,14 +128,22 @@ func (call assistantCall) tools() []map[string]any {
 	return list
 }
 
-func (call assistantCall) run(tool assistantTool, name string, raw json.RawMessage) (string, error) {
+// withImages is an answer that also has something to look at.
+type withImages struct {
+	answer any
+	images []assistantImage
+}
+
+type assistantImage struct{ kind, data string }
+
+func (call assistantCall) run(tool assistantTool, name string, raw json.RawMessage) (text string, images []assistantImage, err error) {
 	if tool.changes && !call.mayChange() {
-		return "", errors.New("this assistant can only look: nothing has changed")
+		return "", nil, errors.New("this assistant can only look: nothing has changed")
 	}
 	var args assistantArgs
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", fmt.Errorf("the arguments are not valid: %w", err)
+			return "", nil, fmt.Errorf("the arguments are not valid: %w", err)
 		}
 	}
 	answer, err := tool.run(call, args)
@@ -147,10 +156,13 @@ func (call assistantCall) run(tool assistantTool, name string, raw json.RawMessa
 		}
 	}
 	if err != nil {
-		return "", err
+		return "", nil, err
+	}
+	if with, ok := answer.(withImages); ok {
+		answer, images = with.answer, with.images
 	}
 	encoded, err := json.Marshal(answer)
-	return string(encoded), err
+	return string(encoded), images, err
 }
 
 func (call assistantCall) resources() ([]db.AssistantResource, error) {
