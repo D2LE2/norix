@@ -49,14 +49,23 @@ func withSandboxAgent(id string, asked db.Sandbox, secrets map[string]string) (d
 	if err != nil {
 		return asked, db.SandboxProblemf(db.SandboxInvalid, "%s", err)
 	}
-	provider, err := agent.ProviderFor(func(key string) bool { return secrets[key] != "" })
+	provider, err := agent.ProviderFor(func(key string) bool {
+		if asked.ModelID != "" {
+			return db.ModelVariables(asked.ModelProvider)[key] != ""
+		}
+		return secrets[key] != ""
+	})
 	if err != nil {
 		return asked, db.SandboxProblemf(db.SandboxInvalid, "%s", err)
 	}
 	if asked.EgressMode != "" && asked.EgressMode != "restricted" {
 		return asked, db.SandboxProblemf(db.SandboxInvalid, "a coding agent only reaches its model and what egress_allow has")
 	}
-	allow := append(append([]string{}, provider.Allow...), asked.EgressAllow...)
+	reach := provider.Allow
+	if asked.ModelID != "" {
+		reach = nil // The node asks for it.
+	}
+	allow := append(append([]string{}, reach...), asked.EgressAllow...)
 	if allow, _, err = db.NormalizeSandboxEgress(allow); err != nil {
 		return asked, err
 	}
@@ -83,6 +92,9 @@ func openSandboxAgent(ctx context.Context, conn *websocket.Conn, pool *pgxpool.P
 		return sandboxOperation{}, item, db.SandboxProblemf(db.SandboxUnsupported, "%s any more. The sandbox still works: open it with a command, such as sh", err)
 	}
 	provider, err := agent.ProviderFor(func(key string) bool {
+		if item.ModelID != "" {
+			return db.ModelVariables(item.ModelProvider)[key] != ""
+		}
 		for _, name := range item.SecretNames {
 			if name == key {
 				return true
@@ -90,6 +102,9 @@ func openSandboxAgent(ctx context.Context, conn *websocket.Conn, pool *pgxpool.P
 		}
 		return false
 	})
+	if item.ModelID != "" && item.ModelName == "" {
+		err = errors.New("somebody disconnected the model of this sandbox from Norix. Its files are still there: open it with a command, such as sh")
+	}
 	if err != nil {
 		return sandboxOperation{}, item, db.SandboxProblemf(db.SandboxInvalid, "%s", err)
 	}

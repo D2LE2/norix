@@ -48,6 +48,8 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 
 	template := insert(`INSERT INTO sandbox_templates (organization_id, project_id, name, version, state, base) VALUES ($1::uuid, $2::uuid, 'tools', 1, 'ready', 'python') RETURNING id::text`, f.org, project)
 
+	model := insert(`INSERT INTO sandbox_models (organization_id, name, provider, address, key_ciphertext, key_nonce) VALUES ($1::uuid, 'm', 'openai', 'https://api.openai.com/v1', 'x', 'x') RETURNING id::text`, f.org)
+
 	for _, c := range []struct{ procedure, body, id string }{
 		{"AgentService/CleanNodeImages", `{"nodeId":"ID","listOnly":true}`, node},
 		{"AgentService/SetNodeImageCleanup", `{"nodeId":"ID","automatic":true}`, node},
@@ -94,6 +96,12 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/StartSandboxProcess", `{"id":"ID","command":["true"]}`, sandbox},
 		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
 		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ChangeSandboxModel", `{"id":"ID","name":"mine"}`, model},
+		{"SandboxService/SetSandboxModelBudget", `{"modelId":"ID","budget":{"scope":"sandbox","unit":"tokens","period":"day","limit":5}}`, model},
+		{"SandboxService/SetSandboxModelPrices", `{"modelId":"ID"}`, model},
+		{"SandboxService/ListSandboxModelUsage", `{"modelId":"ID"}`, model},
+		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","modelId":"ID"}`, model},
+		{"SandboxService/DisconnectSandboxModel", `{"id":"ID"}`, model},
 		{"SandboxService/DestroySandbox", `{"id":"ID"}`, sandbox},
 	} {
 		status, real := f.call(stranger, c.procedure, strings.Replace(c.body, "ID", c.id, 1))

@@ -153,7 +153,7 @@ Un secreto también puede venir [de Vault o AWS](./external-secrets.md). Y para 
 
 ### Claves que el sandbox nunca tiene
 
-Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para la clave de una API, deja que la ponga el nodo:
+Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para un modelo de IA, [conéctalo a Norix](./sandbox-models.md): además cuenta los tokens y tiene presupuestos. Para la clave de cualquier otra API, deja que la ponga el nodo:
 
 ```bash
 export OPENAI_API_KEY=…        # en tu terminal
@@ -405,7 +405,8 @@ norix sandbox shell --id helper           # La primera vez instala el agente; de
 norix sandbox shell --id helper -- sh     # Una terminal normal, para mirar lo que hizo
 ```
 
-- **El agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
+- **Mejor sin la clave dentro:** conecta tu modelo una vez, con un presupuesto, y usa `--model` en lugar de `--secret`. Mira [Modelos para los sandboxes](./sandbox-models.md).
+- Con `--secret`, **el agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
 - Mientras se instala, también alcanza los sitios de donde viene (`pypi.org`, `deb.debian.org`…), sin la clave. Después se cierran.
 - Para que pueda clonar un repositorio o instalar paquetes, añade `--allow github.com:443` al crearlo, o usa `norix sandbox egress` después.
 - Sus sesiones se quedan mientras exista el sandbox, también parado. **Destruir el sandbox borra su trabajo, sus sesiones y su clave.** Copia lo que quieras conservar.

@@ -1210,6 +1210,12 @@ impl AgentClient {
         Ok(())
     }
 
+    /// Around each request of a sandbox to its model (#486): `StartModelCall` and `EndModelCall`.
+    pub async fn model_call(&self, state: &NodeState, step: &str, body: &Value) -> Result<Value> {
+        let path = format!("/v1.AgentService/{step}ModelCall");
+        self.post_json(&path, Some(&state.node_token), body).await
+    }
+
     /// The URL for one part of a backup, from 1.
     pub async fn volume_upload_part(
         &self,

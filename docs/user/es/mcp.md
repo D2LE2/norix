@@ -46,6 +46,7 @@ Una pregunta que no tiene sentido no sale: por ejemplo, volver atrás si no hay 
 | `norix_scale` | Cambiar las réplicas | No |
 | `norix_idle` | Apagar una app [cuando nadie la visita](./idle-apps.md), o dejarla siempre en marcha | No |
 | `norix_sandboxes` | Los [sandboxes](./sandboxes.md) y cómo están | Sí |
+| `norix_models` | Los [modelos](./sandbox-models.md) que puede usar un sandbox, lo que usaron este mes y sus presupuestos | Sí |
 | `norix_sandbox_create`, `norix_sandbox_delete` | Crear un sandbox, sin internet si no permites una dirección, y borrarlo | No |
 | `norix_sandbox_run` | Ejecutar un comando en un sandbox | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Leer y escribir sus archivos | No |

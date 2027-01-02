@@ -31,6 +31,7 @@ mod runtime_adopt_test;
 mod sandbox;
 mod sandbox_broker;
 mod sandbox_channel;
+mod sandbox_models;
 mod sandbox_net;
 mod sandbox_output;
 mod sandbox_store;

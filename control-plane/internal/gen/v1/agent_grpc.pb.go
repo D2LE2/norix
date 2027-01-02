@@ -35,6 +35,8 @@ const (
 	AgentService_ReportJobRun_FullMethodName            = "/v1.AgentService/ReportJobRun"
 	AgentService_ImagesToKeep_FullMethodName            = "/v1.AgentService/ImagesToKeep"
 	AgentService_IdentityTokens_FullMethodName          = "/v1.AgentService/IdentityTokens"
+	AgentService_StartModelCall_FullMethodName          = "/v1.AgentService/StartModelCall"
+	AgentService_EndModelCall_FullMethodName            = "/v1.AgentService/EndModelCall"
 	AgentService_LogDrainPlan_FullMethodName            = "/v1.AgentService/LogDrainPlan"
 	AgentService_ReportLogDrains_FullMethodName         = "/v1.AgentService/ReportLogDrains"
 	AgentService_ReportImageCleanup_FullMethodName      = "/v1.AgentService/ReportImageCleanup"
@@ -82,6 +84,8 @@ type AgentServiceClient interface {
 	ReportJobRun(ctx context.Context, in *ReportJobRunRequest, opts ...grpc.CallOption) (*ReportJobRunResponse, error)
 	ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error)
 	IdentityTokens(ctx context.Context, in *IdentityTokensRequest, opts ...grpc.CallOption) (*IdentityTokensResponse, error)
+	StartModelCall(ctx context.Context, in *StartModelCallRequest, opts ...grpc.CallOption) (*StartModelCallResponse, error)
+	EndModelCall(ctx context.Context, in *EndModelCallRequest, opts ...grpc.CallOption) (*EndModelCallResponse, error)
 	LogDrainPlan(ctx context.Context, in *LogDrainPlanRequest, opts ...grpc.CallOption) (*LogDrainPlanResponse, error)
 	ReportLogDrains(ctx context.Context, in *ReportLogDrainsRequest, opts ...grpc.CallOption) (*ReportLogDrainsResponse, error)
 	ReportImageCleanup(ctx context.Context, in *ReportImageCleanupRequest, opts ...grpc.CallOption) (*ReportImageCleanupResponse, error)
@@ -272,6 +276,26 @@ func (c *agentServiceClient) IdentityTokens(ctx context.Context, in *IdentityTok
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(IdentityTokensResponse)
 	err := c.cc.Invoke(ctx, AgentService_IdentityTokens_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) StartModelCall(ctx context.Context, in *StartModelCallRequest, opts ...grpc.CallOption) (*StartModelCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartModelCallResponse)
+	err := c.cc.Invoke(ctx, AgentService_StartModelCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) EndModelCall(ctx context.Context, in *EndModelCallRequest, opts ...grpc.CallOption) (*EndModelCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndModelCallResponse)
+	err := c.cc.Invoke(ctx, AgentService_EndModelCall_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -542,6 +566,8 @@ type AgentServiceServer interface {
 	ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error)
+	StartModelCall(context.Context, *StartModelCallRequest) (*StartModelCallResponse, error)
+	EndModelCall(context.Context, *EndModelCallRequest) (*EndModelCallResponse, error)
 	LogDrainPlan(context.Context, *LogDrainPlanRequest) (*LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *ReportLogDrainsRequest) (*ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *ReportImageCleanupRequest) (*ReportImageCleanupResponse, error)
@@ -625,6 +651,12 @@ func (UnimplementedAgentServiceServer) ImagesToKeep(context.Context, *ImagesToKe
 }
 func (UnimplementedAgentServiceServer) IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method IdentityTokens not implemented")
+}
+func (UnimplementedAgentServiceServer) StartModelCall(context.Context, *StartModelCallRequest) (*StartModelCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartModelCall not implemented")
+}
+func (UnimplementedAgentServiceServer) EndModelCall(context.Context, *EndModelCallRequest) (*EndModelCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EndModelCall not implemented")
 }
 func (UnimplementedAgentServiceServer) LogDrainPlan(context.Context, *LogDrainPlanRequest) (*LogDrainPlanResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LogDrainPlan not implemented")
@@ -1003,6 +1035,42 @@ func _AgentService_IdentityTokens_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).IdentityTokens(ctx, req.(*IdentityTokensRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_StartModelCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartModelCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).StartModelCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_StartModelCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).StartModelCall(ctx, req.(*StartModelCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_EndModelCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EndModelCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EndModelCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EndModelCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EndModelCall(ctx, req.(*EndModelCallRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1498,6 +1566,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "IdentityTokens",
 			Handler:    _AgentService_IdentityTokens_Handler,
+		},
+		{
+			MethodName: "StartModelCall",
+			Handler:    _AgentService_StartModelCall_Handler,
+		},
+		{
+			MethodName: "EndModelCall",
+			Handler:    _AgentService_EndModelCall_Handler,
 		},
 		{
 			MethodName: "LogDrainPlan",

@@ -23,6 +23,7 @@ use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tracing::debug;
 
+use crate::sandbox_models;
 use crate::sandbox_net::{Members, Watching};
 
 pub(crate) const PORT: u16 = 4180;
@@ -32,7 +33,8 @@ pub(crate) const ENDING: &str = ".norix";
 const MOST: usize = 1024;
 const MOST_OF_ONE: usize = 64;
 
-type Answer = Response<BoxBody<Bytes, reqwest::Error>>;
+pub(crate) type Failure = Box<dyn std::error::Error + Send + Sync>;
+pub(crate) type Answer = Response<BoxBody<Bytes, Failure>>;
 
 #[derive(Clone, PartialEq, Deserialize, Default)]
 #[serde(default)]
@@ -106,7 +108,7 @@ fn say(status: StatusCode, text: &str) -> Answer {
 }
 
 /// Only for one connection, and not for the next one.
-fn clean(headers: &mut HeaderMap) {
+pub(crate) fn clean(headers: &mut HeaderMap) {
     let named: Vec<HeaderName> = headers
         .get_all("connection")
         .iter()
@@ -196,11 +198,17 @@ async fn pass(
     let found = {
         let members = members.lock().await;
         let mut all = members.iter();
-        all.find(|(_, member)| IpAddr::V4(member.ip) == from)
-            .and_then(|(id, member)| {
-                let credential = member.credentials.iter().find(|it| it.is(&name))?;
-                Some((id.clone(), credential.clone(), Arc::clone(&member.calls)))
-            })
+        let mine = all.find(|(_, member)| IpAddr::V4(member.ip) == from);
+        if let Some((id, _)) = mine.filter(|(_, member)| member.model && sandbox_models::is(&name))
+        {
+            let id = id.clone();
+            drop(members);
+            return sandbox_models::pass(request, id, watch).await;
+        }
+        mine.and_then(|(id, member)| {
+            let credential = member.credentials.iter().find(|it| it.is(&name))?;
+            Some((id.clone(), credential.clone(), Arc::clone(&member.calls)))
+        })
     };
     let Some((id, credential, calls)) = found else {
         return say(
@@ -246,23 +254,35 @@ fn is_of_this_server(ip: std::net::Ipv4Addr) -> bool {
     std::net::UdpSocket::bind((ip, 0)).is_ok()
 }
 
-async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Answer> {
-    let (_, target, port) = credential.target();
+/// A client that only goes to the public addresses of a name, or to `private` and nowhere else.
+pub(crate) async fn client(
+    target: &str,
+    port: u16,
+    private: Option<Ipv4Addr>,
+) -> Result<reqwest::Client> {
     // The same servers as the sandboxes. A name of the internet cannot be an address of this network.
     let found = crate::sandbox_net::find(target).await;
     let public: Vec<SocketAddr> = found
         .into_iter()
-        .filter(|ip| !crate::sandbox_net::is_private(*ip) && !is_of_this_server(*ip))
+        .filter(|ip| {
+            (!crate::sandbox_net::is_private(*ip) || private == Some(*ip))
+                && !is_of_this_server(*ip)
+        })
         .map(|ip| SocketAddr::from((ip, port)))
         .collect();
     anyhow::ensure!(!public.is_empty(), "it has no public address");
-    let client = reqwest::Client::builder()
+    Ok(reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(20))
         .read_timeout(Duration::from_secs(600))
         .resolve_to_addrs(target, &public)
-        .build()?;
+        .build()?)
+}
+
+async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Answer> {
+    let (_, target, port) = credential.target();
+    let client = client(target, port, None).await?;
     let (parts, body) = request.into_parts();
     let mut headers = parts.headers;
     clean(&mut headers);
@@ -284,7 +304,10 @@ async fn call(request: Request<Incoming>, credential: &Credential, url: &str) ->
     let (mut parts, body) = answer.into_parts();
     clean(&mut parts.headers);
     parts.version = hyper::Version::HTTP_11;
-    Ok(Response::from_parts(parts, body.boxed()))
+    Ok(Response::from_parts(
+        parts,
+        body.map_err(Failure::from).boxed(),
+    ))
 }
 
 pub(crate) fn calls() -> Arc<Semaphore> {

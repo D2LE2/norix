@@ -222,6 +222,7 @@ func (service SandboxService) ForkSandbox(ctx context.Context, request *paasv1.F
 			forks[i], problems[i] = service.create(ctx, identity, db.Sandbox{
 				ProjectID: item.ProjectID, Name: fmt.Sprintf("%s-%d", name, i+1), TTLSeconds: request.GetTtlSeconds(), SnapshotID: made.ID,
 				EgressMode: item.EgressMode, EgressAllow: item.EgressAllow, IdleSeconds: item.IdleSeconds, IdleAction: item.IdleAction, Isolation: item.Isolation,
+				ModelID: item.ModelID,
 			}, nil)
 		})
 	}

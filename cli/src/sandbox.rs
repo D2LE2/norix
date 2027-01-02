@@ -19,11 +19,12 @@ use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
 use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
+use crate::sandbox_models::{find_model, ModelCmd};
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
 /// Its first image has to be downloaded.
-const START: Duration = Duration::from_secs(150);
+pub(crate) const START: Duration = Duration::from_secs(150);
 
 #[derive(Debug, Args)]
 pub struct Shape {
@@ -61,9 +62,13 @@ pub enum SandboxCmd {
         shape: Shape,
         #[arg(long)]
         name: String,
-        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --secret
+        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --model or
+        /// --secret
         #[arg(long)]
         agent: Option<String>,
+        /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
+        #[arg(long)]
+        model: Option<String>,
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
@@ -277,6 +282,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// The models that the sandboxes use without their key, and how much they can use
+    #[command(subcommand)]
+    Model(ModelCmd),
     /// Files that stay when a sandbox ends
     #[command(subcommand)]
     Volume(VolumeCmd),
@@ -353,7 +361,12 @@ pub enum SandboxCmd {
     },
 }
 
-fn call(client: &ApiClient, method: &str, body: &Value, timeout: Duration) -> Result<Value> {
+pub(crate) fn call(
+    client: &ApiClient,
+    method: &str,
+    body: &Value,
+    timeout: Duration,
+) -> Result<Value> {
     client.connect_json_timeout(&format!("/v1.SandboxService/{method}"), body, Some(timeout))
 }
 
@@ -651,7 +664,7 @@ fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
 }
 
 /// By its name or its id.
-fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
+pub(crate) fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
     let all = all.as_array().cloned().unwrap_or_default();
     let ids: Vec<&str> = all
         .iter()
@@ -737,6 +750,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             shape,
             name,
             agent,
+            model,
             ttl,
             snapshot,
             credentials,
@@ -770,6 +784,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             let snapshot = snapshot
                 .map(|text| find_snapshot(client, &text))
                 .transpose()?;
+            let model = model.map(|text| find_model(client, &text)).transpose()?;
             let volumes: Vec<Value> = volumes
                 .iter()
                 .map(|text| {
@@ -784,6 +799,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("isolation", json!(isolation)),
                 ("idleAction", json!(idle_action)),
                 ("snapshotId", json!(snapshot)),
+                ("modelId", json!(model)),
                 ("volumes", json!(volumes)),
                 (
                     "credentials",
@@ -1162,6 +1178,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
         }
+        SandboxCmd::Model(command) => crate::sandbox_models::run(client, output, command),
         SandboxCmd::Policy(PolicyCmd::List) => {
             let answer = call(client, "ListSandboxPolicies", &json!({}), START)?;
             print_value(output, &answer)
@@ -1400,7 +1417,12 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
 }
 
 /// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
-fn table(output: OutputFormat, answer: &Value, key: &str, columns: &[&str]) -> Result<()> {
+pub(crate) fn table(
+    output: OutputFormat,
+    answer: &Value,
+    key: &str,
+    columns: &[&str],
+) -> Result<()> {
     if output == OutputFormat::Json {
         return print_value(output, answer);
     }

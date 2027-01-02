@@ -8,6 +8,7 @@ mod identity;
 mod idle;
 mod output;
 mod sandbox;
+mod sandbox_models;
 mod secrets;
 
 use std::io::{self, Write};
@@ -50,6 +51,8 @@ struct Cli {
 }
 
 #[derive(Debug, Subcommand)]
+// There is one in each run: its size does not matter.
+#[allow(clippy::large_enum_variant)]
 enum Commands {
     /// GET /healthz
     Health,

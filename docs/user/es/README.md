@@ -20,6 +20,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3c. [Almacenes de variables](./variable-stores.md)
 3d. [Secretos de Vault o AWS](./external-secrets.md) — una variable dice dónde está el secreto (Beta)
 3e. [Entrar en una nube sin claves guardadas](./workload-identity.md) — un token para cada app, para AWS, Google Cloud o Vault (Beta)
+3f. [Modelos para los sandboxes](./sandbox-models.md) — sin su clave, con presupuestos (Beta)
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)

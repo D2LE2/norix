@@ -82,6 +82,12 @@ fn is_exception(to: Ipv4Addr, prefix: u8, port: Option<u16>) -> bool {
     prefix == 32 && port.is_some() && (to.is_private() || a == 100 && (64..128).contains(&b))
 }
 
+/// A model in a private network, as the exceptions of the sandboxes: one address with its port, that is not the panel.
+pub(crate) async fn is_private_place(to: Ipv4Addr, port: u16, panel: &str) -> Result<bool> {
+    let place = Allowed::Range(to, 32, Some(port));
+    Ok(is_exception(to, 32, Some(port)) && !is_panel(&place, panel).await?)
+}
+
 /// Whether an exception is the panel, in the same private network as this node.
 async fn is_panel(item: &Allowed, panel: &str) -> Result<bool> {
     let Allowed::Range(to, prefix, port @ Some(number)) = item else {
@@ -107,6 +113,8 @@ pub(crate) struct Member {
     /// Addresses of the names, with the port, until when.
     found: HashMap<(Ipv4Addr, Option<u16>), Instant>,
     pub(crate) credentials: Vec<Credential>,
+    /// It can ask its model (#486).
+    pub(crate) model: bool,
     /// Its calls with them at the same time.
     pub(crate) calls: Arc<Semaphore>,
     /// Its questions to the DNS at the same time.
@@ -207,7 +215,7 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     let mut calls = String::new();
     for member in members.values() {
         let ip = member.ip;
-        if !member.credentials.is_empty() {
+        if member.model || !member.credentials.is_empty() {
             calls.push_str(&format!(
                 "    ip saddr {ip} ip daddr {gateway} tcp dport {PORT} accept\n"
             ));
@@ -371,9 +379,10 @@ impl Network {
         mode: &str,
         allow: &[String],
         credentials: &[Credential],
+        model: bool,
     ) -> Result<Vec<String>> {
         ensure!(
-            credentials.is_empty() || self.broker_problem.is_empty(),
+            credentials.is_empty() && !model || self.broker_problem.is_empty(),
             "this node cannot add credentials to the calls of a sandbox: {}",
             self.broker_problem
         );
@@ -400,6 +409,7 @@ impl Network {
             open: mode == "open",
             found: same.map(|old| old.found.clone()).unwrap_or_default(),
             credentials: credentials.to_vec(),
+            model,
             calls: members
                 .get(id)
                 .map_or_else(sandbox_broker::calls, |old| Arc::clone(&old.calls)),
@@ -759,7 +769,9 @@ async fn answer(
         let (id, member) = members
             .iter()
             .find(|(_, member)| IpAddr::V4(member.ip) == from)?;
-        if member.credentials.iter().any(|it| it.is(&name)) {
+        if member.credentials.iter().any(|it| it.is(&name))
+            || member.model && crate::sandbox_models::is(&name)
+        {
             return Some(point(question, end, kind, gateway));
         }
         match member.ports_of(&name) {
@@ -902,6 +914,7 @@ mod tests {
             .map(|t| parse_allowed(t).unwrap());
         let member = Member {
             credentials: Vec::new(),
+            model: false,
             calls: sandbox_broker::calls(),
             ip: Ipv4Addr::new(10, 213, 0, 2),
             open: false,
@@ -942,6 +955,7 @@ mod tests {
             .collect();
         let member = Member {
             credentials: Vec::new(),
+            model: false,
             calls: sandbox_broker::calls(),
             ip,
             open: true,
@@ -1060,6 +1074,7 @@ mod tests {
         let ip = Ipv4Addr::new(10, 213, 0, 2);
         let member = Member {
             credentials: Vec::new(),
+            model: false,
             calls: sandbox_broker::calls(),
             ip,
             open: false,

@@ -41,10 +41,16 @@ func PrometheusMetricsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFun
 			http.Error(response, "metrics error", http.StatusInternalServerError)
 			return
 		}
+		models, err := db.SandboxModelTotals(request.Context(), appPool, orgID)
+		if err != nil {
+			http.Error(response, "metrics error", http.StatusInternalServerError)
+			return
+		}
 		var builder strings.Builder
 		writeSamples(&builder, samples)
 		writeSLOMetrics(&builder, slo)
 		writeSandboxMetrics(&builder, sandboxes)
+		writeModelMetrics(&builder, models)
 		// These are of the whole panel, not of one organization.
 		if requireMutator(identity) == nil {
 			requests.write(&builder)
@@ -119,6 +125,23 @@ func writeSandboxMetrics(out *strings.Builder, sandboxes []db.SandboxNow) {
 				fmt.Fprintf(out, "%s{sandbox_id=\"%s\",project_id=\"%s\",tier=\"%s\"} %g\n", metric.name, it.ID, it.ProjectID, it.Tier, metric.value(it))
 			}
 		}
+	}
+}
+
+// writeModelMetrics has what each model was asked for since it was connected (#486).
+func writeModelMetrics(out *strings.Builder, models map[string]db.ModelTokens) {
+	if len(models) == 0 {
+		return
+	}
+	ids := slices.Sorted(maps.Keys(models))
+	out.WriteString("# TYPE norix_sandbox_model_tokens_total counter\n")
+	for _, id := range ids {
+		t := models[id]
+		fmt.Fprintf(out, "norix_sandbox_model_tokens_total{model_id=\"%[1]s\",kind=\"input\"} %[2]d\nnorix_sandbox_model_tokens_total{model_id=\"%[1]s\",kind=\"cached\"} %[3]d\nnorix_sandbox_model_tokens_total{model_id=\"%[1]s\",kind=\"output\"} %[4]d\n", id, t.Input, t.Cached, t.Output)
+	}
+	out.WriteString("# TYPE norix_sandbox_model_requests_total counter\n")
+	for _, id := range ids {
+		fmt.Fprintf(out, "norix_sandbox_model_requests_total{model_id=\"%[1]s\",known=\"true\"} %[2]d\nnorix_sandbox_model_requests_total{model_id=\"%[1]s\",known=\"false\"} %[3]d\n", id, models[id].Requests, models[id].UnknownRequests)
 	}
 }
 
