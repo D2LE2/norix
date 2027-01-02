@@ -206,6 +206,27 @@ func NodeResourcesHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
+// ProjectConnectionsHandler says which app uses which database, for the map of a project.
+func ProjectConnectionsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			refuse(response, err)
+			return
+		}
+		found, err := db.ListProjectConnections(request.Context(), appPool, identity.OrganizationID, request.PathValue("projectID"))
+		if errors.Is(err, db.ErrProjectNotFound) {
+			http.Error(response, db.ErrProjectNotFound.Error(), http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, map[string]any{"connections": found})
+	}
+}
+
 // ProjectPageHandler gives a project with its environments and everything that it has.
 func ProjectPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {

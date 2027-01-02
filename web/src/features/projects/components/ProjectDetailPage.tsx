@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { cn } from 'cn'
 import { useLocale } from '../../../shared/i18n'
+import '../../../shared/i18n/map'
 import { changes } from '../../../shared/lib/changes'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { LayerCard } from '../../../shared/ui/LayerCard'
@@ -16,6 +17,7 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { getProjectPage, type ProjectPage } from '../services/project-page-api'
 import { createEnvironment, deleteEnvironment, deleteProject } from '../services/projects-api'
+import { ProjectMap } from './ProjectMap'
 import { ProjectResources } from './ProjectResources'
 import { ProjectVariables } from './ProjectVariables'
 
@@ -32,7 +34,7 @@ export function ProjectDetailPage() {
 
 function ProjectView({ projectId, section }: { projectId: string; section: string }) {
   const { t, apiError } = useLocale()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [project, setProject] = useState<ProjectPage | null>(null)
   const [error, setError] = useState('')
 
@@ -75,6 +77,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
   }
 
   const wanted = params.get('env')
+  const asMap = params.get('view') === 'map'
   const environment = project.environments.find((item) => item.slug === wanted || item.id === wanted) ?? project.environments[0]
   const add = `/projects/${project.id}/new${environment ? `?env=${environment.slug}` : ''}`
   const base = `/projects/${project.id}`
@@ -115,9 +118,28 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
         <Danger project={project} onChanged={refresh} />
       ) : (
         <>
-          <Environments project={project} current={environment?.id ?? ''} count={(id) => inEnvironment(id).length} onCreated={refresh} />
+          <Environments project={project} view={asMap ? '&view=map' : ''} current={environment?.id ?? ''} count={(id) => inEnvironment(id).length} onCreated={refresh} />
           {resources.length ? (
-            <ProjectResources projectId={project.id} resources={resources} />
+            <>
+              <div role="group" aria-label={t('map.view')} className="flex gap-2">
+                {[false, true].map((map) => (
+                  <Button
+                    key={String(map)}
+                    type="button"
+                    variant="outline"
+                    aria-pressed={map === asMap}
+                    onClick={() => setParams((now) => {
+                      if (map) now.set('view', 'map')
+                      else now.delete('view')
+                      return now
+                    }, { replace: true })}
+                  >
+                    {t(map ? 'map.map' : 'map.list')}
+                  </Button>
+                ))}
+              </div>
+              {asMap ? <ProjectMap projectId={project.id} resources={resources} /> : <ProjectResources projectId={project.id} resources={resources} />}
+            </>
           ) : (
             <ResourceEmpty
               icon={<FolderOpen />}
@@ -134,7 +156,7 @@ function ProjectView({ projectId, section }: { projectId: string; section: strin
   )
 }
 
-function Environments({ project, current, count, onCreated }: { project: ProjectPage; current: string; count: (id: string) => number; onCreated: () => Promise<void> }) {
+function Environments({ project, view, current, count, onCreated }: { project: ProjectPage; /** To stay in the same view in another environment. */ view: string; current: string; count: (id: string) => number; onCreated: () => Promise<void> }) {
   const { t, apiError } = useLocale()
   const navigate = useNavigate()
   // "Duplicate" in an app comes here when there is no other environment yet.
@@ -164,7 +186,7 @@ function Environments({ project, current, count, onCreated }: { project: Project
         {project.environments.map((item) => (
           <Link
             key={item.id}
-            to={`?env=${item.slug}`}
+            to={`?env=${item.slug}${view}`}
             aria-current={item.id === current ? 'page' : undefined}
             className={cn(
               '-mb-px flex min-h-12 items-center gap-2 border-b-2 px-3 text-sm font-medium [overflow-wrap:anywhere]',

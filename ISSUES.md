@@ -10,7 +10,7 @@ Spanish contributor guide: [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) · English
 
 | Milestone | Goal |
 |---|---|
-| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | Stable and secure, with sandboxes for AI agents in micro-VMs or with gVisor (beta, [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)), integrations for teams, a live replica of PostgreSQL and Terraform. |
+| [`v1.0.0`](https://github.com/D2LE2/norix/milestone/3) | Stable and secure, with sandboxes for AI agents in micro-VMs or with gVisor (beta, [ADR-009](docs/adr/ADR-009-sandboxes-scope-and-releases.md)), integrations for teams, a live replica of PostgreSQL, Terraform, and what each app uses. |
 | [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8) | AI agents in production. Epic: [#478](https://github.com/D2LE2/norix/issues/478). |
 | [`Later`](https://github.com/D2LE2/norix/milestone/10) | Not planned for a version yet. |
 

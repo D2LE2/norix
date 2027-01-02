@@ -1,6 +1,7 @@
 import { es } from './es'
 import './idle'
 import './usage'
+import './map'
 import './requests'
 import './outside'
 import './sandboxes'
