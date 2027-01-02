@@ -90,9 +90,9 @@ test('the rules: what is saved, and what the ones of a project keep', async ({ p
 
 test('each person sees their tabs', async ({ page }) => {
   await open(page, PAGES.sandboxes, { role: 2 })
-  await expect(main(page).getByRole('navigation').getByRole('link')).toHaveText(['In use', 'Saved', 'Usage'])
+  await expect(main(page).getByRole('navigation').getByRole('link')).toHaveText(['In use', 'Saved', 'Models', 'Usage'])
   await open(page, PAGES.sandboxes, { role: 3 })
-  await expect(main(page).getByRole('navigation').getByRole('link')).toHaveText(['In use', 'Usage'])
+  await expect(main(page).getByRole('navigation').getByRole('link')).toHaveText(['In use', 'Models', 'Usage'])
   await open(page, PAGES['sandboxes-rules'], { role: 2 })
   await expect(page).toHaveURL(/\/sandboxes$/)
 })
