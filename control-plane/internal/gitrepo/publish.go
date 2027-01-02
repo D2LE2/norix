@@ -47,7 +47,8 @@ type repo struct {
 }
 
 func (r repo) git(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
-	command := exec.CommandContext(ctx, "git", append(slices.Clone(r.options), append([]string{"-C", r.dir}, args...)...)...)
+	// Nothing of a repository runs here, also if a file got where it should not.
+	command := exec.CommandContext(ctx, "git", slices.Concat(r.options, []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", r.dir}, args)...)
 	command.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), r.env...)
 	command.Stdin = input
 	var out, problem bytes.Buffer
@@ -206,7 +207,7 @@ func (r repo) patchOfFolder(ctx context.Context, commit string, files io.Reader)
 }
 
 // replaceFiles puts the files of a tar in the place of the ones of a repository. Nothing can leave the folder, or be in
-// its .git.
+// its .git. The links come after all the files, and nothing is written through one: it could go to .git.
 func replaceFiles(dir string, files io.Reader) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -226,10 +227,11 @@ func replaceFiles(dir string, files io.Reader) error {
 	defer root.Close()
 	in, count := tar.NewReader(io.LimitReader(files, MostFolder+1)), 0
 	var size int64
+	links := [][2]string{}
 	for {
 		head, err := in.Next()
 		if errors.Is(err, io.EOF) {
-			return nil
+			break
 		}
 		if err != nil {
 			return fmt.Errorf("the folder has more than %d MB, or it could not be read: install git in the sandbox (%w)", MostFolder>>20, err)
@@ -241,11 +243,11 @@ func replaceFiles(dir string, files io.Reader) error {
 		if count++; count > mostFiles {
 			return fmt.Errorf("the folder has more than %d files: install git in the sandbox", mostFiles)
 		}
-		if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
-			return err
-		}
 		switch head.Typeflag {
 		case tar.TypeReg:
+			if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+				return err
+			}
 			if size += head.Size; size > MostFolder {
 				return fmt.Errorf("the folder has more than %d MB: install git in the sandbox", MostFolder>>20)
 			}
@@ -262,11 +264,24 @@ func replaceFiles(dir string, files io.Reader) error {
 				return err
 			}
 		case tar.TypeSymlink:
-			if err := root.Symlink(head.Linkname, name); err != nil {
-				return err
-			}
+			links = append(links, [2]string{name, head.Linkname})
 		}
 	}
+	for _, link := range links {
+		name := link[0]
+		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+			if info, err := root.Lstat(parent); err == nil && !info.IsDir() {
+				return fmt.Errorf("%s is inside of a link, and a folder cannot have that", name)
+			}
+		}
+		if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+			return err
+		}
+		if err := root.Symlink(link[1], name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Change is what a patch does to one file.

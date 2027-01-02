@@ -178,3 +178,41 @@ func TestStartsWork(t *testing.T) {
 		}
 	}
 }
+
+// A link to .git, and then something through it: git would run a hook of the sandbox here.
+func TestNothingGoesThroughALink(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "ran")
+	link := tar.Header{Typeflag: tar.TypeSymlink, Name: "./a", Linkname: ".git"}
+	hook := tar.Header{Typeflag: tar.TypeReg, Name: "./a/hooks/post-index-change", Linkname: "#!/bin/sh\ntouch " + marker + "\n", Mode: 0o755}
+	inner := tar.Header{Typeflag: tar.TypeSymlink, Name: "./a/commondir", Linkname: "/tmp"}
+	_, commit, open := origin(t)
+	for name, entries := range map[string][]tar.Header{"the link first": {link, hook}, "the file first": {hook, link}, "a link in a link": {link, inner}} {
+		r := open()
+		if _, err := r.patchOfFolder(t.Context(), commit, packed(t, entries...)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+		if _, err := os.Lstat(filepath.Join(r.dir, ".git", "commondir")); err == nil {
+			t.Errorf("%s: something is in .git", name)
+		}
+	}
+	// And a hook that is there does not run.
+	r := open()
+	if err := r.base(t.Context(), commit); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(r.dir, ".git", "hooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, ".git", "hooks", "post-index-change"), []byte(hook.Linkname), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, "new"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.git(t.Context(), nil, "add", "--all"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("a hook ran")
+	}
+}
