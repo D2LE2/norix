@@ -565,7 +565,7 @@ Cada feature sigue el patrón `components/` (páginas y paneles), `services/` (l
 | `docs/AGENT_PRODUCTION_CHECKLIST.md` | Checklist | Agente en producción. |
 | `docs/UPGRADE.md` (y `.es.md`), `docs/UPDATE_AND_UNINSTALL.md` | Operación | Actualizar y desinstalar. |
 | `docs/threat-model-s19.md` | Seguridad | Modelo de amenazas STRIDE. |
-| `docs/adr/` | ADR | ADR-001 (stack) a ADR-007 (variables); ADR-009–011 sandboxes (Proposed, epic #338); ADR-008 apps que se apagan sin visitas (Proposed, #356). |
+| `docs/adr/` | ADR | ADR-001 (stack) a ADR-007 (variables); ADR-008 apps que se apagan sin visitas; ADR-009–011 sandboxes; ADR-012 cuentas de Git; ADR-013 réplica de PostgreSQL. Su estado está en el [índice](adr/README.md). |
 | `docs/runbooks/` | Runbooks | Instalación bare, 3 nodos, permisos de migración, failover de Postgres (EN/ES), operaciones S7. |
 | `docs/user/` | Guía de usuario | Una página por funcionalidad; `docs/user/es/` tiene la versión en español. |
 | `docs/proposals/SELFHOST_INSTALL.md` | Propuesta | Instalador self-host (ya implementado como `get-norix.sh`). |

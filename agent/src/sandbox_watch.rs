@@ -88,8 +88,8 @@ pub(crate) struct Watch {
     tried: HashMap<Place, (u64, u64)>,
     passed: HashMap<Place, (u64, u64)>,
     /// The names that the DNS of Norix gave for an address, for each sandbox.
-    names: HashMap<(Ipv4Addr, Ipv4Addr), String>,
-    refused: HashMap<(String, String), u64>,
+    names: HashMap<Ipv4Addr, HashMap<Ipv4Addr, String>>,
+    refused: HashMap<String, HashMap<String, u64>>,
     /// Calls with a credential: how many, and their bytes.
     called: HashMap<(String, String, u16), (u64, u64)>,
     /// New destinations of the last minute.
@@ -105,6 +105,12 @@ pub(crate) struct Watch {
 
 /// Always, whatever the limits say: the server has one table for the connections of everybody, also its apps.
 const MOST_CONNECTIONS: u32 = 4096;
+
+/// Names that are kept of each sandbox, so that one cannot take the place of the others.
+const MOST_NAMES: usize = 1024;
+/// New destinations of one sandbox that are written down: these at once, and then these in a minute.
+const NEW_AT_ONCE: u32 = 600;
+const NEW_IN_A_MINUTE: u32 = 50;
 
 fn render(limits: &Limits) -> String {
     let refuse = if limits.enforce {
@@ -128,12 +134,17 @@ fn render(limits: &Limits) -> String {
             rate * 2
         ));
     }
-    let place = "type ipv4_addr . ipv4_addr . inet_service; size 16384; flags dynamic,timeout; timeout 10m; counter;";
+    let place = "type ipv4_addr . ipv4_addr . inet_service; size 32768; flags dynamic,timeout; timeout 10m;";
+    // `known` has no counter: looking for something in a set that has one can also count.
+    let this = "ip saddr . ip daddr . th dport";
     let one = "type ipv4_addr; size 8192; flags dynamic,timeout;";
     format!(
         "table inet norix_sandbox_watch\ndelete table inet norix_sandbox_watch\ntable inet norix_sandbox_watch {{
-  set tried {{ {place} }}
-  set passed {{ {place} }}
+  set known {{ {place} }}
+  set tried {{ {place} counter; }}
+  set passed {{ {place} counter; }}
+  set room {{ {one} timeout 10m; }}
+  set scanning {{ {one} timeout 1m; }}
   set sent {{ {one} timeout 1h; counter; }}
   set received {{ {one} timeout 1h; counter; }}
   set many {{ {one} timeout 1m; }}
@@ -144,6 +155,11 @@ fn render(limits: &Limits) -> String {
   chain most {{
     ct state new add @everything {{ ip saddr ct count over {MOST_CONNECTIONS} }} drop
   }}
+  chain write {{
+    {this} @known update @known {{ {this} }} update @tried {{ {this} }} return
+    update @room {{ ip saddr limit rate over {NEW_IN_A_MINUTE}/minute burst {NEW_AT_ONCE} packets }} update @scanning {{ ip saddr }} return
+    update @known {{ {this} }} update @tried {{ {this} }}
+  }}
   chain here {{
     type filter hook input priority -11; policy accept;
     iifname {BRIDGE} jump most
@@ -153,13 +169,13 @@ fn render(limits: &Limits) -> String {
     oifname {BRIDGE} update @received {{ ip daddr }}
     iifname != {BRIDGE} accept
     jump most
-    ct state new meta l4proto {{ tcp, udp }} update @tried {{ ip saddr . ip daddr . th dport }}
+    ct state new meta l4proto {{ tcp, udp }} jump write
 {rules}  }}
   chain after {{
     type filter hook forward priority -9; policy accept;
     iifname != {BRIDGE} accept
     update @sent {{ ip saddr }}
-    meta l4proto {{ tcp, udp }} update @passed {{ ip saddr . ip daddr . th dport }}
+    meta l4proto {{ tcp, udp }} {this} @known update @passed {{ {this} }}
   }}
 }}\n"
     )
@@ -279,9 +295,9 @@ impl Watch {
     }
 
     pub(crate) fn refused(&mut self, id: &str, name: &str) {
-        let key = (id.to_string(), name.to_string());
-        if self.refused.len() < 4096 || self.refused.contains_key(&key) {
-            *self.refused.entry(key).or_default() += 1;
+        let mine = self.refused.entry(id.to_string()).or_default();
+        if mine.len() < MOST_NAMES || mine.contains_key(name) {
+            *mine.entry(name.to_string()).or_default() += 1;
         }
     }
 
@@ -294,10 +310,15 @@ impl Watch {
     }
 
     pub(crate) fn named(&mut self, from: Ipv4Addr, to: Ipv4Addr, name: &str) {
-        if self.names.len() >= 16384 {
-            self.names.clear();
+        let mine = self.names.entry(from).or_default();
+        if mine.len() >= MOST_NAMES {
+            mine.clear();
         }
-        self.names.insert((from, to), name.into());
+        mine.insert(to, name.into());
+    }
+
+    fn name(&self, from: Ipv4Addr, to: Ipv4Addr) -> Option<&String> {
+        self.names.get(&from)?.get(&to)
     }
 
     /// `members` has the sandbox of each address.
@@ -322,6 +343,11 @@ impl Watch {
                 "fast",
                 "bandwidth",
                 format!("more than {} megabits in a second", limits.mbit),
+            ),
+            (
+                "scanning",
+                "scan",
+                "it tries more new destinations than Norix writes down".into(),
             ),
         ] {
             for from in by_address(set).await?.into_keys() {
@@ -355,7 +381,7 @@ impl Watch {
             }
             let of_one = counts.entry(id).or_default();
             *of_one += 1;
-            let name = self.names.get(&(*from, *to)).cloned();
+            let name = self.name(*from, *to).cloned();
             out.push(Reach {
                 id: id.clone(),
                 to: name.unwrap_or_else(|| to.to_string()),
@@ -375,18 +401,19 @@ impl Watch {
                 bytes,
             });
         }
-        for ((id, name), count) in self.refused.drain() {
-            out.push(Reach {
-                id,
-                to: name,
+        for (id, names) in self.refused.drain() {
+            out.extend(names.into_iter().map(|(to, count)| Reach {
+                id: id.clone(),
+                to,
                 port: 0,
                 allowed: false,
                 count,
                 bytes: 0,
-            });
+            }));
         }
         self.tried = tried;
         self.passed = passed;
+        self.names.retain(|from, _| members.contains_key(from));
         out
     }
 
@@ -434,7 +461,7 @@ impl Watch {
         let mines = |(place, _): (&Place, &(u64, u64))| {
             Some(place.0) == address
                 && (MINING_PORTS.contains(&place.2)
-                    || self.names.get(&(place.0, place.1)).is_some_and(|name| {
+                    || self.name(place.0, place.1).is_some_and(|name| {
                         name.contains("stratum")
                             || name.starts_with("pool.")
                             || name.contains("xmr")
@@ -587,6 +614,21 @@ mod tests {
         assert!(watch.compare(&members, tried.clone(), passed).is_empty());
         let more = HashMap::from([((ONE, SITE, 443), (12, 6000))]);
         assert_eq!(watch.compare(&members, tried, more)[0].bytes, 1000);
+    }
+
+    #[test]
+    fn one_sandbox_does_not_take_the_place_of_the_others() {
+        let mut watch = Watch::default();
+        let two = Ipv4Addr::new(10, 213, 0, 3);
+        watch.named(two, SITE, "example.com");
+        for n in 0..5000u32 {
+            watch.refused("a", &format!("{n}.test"));
+            watch.named(ONE, Ipv4Addr::from(n), "x.test");
+        }
+        watch.refused("b", "evil.test");
+        assert_eq!(watch.refused["a"].len(), MOST_NAMES);
+        assert_eq!(watch.refused["b"]["evil.test"], 1);
+        assert_eq!(watch.name(two, SITE).unwrap(), "example.com");
     }
 
     #[test]
