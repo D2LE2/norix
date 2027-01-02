@@ -18,13 +18,27 @@ Until you connect the first one, `/mcp` refuses everything. A personal token or 
 
 We tested Claude Code. The other two follow their documentation.
 
+## What to ask
+
+Below the list of assistants, the same page has questions that are ready to copy, with the names of your apps. Examples:
+
+| To look | To change something |
+|---|---|
+| Which app uses the most memory? | Deploy shop again |
+| Is there something that does not work? | Run shop with 3 replicas |
+| Why does shop fail? | Go back to the previous version of shop |
+| Show me the last logs of shop | Stop shop when nobody visits it |
+| Do all my servers answer? | |
+
+A question that makes no sense is not there: for example, to go back when there is no previous version. The ones of the right need an assistant that can **Look and change**.
+
 ## What it can do
 
 | Tool | What it does | Only look |
 |---|---|---|
-| `norix_list` | Apps, Compose apps and databases, with their status and error | Yes |
+| `norix_list` | Apps, Compose apps and databases, with their status, their error, and the processor and memory that each one uses now | Yes |
 | `norix_servers` | The servers, and if they answer | Yes |
-| `norix_status` | The status of one app | Yes |
+| `norix_status` | The status of one app, and what it uses now | Yes |
 | `norix_logs` | The last lines of the logs | Yes |
 | `norix_deploy` | Deploy an app; one from Git is built again | No |
 | `norix_create` | Create an app from an image | No |

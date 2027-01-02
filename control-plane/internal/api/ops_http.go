@@ -285,3 +285,20 @@ func errorString(err error) string {
 	}
 	return err.Error()
 }
+
+// AssistantExamplesHandler gives the apps that the page of the assistants can name in its questions.
+func AssistantExamplesHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
+	return func(response http.ResponseWriter, request *http.Request) {
+		identity, err := identityFromRequest(request, systemPool)
+		if err != nil {
+			refuse(response, err)
+			return
+		}
+		apps, err := db.ListAssistantExamples(request.Context(), appPool, identity.OrganizationID)
+		if err != nil {
+			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(response, map[string]any{"apps": apps})
+	}
+}

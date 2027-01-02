@@ -52,14 +52,14 @@ var assistantTools map[string]assistantTool
 func init() { // not a literal: the tools call functions that use the map
 	assistantTools = map[string]assistantTool{
 		"norix_list": {
-			about: "List the apps, Compose apps and databases of every project, with their environment, status, last error and server. " +
+			about: "List the apps, Compose apps and databases of every project, with their environment, status, last error, server, and the processor (percent of the server) and memory that each one uses now. " +
 				"An app is down if its status is failed or unready, or if its server is offline.",
 			fields: map[string]any{"project": text("Only this project"), "environment": text("Only this environment")},
 			run:    assistantCall.list,
 		},
 		"norix_servers": {about: "List the servers and say if each one is online.", run: assistantCall.servers},
 		"norix_status": {
-			about:  "Status of one app, Compose app or database, by its name.",
+			about:  "Status of one app, Compose app or database, by its name, and what it uses now.",
 			fields: ofApp(nil), needs: []string{"app"},
 			run: func(call assistantCall, args assistantArgs) (any, error) { return call.find(args) },
 		},

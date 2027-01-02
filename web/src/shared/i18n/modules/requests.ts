@@ -1,0 +1,18 @@
+export const en = {
+  'requests.look': 'To look',
+  'requests.lookHint': 'Copy a question and paste it in your assistant.',
+  'requests.change': 'To change something',
+  'requests.changeHint': 'Review each action before you accept it in your assistant.',
+  'requests.changeNeeds': 'Only with an assistant that can “Look and change”.',
+  'requests.memory': 'Which app uses the most memory?',
+  'requests.broken': 'Is there something that does not work?',
+  'requests.why': 'Why does {name} fail?',
+  'requests.logs': 'Show me the last logs of {name}',
+  'requests.servers': 'Do all my servers answer?',
+  'requests.deploy': 'Deploy {name} again',
+  'requests.scale': 'Run {name} with 3 replicas',
+  'requests.rollback': 'Go back to the previous version of {name}',
+  'requests.sleep': 'Stop {name} when nobody visits it',
+  'requests.copy': 'Copy: {text}',
+  'requests.cannotCopy': 'Your browser does not let Norix copy. Select the text and copy it.',
+}
