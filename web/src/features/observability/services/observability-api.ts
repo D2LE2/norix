@@ -18,6 +18,7 @@ type Peak = { at: number; value: number } | null
 
 /** The highest use of an app during the period. The memory is in bytes. */
 export type AppMetrics = {
+  kind: 'app' | 'database'
   id: string
   name: string
   project_id: string

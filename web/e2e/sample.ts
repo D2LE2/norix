@@ -89,7 +89,8 @@ const REST: Record<string, unknown> = {
     apps: [
       { id: 'a1', name: 'web', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 31, memory: 239 * MB, memory_limit: 256 * MB },
       { id: 'a2', name: 'mailer', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 0.4, memory: 88 * MB, memory_limit: 256 * MB },
-    ],
+      { kind: 'database', id: 'd1', name: 'orders', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 2, memory: 310 * MB, memory_limit: 0 },
+    ].toSorted((a, b) => b.memory - a.memory),
     failures: [{ id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'a2', project_id: 'p1', name: 'mailer', at: ago(30) }],
   },
   'ops/backups': { backups: [

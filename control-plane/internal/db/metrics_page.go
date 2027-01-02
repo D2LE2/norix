@@ -38,8 +38,9 @@ type NodeMetrics struct {
 	MemoryPeak *UsagePeak `json:"memory_peak"`
 }
 
-// AppMetrics is the highest use of an app during a period. With several replicas, the one that used most.
+// AppMetrics is the highest use of an app or of a database during a period. With several replicas, the one that used most.
 type AppMetrics struct {
+	Kind        string  `json:"kind"` // app or database
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
 	ProjectID   string  `json:"project_id"`
@@ -127,12 +128,14 @@ func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID stri
 	}
 
 	rows, err = usageSteps(ctx, tx, period, `
-		SELECT w.id::text, w.name, p.id::text, p.name, COALESCE(e.name, ''), a.cpu, a.memory, a.memory_limit
-		FROM (SELECT resource_id, MAX(cpu_max) AS cpu, MAX(memory_max) AS memory, (array_agg(memory_limit ORDER BY at DESC))[1] AS memory_limit
-		      FROM steps WHERE kind = 'app' GROUP BY 1) a
-		JOIN workloads w ON w.id = a.resource_id AND w.status <> 'deleting'
-		JOIN projects p ON p.id = w.project_id LEFT JOIN environments e ON e.id = w.environment_id
-		ORDER BY a.memory DESC, w.name LIMIT 5`)
+		SELECT a.kind, a.resource_id::text, r.name, p.id::text, p.name, COALESCE(e.name, ''), a.cpu, a.memory, a.memory_limit
+		FROM (SELECT kind, resource_id, MAX(cpu_max) AS cpu, MAX(memory_max) AS memory, (array_agg(memory_limit ORDER BY at DESC))[1] AS memory_limit
+		      FROM steps WHERE kind <> 'node' GROUP BY 1, 2) a
+		JOIN (SELECT 'app' AS kind, id, name, project_id, environment_id, status FROM workloads
+		      UNION ALL SELECT 'database', id, name, project_id, environment_id, status FROM managed_databases) r
+		  ON r.kind = a.kind AND r.id = a.resource_id AND r.status <> 'deleting'
+		JOIN projects p ON p.id = r.project_id LEFT JOIN environments e ON e.id = r.environment_id
+		ORDER BY a.memory DESC, r.name LIMIT 5`)
 	if err != nil {
 		return page, fmt.Errorf("list the apps of the metrics: %w", err)
 	}

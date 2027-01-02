@@ -172,7 +172,7 @@ function Apps({ page }: { page: Shown }) {
             return (
               <tr key={app.id}>
                 <td className="nx-cell-primary">
-                  <Link to={`/projects/${app.project_id}/workloads/${app.id}`} className="inline-block min-h-6 min-w-6 leading-6 hover:underline [overflow-wrap:anywhere]">{app.name}</Link>
+                  <Link to={app.kind === 'database' ? `/databases/${app.id}` : `/projects/${app.project_id}/workloads/${app.id}`} className="inline-block min-h-6 min-w-6 leading-6 hover:underline [overflow-wrap:anywhere]">{app.name}</Link>
                   <span className="block text-sm font-normal text-fg-dim [overflow-wrap:anywhere]">{[app.project, app.environment].filter(Boolean).join(' / ')}</span>
                 </td>
                 <td data-label={t('ui.cpu')}>{percent(app.cpu, locale)}</td>

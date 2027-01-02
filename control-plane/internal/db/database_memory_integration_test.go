@@ -59,6 +59,11 @@ func TestTheMemoryOfADatabase(t *testing.T) {
 	}
 	free := usage().Room.FreeMB
 	f.must(db.RecordAppUsage(f.ctx, f.app, f.org, f.node, []db.ObservedUsage{{DatabaseID: shop.ID, MemoryBytes: 342 << 20, MemoryLimitBytes: 512 << 20}}))
+	page, err := db.GetMetricsPage(f.ctx, f.app, f.org, db.ParseMetricsPeriod("hour"))
+	f.must(err)
+	if len(page.Apps) != 1 || page.Apps[0].Kind != "database" || page.Apps[0].ID != shop.ID || page.Apps[0].Memory != 342<<20 || page.Apps[0].MemoryLimit != 512<<20 {
+		t.Errorf("the metrics have %+v", page.Apps)
+	}
 	refused("shop uses 342 MB now", set(shop.ID, 370))
 	refused("has 8000 MB in total", set(shop.ID, 8000))
 	if wanted(shop.ID) != 512 {
