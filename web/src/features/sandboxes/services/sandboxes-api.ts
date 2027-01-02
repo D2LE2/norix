@@ -2,6 +2,15 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { sandboxClient } from '../../../api/clients'
 import {
   AnswerSandboxApprovalRequestSchema,
+  ChangeSandboxModelRequestSchema,
+  ConnectSandboxModelRequestSchema,
+  DisconnectSandboxModelRequestSchema,
+  ListSandboxModelUsageRequestSchema,
+  ListSandboxModelsRequestSchema,
+  SetSandboxModelBudgetRequestSchema,
+  SetSandboxModelPricesRequestSchema,
+  type SandboxModelBudgetSchema,
+  type SandboxModelPriceSchema,
   GetSandboxLimitsRequestSchema,
   ListSandboxApprovalsRequestSchema,
   ListSandboxUsageRequestSchema,
@@ -115,6 +124,18 @@ export const getLimits = async () => (await sandboxClient.getSandboxLimits(creat
 export const setLimits = (limits: MessageInitShape<typeof SandboxLimitsSchema>) => sandboxClient.setSandboxLimits(create(SetSandboxLimitsRequestSchema, { limits }))
 /** Of the last 30 days. */
 export const listUsage = async (by: string) => (await sandboxClient.listSandboxUsage(create(ListSandboxUsageRequestSchema, { by }))).usage
+
+// The models that the sandboxes use without their key (#486).
+export const listModels = async () => (await sandboxClient.listSandboxModels(create(ListSandboxModelsRequestSchema))).models
+/** It is saved also when the provider refuses the key: its state says so. */
+export const connectModel = async (input: MessageInitShape<typeof ConnectSandboxModelRequestSchema>) => (await sandboxClient.connectSandboxModel(create(ConnectSandboxModelRequestSchema, input))).model
+export const changeModelKey = async (id: string, key: string) => (await sandboxClient.changeSandboxModel(create(ChangeSandboxModelRequestSchema, { id, key }))).model
+export const disconnectModel = (id: string) => sandboxClient.disconnectSandboxModel(create(DisconnectSandboxModelRequestSchema, { id }))
+/** With the limit 0, it goes away. */
+export const setBudget = (modelId: string, budget: MessageInitShape<typeof SandboxModelBudgetSchema>) => sandboxClient.setSandboxModelBudget(create(SetSandboxModelBudgetRequestSchema, { modelId, budget }))
+export const setPrices = (modelId: string, prices: MessageInitShape<typeof SandboxModelPriceSchema>[]) => sandboxClient.setSandboxModelPrices(create(SetSandboxModelPricesRequestSchema, { modelId, prices }))
+/** Of the last 14 days. */
+export const listModelUsage = async (modelId: string, by: string) => (await sandboxClient.listSandboxModelUsage(create(ListSandboxModelUsageRequestSchema, { modelId, by }))).usage
 
 /** The contents go in HTTP, with the session of the person. */
 async function file(id: string, path: string, init: RequestInit, extra = '') {
