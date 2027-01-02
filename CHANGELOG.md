@@ -132,7 +132,7 @@
 
 - In **New resource**, Enter did nothing while the page was loading, and the environment could be lost (#841).
 - An app, or a Compose app, could take the name of a port of a sandbox, or the address of the panel, without a warning. Now Norix refuses it and says which sandbox has the name. The domains that you have stay (#828).
-- A micro-VM that did nothing woke up the processor of the server about 100 times a second. Now it lets it sleep (#834). A sandbox that already runs keeps the old program until it ends or starts again.
+- A micro-VM that did nothing woke up the processor of the server about 100 times a second. Now it lets it sleep, and with 50 at once on a slow server the new ones start up to 15 times as fast (#834). A sandbox that already runs keeps the old program until it ends or starts again.
 - On a very busy server, a command in a micro-VM said that it does not answer after 5 seconds, and a new one could fail after 10. Now Norix waits up to 30 seconds, and a micro-VM that ended still says so at once (#834).
 - **A sandbox that was ready has its variables and its secrets from its first command** (#815). For an instant, a command could run without them.
 - **A program that writes a lot to the disk does not end its micro-VM** (#812): what it wrote counted as memory of the sandbox, and a slow disk could not free it in time. Norix started it again with its files, and without what was in memory. The limit of memory does not change.
