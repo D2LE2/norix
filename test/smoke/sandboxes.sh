@@ -171,14 +171,18 @@ look() { # id name
 }
 new() { rpc SandboxService/CreateSandbox "$(jq -nc --arg p "$NORIX_SANDBOX_PROJECT" --arg n "$1" --arg t "$2" '{projectId:$p, name:$n, template:$t, isolation:"require-microvm", memoryMb:128, diskMb:256}')" | jq -r .sandbox.id; }
 cat /sys/class/dmi/id/sys_vendor
-C=$(new cold blank); look "$C" cold
-cd /sys/kernel/tracing 2>/dev/null || cd /sys/kernel/debug/tracing
-echo 0 >tracing_on; echo >trace; echo 1 >events/kvm/enable; echo 8192 >buffer_size_kb; echo 1 >tracing_on; sleep 3; echo 0 >tracing_on; echo 0 >events/kvm/enable
-echo "@@@ events in 3 s"; grep -v '^#' trace | awk '{for(i=1;i<=NF;i++) if($i ~ /^kvm_[a-z_]+:$/){print $i; break}}' | sort | uniq -c | sort -rn | head -40
-echo "@@@ exits"; grep -o 'kvm_exit: .*reason [A-Z_]*' trace | awk '{print $NF}' | sort | uniq -c | sort -rn | head
-echo "@@@ msr"; grep -o 'kvm_msr: .*' trace | awk '{print $2,$3}' | sort | uniq -c | sort -rn | head
-echo "@@@ a piece"; grep -v '^#' trace | tail -400 | head -170 | cut -c1-200
-ps -eLo pid,tid,comm,pcpu | grep -i 'vcpu\|cloud-hyp\|vmm' | head; grep . /sys/kernel/debug/kvm/*-*/vcpu0/* 2>/dev/null | head -20
+C=$(new cold blank)
+cat >/tmp/in.sh <<'X'
+id -u; uname -r; cat /sys/kernel/mm/ksm/run /sys/kernel/mm/ksm/sleep_millisecs
+(zcat /proc/config.gz | grep -E "CONFIG_(HZ|NO_HZ|KSM|TICK|RCU|HIGH_RES|PREEMPT)") 2>&1 | head -30
+s() { for d in /proc/[0-9]*; do [ -r $d/status ] && echo "$(cat $d/comm) ${d#/proc/} $(grep ^voluntary $d/status | tr -dc 0-9)"; done; }
+s >/tmp/a; grep LOC /proc/interrupts; grep ctxt /proc/stat; sleep 10; s >/tmp/b; grep LOC /proc/interrupts; grep ctxt /proc/stat
+echo "@@@ who woke up in 10 s"; while read -r n p c; do o=$(grep " $p " /tmp/a | sed 's/.* //'); [ -n "$o" ] && [ $((c-o)) -gt 3 ] && echo "$n $p $((c-o))"; done </tmp/b
+echo "@@@ timers"; grep -E "^ #|expires|function" /proc/timer_list | head -40; cat /proc/timer_list | head -60
+X
+rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$C" --rawfile s /tmp/in.sh '{id:$id, command:["sh","-c",$s]}')" | jq -r .output
+h1=$(cat /sys/kernel/debug/kvm/halt_exits); sleep 10; h2=$(cat /sys/kernel/debug/kvm/halt_exits); echo "@@@ $(((h2-h1)/10)) halts a second, nobody asking"
+cat /sys/module/kvm/parameters/* 2>/dev/null | head -60; grep . /sys/module/kvm_intel/parameters/{preemption_timer,nested,enable_apicv} 2>/dev/null
 exit 0
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 (cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
