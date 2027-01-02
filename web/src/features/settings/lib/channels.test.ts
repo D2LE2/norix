@@ -9,6 +9,8 @@ test('the events of a channel are one of three answers, in any order', () => {
   assert.equal(whenOf(['deploy.failed', 'node.down', 'deploy.succeeded']), 'some')
 })
 
-test('everything has every event', () => {
-  assert.deepEqual([...EVERYTHING].sort(), EVENTS.map((event) => event.value).sort())
+test('everything has every event, but not each change of a sandbox: that is for a program, and a person has to choose it', () => {
+  const events = EVENTS.map((event) => event.value)
+  assert.ok(events.includes('sandbox.changed'))
+  assert.deepEqual([...EVERYTHING].sort(), events.filter((event) => event !== 'sandbox.changed').sort())
 })
