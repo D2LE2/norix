@@ -1094,12 +1094,14 @@ jobs:
       - name: Create, deploy and delete an application in the browser
         run: test/smoke/browser.sh
 
+      # Also when a test passed the second time: its trace says why.
       - name: Upload the traces
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-results
           path: web/test-results
+          if-no-files-found: ignore
 
   screenshots:
     name: Screenshots of every page (#601)

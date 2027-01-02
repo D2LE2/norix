@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { connectPost, ensureSessionToken, fullStackEnabled, signedIn } from './helpers'
 import { looksGood } from './looks'
-import { answer, button, main, more, open, refuse, SANDBOX, sent, type Options } from './sandbox-page'
+import { answer, button, main, more, open, refuse, SANDBOX, sent, type Options, typeInShell } from './sandbox-page'
 import { PAGES } from './sample'
 
 /** What stays when a sandbox ends, and the form that uses it (#451, #342). */
@@ -327,9 +327,7 @@ test('with a real node: a volume, a copy, a sandbox from it, and what happened',
   await form(page).getByLabel('Empty (Linux)').check()
   await form(page).getByRole('button', { name: 'Create' }).click()
   const shell = page.getByTestId('sandbox-terminal')
-  await expect(shell).toContainText('#', { timeout: 120_000 })
-  await page.getByRole('textbox', { name: `Terminal of ${first}` }).focus()
-  await page.keyboard.type('echo in-the-$((40+2)) > /root/made.txt; cat /root/made.txt\n')
+  await typeInShell(page, first, 'echo in-the-$((40+2)) > /root/made.txt; cat /root/made.txt\n')
   await expect(shell).toContainText('in-the-42')
 
   await more(page, 'Make a copy')
