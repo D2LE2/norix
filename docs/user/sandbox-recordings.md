@@ -47,7 +47,7 @@ The node changes them for `[hidden]` **before** the recording leaves it:
 
 ## Who can see them, and for how long
 
-- Every member of the organization sees the list, with the commands. Owners and admins can see what a recording has.
+- Owners and admins, who are the ones that can use a sandbox.
 - Only an owner who signed in can delete one before its time, and it stays in the audit log. An access token cannot.
 - They are in the database of the panel, and in its backups. They are deleted after 30 days.
 - A sandbox can have 100 MB of recordings, and an organization 512 MB. When there is no more room, the new ones are cut and say `space`: nothing that is there is deleted for them, so a program cannot remove what it did before. Each one counts as 4 KB at least.

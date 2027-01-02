@@ -22,8 +22,8 @@ func recordingToProto(r db.SandboxRecording) *paasv1.SandboxRecording {
 }
 
 func (service SandboxService) ListSandboxRecordings(ctx context.Context, request *paasv1.ListSandboxRecordingsRequest) (*paasv1.ListSandboxRecordingsResponse, error) {
-	identity, ok := SessionFromContext(ctx)
-	if err := requireSession(identity, ok); err != nil {
+	identity, err := service.mutator(ctx) // A command can have a password that Norix does not know.
+	if err != nil {
 		return nil, err
 	}
 	limit := int(request.GetLimit())
@@ -46,7 +46,6 @@ func (service SandboxService) ListSandboxRecordings(ctx context.Context, request
 	return out, nil
 }
 
-// GetSandboxRecording is for who can use the sandbox: a terminal shows more than the page does.
 func (service SandboxService) GetSandboxRecording(ctx context.Context, request *paasv1.GetSandboxRecordingRequest) (*paasv1.GetSandboxRecordingResponse, error) {
 	identity, err := service.mutator(ctx)
 	if err != nil {

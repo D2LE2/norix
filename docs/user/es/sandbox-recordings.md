@@ -47,7 +47,7 @@ El nodo los cambia por `[hidden]` **antes** de que la grabación salga de él:
 
 ## Quién las ve, y cuánto tiempo
 
-- Cada miembro de la organización ve la lista, con los comandos. Los propietarios y administradores pueden ver lo que tiene una grabación.
+- Los propietarios y administradores, que son quienes pueden usar un sandbox.
 - Solo un propietario que ha iniciado sesión puede borrar una antes de tiempo, y queda en la auditoría. Un token de acceso no puede.
 - Están en la base de datos del panel, y en sus copias. Se borran a los 30 días.
 - Un sandbox puede tener 100 MB de grabaciones, y una organización 512 MB. Cuando no queda sitio, las nuevas se cortan y dicen `space`: no se borra nada para hacerles sitio, así que un programa no puede quitar lo que hizo antes. Cada una cuenta como 4 KB por lo menos.
