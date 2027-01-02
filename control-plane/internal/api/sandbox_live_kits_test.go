@@ -176,6 +176,11 @@ with sync_playwright() as p:
 				s.Error("the screen did not change")
 			}
 			until("what somebody typed", `[ "$(cat /root/typed)" = "it's 42 ñ" ]`)
+			start := time.Now()
+			for range 5 {
+				screen(s.do("GetSandboxScreen", object{}))
+			}
+			t.Logf("%s: a screen in %d ms", s.tier, time.Since(start).Milliseconds()/5)
 			if _, problem := s.call("OpenSandboxKit", object{}); !strings.Contains(problem, "has no service") {
 				s.Errorf("the service of a desktop: %q", problem)
 			}
