@@ -27,7 +27,7 @@ norix sandbox policy set --record
 
 `policy set` writes all the rules again, so add the ones that you have. With `--project`, only the sandboxes of that project.
 
-**Tell the people who use them.** `norix sandbox ls --output json` says `record`, and so does the API.
+Whoever opens the page of a recorded sandbox reads that it is recorded. In the CLI and the API, `norix sandbox ls --output json` says it in `record`.
 
 ## What it has, and what it does not
 

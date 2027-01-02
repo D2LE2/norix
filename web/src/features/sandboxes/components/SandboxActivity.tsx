@@ -23,7 +23,7 @@ function wentTo(t: TFn, { to, port, allowed, attempts }: SandboxDestination) {
 }
 
 /** What happened to it and where it went (#451). Norix does not keep what is written in the terminal. */
-export function SandboxActivity({ id }: { id: string }) {
+export function SandboxActivity({ id, recorded }: { id: string; recorded: boolean }) {
   const { t, apiError } = useLocale()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
@@ -82,7 +82,7 @@ export function SandboxActivity({ id }: { id: string }) {
       ) : (
         <ResourceEmpty framed icon={<History />} title={t(internet ? 'sandboxes.activity.noneNet' : 'sandboxes.activity.none')} description={t('sandboxes.activity.noneHint')} />
       )}
-      {data ? <p className="max-w-[70ch] text-sm text-fg-dim">{t('sandboxes.activity.stays', { n: data.days })}</p> : null}
+      {data ? <p className="max-w-[70ch] text-sm text-fg-dim">{t(recorded ? 'sandboxes.activity.days' : 'sandboxes.activity.stays', { n: data.days })}</p> : null}
     </>
   )
 }
