@@ -13,6 +13,7 @@ The first stable version. From here, a change that breaks the API needs a 2.0.
 - **Sandboxes** for the code of AI agents on your own servers, in a micro-VM or isolated with gVisor, with a terminal, files, copies, templates, pause, volumes, rules and a coding agent in the panel. Also from the CLI, the API and the SDKs (beta).
 - For teams: the logs and the audit log outside of Norix, secrets from Vault or AWS, and apps that enter a cloud without a saved key. In beta.
 - Apps that stop when nobody visits them, and start with the next visit, in any language. It is off until you turn it on (beta).
+- What each app and each database uses, in its page; Metrics for an hour, a day or 7 days; questions ready for an AI assistant; and a map of what each project has.
 - A live replica of a PostgreSQL database on another server (beta), MariaDB, 25 services with their database, and a Terraform provider that manages all of it.
 - Norix warns before the disk of a node is full, and shows which images can be removed.
 - **Security:** single sign-on only accepts an email that the provider answers for, the internet limits of an app and the limits of an access token now work, and the secret of an SSO provider is encrypted.

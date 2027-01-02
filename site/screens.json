@@ -3,12 +3,13 @@
   ["home","Home","Inicio","Projects, nodes and what needs your attention.","Proyectos, nodos y lo que necesita tu atención."],
   ["projects","Projects","Proyectos","Every project, what it has and how it is.","Cada proyecto, lo que tiene y cómo está."],
   ["project","One project","Un proyecto","Its apps, databases and jobs, with status, address and node.","Sus apps, bases de datos y tareas, con estado, dirección y nodo."],
+  ["project-map","Map of a project","Mapa de un proyecto","What each domain opens, and which app uses each database.","Qué abre cada dominio y qué app usa cada base de datos."],
   ["project-variables","Shared variables","Variables compartidas","Values that several apps of a project use.","Valores que usan varias apps de un proyecto."]]},
  {"en":"Applications","es":"Aplicaciones","items":[
   ["new-resource","New resource","Nuevo recurso","Paste a link or an image, or choose from the list.","Pega un enlace o una imagen, o elige de la lista."],
   ["new-git","App from Git","App desde Git","Choose the repository and the branch, and when it deploys.","Elige el repositorio y la rama, y cuándo se despliega."],
   ["new-image","App from an image","App desde una imagen","Image, name and port. The rest is optional.","Imagen, nombre y puerto. Lo demás es opcional."],
-  ["app","One app","Una app","Where it opens, where it runs and its last deployments.","Dónde se abre, dónde está y sus últimos despliegues."],
+  ["app","One app","Una app","Where it opens, what it uses, where it runs and its last deployments.","Dónde se abre, lo que gasta, dónde está y sus últimos despliegues."],
   ["app-deployments","Deployments","Despliegues","Go back to an earlier version.","Vuelve a una versión anterior."],
   ["app-logs","Log","Registro","What the app writes, live.","Lo que escribe la app, en directo."],
   ["app-backups","Backups of the volumes","Copias de los volúmenes","The files of an app: when they are saved, where, and restore.","Los archivos de una app: cuándo se guardan, dónde, y cómo recuperarlos."],
@@ -24,10 +25,10 @@
   ["network","Networks","Redes","What each app can reach on the internet, and the connection between nodes.","A qué puede llegar cada app en internet, y la conexión entre nodos."]]},
  {"en":"Data and operation","es":"Datos y operación","items":[
   ["databases","Databases","Bases de datos","Every database, where it is and its last backup.","Cada base de datos, dónde está y su última copia."],
-  ["database","One database","Una base de datos","Its address, its backups, and one button to connect it to an app.","Su dirección, sus copias y un botón para conectarla a una app."],
+  ["database","One database","Una base de datos","Its address, what it uses, its backups, and one button to connect it to an app.","Su dirección, lo que gasta, sus copias y un botón para conectarla a una app."],
   ["database-replica","Live replica","Réplica viva","The same database on another server, and the button for the day that you lose the first one.","La misma base de datos en otro servidor, y el botón para el día en que pierdas el primero."],
   ["backups","Backups of the panel","Copias del panel","Copies of Norix itself, and one place outside for all the backups.","Copias del propio Norix, y un lugar fuera para todas las copias."],
-  ["metrics","Metrics","Métricas","The last hour of each node, what failed and a search in the logs.","La última hora de cada nodo, qué falló y una búsqueda en los registros."],
+  ["metrics","Metrics","Métricas","What the nodes and the apps used in an hour, a day or 7 days, what failed and a search in the logs.","Lo que gastan los nodos y las apps en una hora, un día o 7 días, qué falló y una búsqueda en los registros."],
   ["drains","Logs outside","Logs fuera","Send the logs and the metrics to another service, and see if they arrive.","Envía los logs y las métricas a otro servicio, y mira si llegan."],
   ["audit","Audit log","Auditoría","Who did what, and when. You can also send it outside.","Quién hizo qué, y cuándo. También puedes enviarlo fuera."]]},
  {"en":"Short-lived environments","es":"Entornos temporales","items":[
@@ -48,6 +49,6 @@
   ["identity-keys","Identity","Identidad","Apps enter a cloud without a saved key.","Las apps entran en una nube sin una clave guardada."],
   ["team","One team","Un equipo","Members, limits and shared variables.","Miembros, límites y variables compartidas."],
   ["repositories","Repositories","Repositorios","GitHub, GitLab or Gitea. Not tried yet with real GitHub and GitLab accounts.","GitHub, GitLab o Gitea. Todavía sin probar con cuentas reales de GitHub y GitLab."],
-  ["assistants","AI assistants","Asistentes de IA","Connect Claude Code or another MCP client. It can only look unless you choose more.","Conecta Claude Code u otro cliente MCP. Solo puede mirar, si no eliges más."],
+  ["assistants","AI assistants","Asistentes de IA","Connect Claude Code or another MCP client. It can only look unless you choose more. With questions ready to copy.","Conecta Claude Code u otro cliente MCP. Solo puede mirar, si no eliges más. Con preguntas listas para copiar."],
   ["notifications","Notifications","Notificaciones","Slack, Discord, Telegram, email or your own address.","Slack, Discord, Telegram, correo o tu propia dirección."]]}
 ]

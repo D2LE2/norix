@@ -1,6 +1,6 @@
 # Norix: estado de la v1.0.0
 
-**Fecha:** 2027-01-01 · **Versión:** `v1.0.0` · **Siguiente:** [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8)
+**Fecha:** 2027-01-02 · **Versión:** `v1.0.0` · **Siguiente:** [`v1.5.0`](https://github.com/D2LE2/norix/milestone/8)
 
 | Documento | Para qué |
 |---|---|
@@ -27,7 +27,7 @@ La v1.0.0 es la primera versión estable: el camino normal funciona y está prob
 
 ### Qué falta para la v1.0.0
 
-Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform), y desde el 2026-12-31, lo de la 1.3.0 y la 1.4.0 (micro-VM, copias, plantillas, reglas y escala). También las apps que se apagan sin visitas, previstas para la 1.6.0. Todo se usa desde el panel, la CLI y la API. En el panel solo faltan las reglas de un proyecto y las claves que pone el nodo, que se quedan en la CLI por decisión. Falta:
+Desde el 2026-12-30, la 1.0.0 incluye también lo previsto para la 1.1.0 (sandboxes) y la 1.2.0 (equipos, integraciones y Terraform), y desde el 2026-12-31, lo de la 1.3.0 y la 1.4.0 (micro-VM, copias, plantillas, reglas y escala). También las apps que se apagan sin visitas, previstas para la 1.6.0. Todo se usa desde el panel, la CLI y la API. En el panel solo faltan las reglas de un proyecto y las claves que pone el nodo, que se quedan en la CLI por decisión. Desde el 2027-01-02 tiene además el consumo de cada app y base de datos (#820), Métricas de una hora, un día o siete días (#821), preguntas listas para un asistente (#822) y el mapa de un proyecto (#823). Falta:
 
 - Probar las micro-VM en un servidor de verdad con KVM: hasta ahora solo se han probado en CI. Y una revisión de seguridad de fuera ([#476](https://github.com/D2LE2/norix/issues/476)).
 - Probarla en servidores reales ([#595](https://github.com/D2LE2/norix/issues/595)) y con cuentas reales de GitHub y GitLab ([#327](https://github.com/D2LE2/norix/issues/327)).

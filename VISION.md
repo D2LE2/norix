@@ -79,13 +79,15 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Dashboard | Beta | English and Spanish; create → deploy → delete in a real browser in CI (#314) |
 | CLI | Beta | Deploy, logs, variables, domains, nodes, rollback, update (#351) |
 | Personal access tokens | Stable | For the CLI, MCP and Terraform. A token can only look, or do the same as its user (#352). Shown once, revoked and expired in CI (#344) |
-| MCP server for AI clients | Beta | In the panel, at `/mcp`: apps by name, status, logs, deploy, rollback, scale (#352, #603) |
+| MCP server for AI clients | Beta | In the panel, at `/mcp`: apps by name, status, what they use now, logs, deploy, rollback, scale (#352, #603). Its page has questions ready to copy (#822) |
 | Terraform provider | Beta | Creates, imports, changes and destroys projects, apps with their variables, domains, databases, shared variables and nodes, in CI (#335, #336, #337). Not in the Registry yet |
 | App catalog | Beta | 25 services, each with a fixed version; Norix creates the database of the ones that need it (#329). All of them start every night in CI, and the ones that change in each pull request |
 | Notifications | Beta | Webhook, Slack, Discord, Telegram, email |
 | Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). In the panel, the CLI and the API. Not tried yet with a real account of AWS or Google Cloud |
 | Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). The panel shows the log and the destinations. Not tried with a paid SIEM |
 | External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). In the panel, the CLI and the API. Not tried with a real account of AWS |
+| Use of the nodes, apps and databases | Beta | Processor and memory in the page of each app and database (#820), and an hour, a day or 7 days in Metrics (#821). In CI the memory is compared with `docker stats`. Compose apps are not measured, and nodes without Docker neither. Not tried on real servers |
+| Map of a project | Beta | Domains, apps and databases, with what depends on what (#823). It only shows |
 | Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). Also the output of the sandboxes, if you choose it. In the panel, the CLI and the API. Not tried with a paid service |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |
 | WireGuard mesh | Beta | On by default, with rollback and key rotation (#48). CI connects three agents on one machine (#348); real servers are left (#595) |
