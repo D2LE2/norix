@@ -76,6 +76,10 @@ class Live(unittest.TestCase):
             self.assertEqual(lab.run_code("1 / 0").error["name"], "ZeroDivisionError")
             self.assertTrue(lab.run_code("while True: pass", timeout=1).timed_out)
             self.assertEqual(lab.run_code("x").text, "41")
+        squares = client.batch(project, ["python3", "-c", "print(int(input()) ** 2)"], [{"input": str(n)} for n in range(4)], sandbox={"template": "python"}, max_concurrency=2)
+        self.assertEqual([(run.position, run.state, run.stdout) for run in squares.results()], [(n + 1, "succeeded", f"{n * n}\n") for n in range(4)])
+        self.assertEqual(squares.data["summary"]["succeeded"], 4)
+        squares.delete()
         with client.session(project, name) as team, client.sandbox(project, "one " + name, session_id=team["id"]) as one:
             self.assertEqual(one.data["sessionAddress"], f"one-{name}.session")
         with client.sandbox(project, template=name, volumes={name: "/srv/data"}) as made:

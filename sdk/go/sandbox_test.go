@@ -3,6 +3,7 @@ package norix
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,6 +95,17 @@ func TestLive(t *testing.T) {
 	if back, err := box.Run(ctx, RunOptions{}, "test", "-f", "/root/a b/big"); err != nil || back.ExitCode != 0 {
 		t.Errorf("after going back: %+v %v", back, err)
 	}
+	batch, err := client.NewBatch(ctx, BatchOptions{Sandbox: SandboxOptions{ProjectID: project}, Command: []string{"sh", "-c", "cat; exit $NORIX_ITEM"}, Items: []BatchItem{{Input: []byte("a"), Name: "0"}, {Input: []byte("b"), Name: "4"}}})
+	must(err)
+	codes := []any{}
+	for run, err := range batch.Results(ctx) {
+		must(err)
+		codes = append(codes, run.Stdout, run.ExitCode, run.State)
+	}
+	if got := fmt.Sprint(codes); got != "[a 0 succeeded b 4 failed]" {
+		t.Errorf("a batch: %s", got)
+	}
+	must(batch.Delete(ctx))
 	if box.Tier == "microvm" {
 		must(box.Pause(ctx))
 		must(box.Resume(ctx))

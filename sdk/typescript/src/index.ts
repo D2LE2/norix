@@ -1,3 +1,4 @@
+import { Batch, toBase64, type BatchData, type BatchOptions } from "./batch.ts";
 import { Sandbox, type SandboxData, type SandboxOptions } from "./sandbox.ts";
 
 export type Volume = { id: string; name: string; state: string; sizeMb: number; tier: string; nodeName: string; usedBy?: string };
@@ -5,6 +6,7 @@ export type Session = { id: string; name: string; expiresAt: string; sandboxes?:
 export type Snapshot = { id: string; name: string; state: string; memory?: boolean; outside?: boolean; sizeBytes?: string; nodeNames?: string[] };
 export type Template = { id: string; name: string; version: number; state: string; message?: string; log?: string; base: string; tier?: string };
 
+export * from "./batch.ts";
 export * from "./sandbox.ts";
 
 export type NorixClientOptions = {
@@ -81,7 +83,20 @@ export class NorixClient {
 
   deleteSnapshot = async (id: string) => void (await this.sandboxApi("DeleteSandboxSnapshot", { id }));
 
-  /** Files that stay when a sandbox ends. With `from`, the files of another volume. */
+  /**
+   * Runs a command for each item, each one in its own sandbox, and returns at once:
+   * `for await (const run of (await client.batch({ … })).results()) …`.
+   */
+  async batch(options: BatchOptions): Promise<Batch> {
+    const items = options.items.map((item) => ({ ...item, input: toBase64(item.input ?? "") }));
+    const { batch } = await this.sandboxApi<{ batch: BatchData }>("CreateSandboxBatch", { name: "batch", ...options, items });
+    return new Batch(this, batch);
+  }
+
+  async getBatch(id: string): Promise<Batch> {
+    return new Batch(this, (await this.sandboxApi<{ batch: BatchData }>("GetSandboxBatch", { id })).batch);
+  }
+
   /** Sandboxes that work together: createSandbox({ sessionId: session.id, name: "db", … }). */
   async createSession(options: { projectId: string; name: string; ttlSeconds?: number; maxSandboxes?: number; maxCpu?: number; maxMemoryMb?: number }): Promise<Session> {
     return (await this.sandboxApi<{ session: Session }>("CreateSandboxSession", options)).session;
@@ -94,6 +109,7 @@ export class NorixClient {
   /** With all of its sandboxes and their files. */
   deleteSession = async (id: string) => void (await this.sandboxApi("DeleteSandboxSession", { id }));
 
+  /** Files that stay when a sandbox ends. With `from`, the files of another volume. */
   async createVolume(options: { projectId: string; name: string; sizeMb?: number; isolation?: string; from?: string }): Promise<Volume> {
     return (await this.sandboxApi<{ volume: Volume }>("CreateSandboxVolume", options)).volume;
   }

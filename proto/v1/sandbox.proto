@@ -409,6 +409,145 @@ message OpenSandboxPullRequestResponse {
   string branch = 3;
 }
 
+// The same work many times (#494): each item has its own sandbox, which ends with it.
+message SandboxBatch {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string template = 4;
+  repeated string command = 5;
+  int32 max_concurrency = 6;
+  int32 attempts = 7;
+  int32 timeout_seconds = 8;
+  repeated string artifacts = 9;
+  int64 created_at = 10;
+  // 0: something waits or runs.
+  int64 finished_at = 11;
+  // 0: nobody cancelled it.
+  int64 cancelled_at = 12;
+  SandboxBatchSummary summary = 13;
+}
+
+message SandboxBatchSummary {
+  int32 total = 1;
+  int32 waiting = 2;
+  int32 running = 3;
+  int32 succeeded = 4;
+  int32 failed = 5;
+  int32 timeout = 6;
+  int32 cancelled = 7;
+  // What the last attempt of each one took, together and on average.
+  int64 total_ms = 8;
+  int64 average_ms = 9;
+  // Why the next one does not start, such as no room in a node. Empty when nothing is wrong.
+  string waiting_for = 10;
+}
+
+// One item. Its state is waiting, running, succeeded, failed, timeout or cancelled.
+message SandboxRun {
+  string id = 1;
+  string batch_id = 2;
+  // From 1, in the order of the items.
+  int32 position = 3;
+  string name = 4;
+  string state = 5;
+  int32 attempt = 6;
+  int32 exit_code = 7;
+  // The last 64 KiB of each one, without the secrets of the sandbox.
+  string stdout = 8;
+  string stderr = 9;
+  bool output_cut = 10;
+  // What went wrong, or what it waits for.
+  string message = 11;
+  // While it runs.
+  string sandbox_id = 12;
+  int64 started_at_ms = 13;
+  int64 finished_at_ms = 14;
+  // 0: none. They are in GET /api/sandbox-runs/{id}/artifacts, a .tar.gz.
+  int64 artifacts_bytes = 15;
+}
+
+message SandboxBatchItem {
+  // Empty: its position. The command has it in NORIX_ITEM.
+  string name = 1;
+  // Empty: the one of the batch.
+  repeated string command = 2;
+  // What the command reads from its standard input, up to 256 KiB.
+  bytes input = 3;
+  map<string, string> env = 4;
+}
+
+message CreateSandboxBatchRequest {
+  string name = 1;
+  // How each sandbox is: as in CreateSandbox, without a name, a time or a session. Here is also the project.
+  CreateSandboxRequest sandbox = 2;
+  repeated string command = 3;
+  // Up to 1000, and 8 MiB in all.
+  repeated SandboxBatchItem items = 4;
+  // 0: 5. At most 50. An organization has a limit for all its batches together.
+  int32 max_concurrency = 5;
+  // Of each item. 0: 10 minutes. At most 24 hours.
+  int32 timeout_seconds = 6;
+  // 0: 1. At most 5.
+  int32 attempts = 7;
+  // Files and folders to keep when the command ends, such as /root/report. They go to the S3 of Backups, up to 100 MiB
+  // for each item.
+  repeated string artifacts = 8;
+}
+
+message CreateSandboxBatchResponse {
+  SandboxBatch batch = 1;
+}
+
+message GetSandboxBatchRequest {
+  string id = 1;
+}
+
+message GetSandboxBatchResponse {
+  SandboxBatch batch = 1;
+}
+
+// The newest 200.
+message ListSandboxBatchesRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxBatchesResponse {
+  repeated SandboxBatch batches = 1;
+}
+
+// In the order of the items.
+message ListSandboxRunsRequest {
+  string batch_id = 1;
+  // The ones after this position.
+  int32 after = 2;
+  // 0: 50. At most 100.
+  int32 limit = 3;
+  // Empty: all of them.
+  string state = 4;
+}
+
+message ListSandboxRunsResponse {
+  repeated SandboxRun runs = 1;
+}
+
+// What ended stays. What runs stops, and its sandbox ends.
+message CancelSandboxBatchRequest {
+  string id = 1;
+}
+
+message CancelSandboxBatchResponse {
+  SandboxBatch batch = 1;
+}
+
+// With its results and its artifacts. One that did not end has to be cancelled first.
+message DeleteSandboxBatchRequest {
+  string id = 1;
+}
+
+message DeleteSandboxBatchResponse {}
+
 // Sandboxes that work together (#488): each one reaches all the ports of the others as "<name>.session", and nobody else
 // reaches them. They are in one node.
 message SandboxSession {
@@ -1621,6 +1760,12 @@ service SandboxService {
   rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
   rpc GetSandboxDiff(GetSandboxDiffRequest) returns (GetSandboxDiffResponse);
   rpc OpenSandboxPullRequest(OpenSandboxPullRequestRequest) returns (OpenSandboxPullRequestResponse);
+  rpc CreateSandboxBatch(CreateSandboxBatchRequest) returns (CreateSandboxBatchResponse);
+  rpc ListSandboxBatches(ListSandboxBatchesRequest) returns (ListSandboxBatchesResponse);
+  rpc GetSandboxBatch(GetSandboxBatchRequest) returns (GetSandboxBatchResponse);
+  rpc ListSandboxRuns(ListSandboxRunsRequest) returns (ListSandboxRunsResponse);
+  rpc CancelSandboxBatch(CancelSandboxBatchRequest) returns (CancelSandboxBatchResponse);
+  rpc DeleteSandboxBatch(DeleteSandboxBatchRequest) returns (DeleteSandboxBatchResponse);
   rpc CreateSandboxSession(CreateSandboxSessionRequest) returns (CreateSandboxSessionResponse);
   rpc ListSandboxSessions(ListSandboxSessionsRequest) returns (ListSandboxSessionsResponse);
   rpc ExtendSandboxSession(ExtendSandboxSessionRequest) returns (ExtendSandboxSessionResponse);

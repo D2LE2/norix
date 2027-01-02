@@ -8,6 +8,7 @@ mod identity;
 mod idle;
 mod output;
 mod sandbox;
+mod sandbox_batches;
 mod sandbox_models;
 mod secrets;
 

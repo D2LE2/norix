@@ -301,6 +301,15 @@ subject="$(python3 -c 'import base64, json, sys; print(json.loads(base64.urlsafe
 # shellcheck disable=SC2016
 ! cli exec --id who -- sh -c 'echo x >"$NORIX_IDENTITY_TOKEN_FILE"' 2>/dev/null || fail "a sandbox changed its token"
 cli kill --id who >/dev/null
+printf '3\n\n4\n' >"$WORK/numbers"
+# shellcheck disable=SC2016
+got="$(cli batch run --project "$NORIX_SANDBOX_PROJECT" --name cli-squares --at-once 2 --artifact /root/out --lines "$WORK/numbers" -- sh -c 'read n; echo $((n * n)); echo "$n" >/root/out' 2>/dev/null)" || fail "a batch: $got"
+[[ "$got" == $'== 1 1 succeeded\n9\n== 2 2 succeeded\n16\n2 items: 2 succeeded' ]] || fail "a batch: $got"
+cli batch artifacts cli-squares 2 --file "$WORK/out.tar.gz"
+[[ "$(tar -xzOf "$WORK/out.tar.gz")" == 4 ]] || fail "the files of a batch"
+! cli batch run --project "$NORIX_SANDBOX_PROJECT" --name cli-bad --count 1 -- false >/dev/null 2>&1 || fail "a batch that fails ends well"
+[[ "$(cli batch results cli-bad)" == *"1 items: 1 failed"* ]] || fail "the results of a batch"
+cli batch rm cli-squares >/dev/null; cli batch rm cli-bad >/dev/null
 until_is 0 there
 log "the CLI does the same"
 

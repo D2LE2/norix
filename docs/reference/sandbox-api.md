@@ -1132,6 +1132,106 @@ The panel makes a new branch with one commit, and proposes it. The sandbox never
 | `number` | `int64` |  |
 | `branch` | `string` |  |
 
+### CreateSandboxBatch
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` |  |
+| `sandbox` | `CreateSandboxRequest` | How each sandbox is: as in CreateSandbox, without a name, a time or a session. Here is also the project. |
+| `command` | `repeated string` |  |
+| `items` | `repeated SandboxBatchItem` | Up to 1000, and 8 MiB in all. |
+| `max_concurrency` | `int32` | 0: 5. At most 50. An organization has a limit for all its batches together. |
+| `timeout_seconds` | `int32` | Of each item. 0: 10 minutes. At most 24 hours. |
+| `attempts` | `int32` | 0: 1. At most 5. |
+| `artifacts` | `repeated string` | Files and folders to keep when the command ends, such as /root/report. They go to the S3 of Backups, up to 100 MiB for each item. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `batch` | `SandboxBatch` |  |
+
+### ListSandboxBatches
+
+**You send**
+
+The newest 200.
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `batches` | `repeated SandboxBatch` |  |
+
+### GetSandboxBatch
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `batch` | `SandboxBatch` |  |
+
+### ListSandboxRuns
+
+**You send**
+
+In the order of the items.
+
+| Field | Type | |
+|---|---|---|
+| `batch_id` | `string` |  |
+| `after` | `int32` | The ones after this position. |
+| `limit` | `int32` | 0: 50. At most 100. |
+| `state` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `runs` | `repeated SandboxRun` |  |
+
+### CancelSandboxBatch
+
+**You send**
+
+What ended stays. What runs stops, and its sandbox ends.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `batch` | `SandboxBatch` |  |
+
+### DeleteSandboxBatch
+
+**You send**
+
+With its results and its artifacts. One that did not end has to be cancelled first.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
 ### CreateSandboxSession
 
 **You send**
@@ -1491,6 +1591,72 @@ What a node can say to a sandbox.
 | `additions` | `int32` | -1: it is not text. |
 | `deletions` | `int32` |  |
 | `starts_work` | `bool` | It starts something in the server of the repository as soon as it is in a branch, such as .github/workflows. |
+
+### SandboxBatch
+
+The same work many times (#494): each item has its own sandbox, which ends with it.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `template` | `string` |  |
+| `command` | `repeated string` |  |
+| `max_concurrency` | `int32` |  |
+| `attempts` | `int32` |  |
+| `timeout_seconds` | `int32` |  |
+| `artifacts` | `repeated string` |  |
+| `created_at` | `int64` |  |
+| `finished_at` | `int64` | 0: something waits or runs. |
+| `cancelled_at` | `int64` | 0: nobody cancelled it. |
+| `summary` | `SandboxBatchSummary` |  |
+
+### SandboxBatchSummary
+
+| Field | Type | |
+|---|---|---|
+| `total` | `int32` |  |
+| `waiting` | `int32` |  |
+| `running` | `int32` |  |
+| `succeeded` | `int32` |  |
+| `failed` | `int32` |  |
+| `timeout` | `int32` |  |
+| `cancelled` | `int32` |  |
+| `total_ms` | `int64` | What the last attempt of each one took, together and on average. |
+| `average_ms` | `int64` |  |
+| `waiting_for` | `string` | Why the next one does not start, such as no room in a node. Empty when nothing is wrong. |
+
+### SandboxRun
+
+One item. Its state is waiting, running, succeeded, failed, timeout or cancelled.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `batch_id` | `string` |  |
+| `position` | `int32` | From 1, in the order of the items. |
+| `name` | `string` |  |
+| `state` | `string` |  |
+| `attempt` | `int32` |  |
+| `exit_code` | `int32` |  |
+| `stdout` | `string` | The last 64 KiB of each one, without the secrets of the sandbox. |
+| `stderr` | `string` |  |
+| `output_cut` | `bool` |  |
+| `message` | `string` | What went wrong, or what it waits for. |
+| `sandbox_id` | `string` | While it runs. |
+| `started_at_ms` | `int64` |  |
+| `finished_at_ms` | `int64` |  |
+| `artifacts_bytes` | `int64` | 0: none. They are in GET /api/sandbox-runs/{id}/artifacts, a .tar.gz. |
+
+### SandboxBatchItem
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` | Empty: its position. The command has it in NORIX_ITEM. |
+| `command` | `repeated string` | Empty: the one of the batch. |
+| `input` | `bytes` | What the command reads from its standard input, up to 256 KiB. |
+| `env` | `map<string, string>` |  |
 
 ### SandboxSession
 

@@ -120,6 +120,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET "+api.SandboxRelayPath, api.SandboxRelayHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
 		mux.HandleFunc("PUT /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/sandbox-runs/{runID}/artifacts", api.SandboxRunFilesHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", api.SandboxTerminalHandler(appPool, systemPool))
 		if os.Getenv("NORIX_E2B") == "1" {
 			mux.Handle("/e2b/{project}/{rest...}", api.NewE2BHandler(appPool, systemPool))
@@ -266,6 +267,7 @@ func main() {
 			go ops.Start(leaderCtx, systemPool, logger)
 			go runLeaderCleanup(leaderCtx, systemPool, logger)
 			go runJobs(leaderCtx, systemPool, logger)
+			go api.RunSandboxBatches(leaderCtx, authService.AppPool(), systemPool)
 			go auditstream.Run(leaderCtx, systemPool, logger)
 			if autoscaler.Enabled() {
 				logger.Info("autoscaler enabled", "env", "NORIX_AUTOSCALER")

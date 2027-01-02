@@ -591,6 +591,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
 | Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | Lo que pueden ocupar juntas las copias de una organización (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | Cuánto tarda un sandbox de un nodo perdido en empezar de nuevo en otro, sin sus archivos. 0, por defecto: nunca |
+| Panel | `NORIX_SANDBOX_RUNS` | Elementos de [lotes](./sandbox-batches.md) a la vez en una organización (20) |
 | Panel | `NORIX_SANDBOX_CPU_FACTOR` | Procesadores de sandboxes por cada procesador de un nodo (16) |
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | Cuánto se quedan los eventos y los destinos (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | El dominio de los puertos |

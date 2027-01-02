@@ -21,6 +21,7 @@ Si pasas un tope, Norix responde con un error `invalid-argument` que nombra la v
 | Sandboxes en un nodo, por dirección | 4.093 | Su red es un `/20` |
 | Sandboxes en un nodo, por memoria | su memoria | La memoria nunca se promete dos veces; los parados y en pausa no usan |
 | Procesadores de sandboxes por cada uno del nodo | 16 | `NORIX_SANDBOX_CPU_FACTOR` |
+| Elementos de lotes de sandboxes a la vez, en una organización | 20 | `NORIX_SANDBOX_RUNS` |
 | Destinos que se recuerdan de cada sandbox | 2.000 | Uno que escanea no llena la base de datos |
 | Copias, y volúmenes, de una organización | 100 y 100 | También en el disco de la cuota del equipo |
 | Peticiones por minuto de un token para crear, eliminar o `ExecSandbox` | 120 | `StreamExecSandbox`, que usan la CLI y los SDK, no cuenta |
