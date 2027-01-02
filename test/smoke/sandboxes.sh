@@ -162,49 +162,20 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 # Another session: each one has its own limit of requests in a minute.
 set +eo pipefail
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
-lscpu | grep -E 'Model name|^CPU\(s\)'; grep -a . /proc/pressure/cpu
-grep -a . /sys/module/kvm*/parameters/halt_poll* /sys/devices/system/cpu/cpu*/topology/thread_siblings_list /sys/module/kvm_intel/parameters/preemption_timer 2>/dev/null; uname -r
-cat >"$WORK/watch.py" <<'PY'
-import os,time,glob,collections
-def stat():
-    out={}
-    for l in open('/proc/stat'):
-        if l.startswith('cpu'):
-            f=l.split(); v=list(map(int,f[1:9])); out[f[0]]=(sum(v)-v[3]-v[4],sum(v))
-    return out
-def threads():
-    out={}
-    for d in glob.glob('/proc/[0-9]*'):
-        try:
-            if open(d+'/comm').read().strip()!='cloud-hyperviso': continue
-            for t in os.listdir(d+'/task'):
-                s=open(f'{d}/task/{t}/stat').read(); c=s[s.index('(')+1:s.rindex(')')]; f=s[s.rindex(')')+2:].split()
-                sw=open(f'{d}/task/{t}/schedstat').read().split()
-                out[t]=(c.rstrip('0123456789'),int(f[36]),int(f[11])+int(f[12]),int(sw[1]),int(sw[2]))
-        except (OSError,ValueError): pass
-    return out
-def kvm():
-    out={}
-    for n in ('exits','halt_exits','halt_successful_poll','halt_attempted_poll','irq_exits','irq_injections','halt_wakeup','io_exits','mmio_exits','signal_exits','request_irq_exits','tlb_flush','pf_taken'):
-        try: out[n]=int(open('/sys/kernel/debug/kvm/'+n).read())
-        except OSError: pass
-    return out
-a,b,k=stat(),threads(),kvm()
-while True:
-    time.sleep(5)
-    a2,b2,k2=stat(),threads(),kvm()
-    busy=' '.join(f"{c}={100*(a2[c][0]-a[c][0])//max(1,a2[c][1]-a[c][1])}" for c in sorted(a2))
-    g=collections.defaultdict(lambda:[0,0,0,0])
-    for t,(c,cpu,used,wait,slices) in b2.items():
-        o=b.get(t,(0,0,0,wait,slices)); e=g[(cpu,c)]; e[0]+=1; e[1]+=used-o[2]; e[2]+=(wait-o[3])//10**7; e[3]+=slices-o[4]
-    if len(b2)>40:
-        print(time.strftime('%T'),'CPU',busy,'|',' '.join(f'{c}@{p}:n{v[0]}:use{v[1]}:wait{v[2]}:sl{v[3]}' for (p,c),v in sorted(g.items()) if v[1]>3 or c=='vcpu'),'|',' '.join(f'{n}={(k2[n]-k.get(n,0))//5}' for n in k2),flush=True)
-    a,b,k=a2,b2,k2
-PY
-python3 "$WORK/watch.py" >"$WORK/load" 2>&1 & LOADER=$!
-(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run 'TestLive' -count=1 -v -timeout 40m 2>&1 | grep -E '^(ok|FAIL|--- FAIL)|_test.go:' | grep -v 'better one' | tail -60)
-kill $LOADER; echo "@@@ slow answers"; sed 's/\x1b\[[0-9;]*m//g' "$WORK/agent.log" | grep -a 'LAB\|WARN' | grep -v 'faulty' | cut -c1-330 | tail -150
-echo "@@@ load"; cat "$WORK/load"
+rpcl() { norix_rpc "v1.SandboxService/$1" "$2" "$LIVE_TOKEN"; }
+NORIX_TOKEN="$LIVE_TOKEN"
+look() { # id name
+  echo "##### $2"
+  rpc SandboxService/ExecSandbox "$(jq -nc --arg id "$1" '{id:$id, command:["sh","-c","cat /proc/cmdline; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; cat /proc/timer_list | grep -E \"nohz|hres|idle_tick|Event Handler|event_handler|mode\" | head -20; cat /proc/interrupts > /tmp/a; cat /proc/softirqs >/tmp/c; grep ctxt /proc/stat; sleep 10; grep ctxt /proc/stat; cat /tmp/a; echo ---; cat /proc/interrupts; echo; cat /tmp/c; echo ---; cat /proc/softirqs; ps 2>/dev/null | head -40"]}')" | jq -r .output
+  local h1 h2; h1=$(cat /sys/kernel/debug/kvm/halt_exits); sleep 10; h2=$(cat /sys/kernel/debug/kvm/halt_exits); echo "@@@ $2: $(((h2-h1)/10)) halts a second, on the host"
+}
+new() { rpc SandboxService/CreateSandbox "$(jq -nc --arg p "$NORIX_SANDBOX_PROJECT" --arg n "$1" --arg t "$2" '{projectId:$p, name:$n, template:$t, isolation:"require-microvm", memoryMb:128, diskMb:256}')" | jq -r .sandbox.id; }
+cat /sys/class/dmi/id/sys_vendor
+C=$(new cold blank); look "$C" cold
+rpc SandboxService/DestroySandbox "{\"id\":\"$C\"}" >/dev/null; sleep 5
+T=$(rpc SandboxService/BuildSandboxTemplate "$(jq -nc --arg p "$NORIX_SANDBOX_PROJECT" '{projectId:$p, name:"tick", steps:["true"], egressMode:"deny", isolation:"require-microvm", memoryMb:128, diskMb:256}')" | jq -r .template.id)
+for _ in $(seq 100); do [[ "$(rpc SandboxService/GetSandboxTemplate "{\"id\":\"$T\"}" | jq -r .template.state)" == ready ]] && break; sleep 1; done
+R=$(new again tick); look "$R" restored
 exit 0
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 (cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
