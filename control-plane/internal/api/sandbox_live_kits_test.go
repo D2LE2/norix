@@ -156,7 +156,11 @@ with sync_playwright() as p:
 				}
 				s.do("StopSandbox", object{})
 				s.do("StartSandbox", object{})
-				screen(s.do("GetSandboxScreen", object{})) // The windows come back alone.
+				back, problem := s.call("GetSandboxScreen", object{}) // The windows come back alone.
+				if problem != "" {
+					s.Fatalf("the screen after a stop: %s\n%s", problem, s.sh("ls -la /tmp /tmp/.X11-unix; cat /proc/[0-9]*/comm | sort | uniq -c"))
+				}
+				screen(back)
 			}
 		}
 
