@@ -8,7 +8,7 @@
 # Runs a control plane and an agent on this host. It only removes what it created.
 #
 # Env: NORIX_CP_BIN, NORIX_AGENT_BIN, NORIX_CLI_BIN (built when unset)
-set -euo pipefail
+set -Eeuo pipefail # E: the trap of ERR also sees the functions
 
 PG_PORT="${PG_PORT:-15441}"
 CP_PORT="${CP_PORT:-18341}"
@@ -29,7 +29,7 @@ CP_PID="" AGENT_PID="" HTTP_PID="" PROJECT="" WORKLOAD=""
 log() { printf '[drains] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
-  for name in cp agent; do echo "--- $name log" >&2; tail -25 "$WORK/$name.log" >&2 || true; done
+  for name in cp agent; do echo "--- $name log" >&2; tail -60 "$WORK/$name.log" >&2 || true; done
   docker logs --tail 20 "$COLLECTOR" >&2 || true
   exit 1
 }
