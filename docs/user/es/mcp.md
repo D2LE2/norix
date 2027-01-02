@@ -53,6 +53,7 @@ Una pregunta que no tiene sentido no sale: por ejemplo, volver atrás si no hay 
 | `norix_sandbox_read`, `norix_sandbox_write` | Leer y escribir sus archivos | No |
 | `norix_sandbox_session`, `norix_sandbox_session_end` | Empezar y terminar un grupo de [sandboxes que trabajan juntos](./sandboxes.md#sandboxes-que-trabajan-juntos) | No |
 | `norix_sandbox_batch`, `norix_sandbox_batch_results`, `norix_sandbox_batch_cancel` | Ejecutar una orden [con muchas entradas](./sandbox-batches.md), cada una en su sandbox | No |
+| `norix_sandbox_screen`, `norix_sandbox_input` | Ver y usar [el navegador o el escritorio](./sandbox-browser.md) de un sandbox | No |
 | `norix_sandbox_diff`, `norix_sandbox_pull_request` | Ver qué cambió un sandbox en [su repositorio](./sandbox-git.md), y abrir una pull request | No |
 | `norix_sandbox_checkpoint` | Guardar un sandbox como está, para [volver a él](./sandboxes.md#volver-a-donde-estaba) | No |
 | `norix_sandbox_checkpoints` | Lo que se guardó de un sandbox | Sí |

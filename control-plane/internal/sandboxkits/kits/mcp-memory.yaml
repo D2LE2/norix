@@ -1,0 +1,24 @@
+id: mcp-memory
+kind: mcp
+name: "MCP: memory"
+version: "2.2.5"
+license: MIT and Apache-2.0 (server), MIT (Supergateway)
+website: https://github.com/modelcontextprotocol/servers/tree/main/src/memory
+about:
+  en: An MCP server where an assistant writes what it has to remember, while the sandbox lives.
+  es: Un servidor MCP donde un asistente apunta lo que tiene que recordar, mientras vive el sandbox.
+image: node:22-slim
+memory_mb: 512
+port: 8000
+steps:
+  - npm install -g --no-audit --no-fund supergateway@4.5.0 @modelcontextprotocol/server-memory@2.2.5
+install_allow: ["registry.npmjs.org:443"]
+ready: |
+  node -e 'fetch("http://127.0.0.1:8000/healthz").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+start: |
+  export MEMORY_FILE_PATH="${MEMORY_FILE_PATH:-/root/memory.json}"
+  while true; do
+    supergateway --stdio "${NORIX_MCP_COMMAND:-mcp-server-memory}" --outputTransport streamableHttp --stateful --sessionTimeout 1800000 \
+      --port 8000 --healthEndpoint /healthz --logLevel none
+    sleep 1
+  done

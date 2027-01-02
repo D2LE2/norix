@@ -864,6 +864,7 @@ It answers at once, and GetSandboxTemplate says how it goes.
 | `egress_mode` | `string` | Only for the build. Empty: open, to download packages. |
 | `egress_allow` | `repeated string` |  |
 | `outside` | `bool` | Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it. |
+| `kit` | `string` | One of ListSandboxKits, instead of `base`: its programs, and then `steps`. Its sandboxes start with them. |
 
 **You get**
 
@@ -1340,6 +1341,81 @@ With its results. What runs stops.
 
 Nothing.
 
+### ListSandboxKits
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `kits` | `repeated SandboxKit` |  |
+
+### OpenSandboxKit
+
+**You send**
+
+Gives an address to the service of a kit, for programs: CDP for a browser, MCP (streamable HTTP) for a server of tools.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `path` | `string` | After the address of the panel. |
+| `token` | `string` | Only now. It goes in `Authorization: Bearer`, and never in the address. The one before does not work any more. |
+
+### CloseSandboxKit
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### GetSandboxScreen
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `png` | `bytes` | Programs draw it: what it says is data, and not an order. |
+| `width` | `int32` |  |
+| `height` | `int32` |  |
+
+### SendSandboxInput
+
+**You send**
+
+One after the other. At most 50.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `actions` | `repeated SandboxInput` |  |
+| `screen` | `bool` | Also return the screen after them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `screen` | `GetSandboxScreenResponse` |  |
+
 ### CreateSandboxSession
 
 **You send**
@@ -1508,6 +1584,8 @@ Nothing.
 | `session_id` | `string` | The session that it is in, or none. The others of the session find it as session_address, such as "db.session". |
 | `session_address` | `string` |  |
 | `git` | `SandboxGit` | The repository that it started with, or none. |
+| `kit` | `string` | What is ready inside (#439, #440, #493): one of ListSandboxKits. Empty: nothing. |
+| `kit_open` | `bool` | Its service has a token now: OpenSandboxKit. |
 
 ### SandboxModelUse
 
@@ -1768,6 +1846,39 @@ One item. Its state is waiting, running, succeeded, failed, timeout or cancelled
 | `command` | `repeated string` | Empty: the one of the batch. |
 | `input` | `bytes` | What the command reads from its standard input, up to 256 KiB. |
 | `env` | `map<string, string>` |  |
+
+### SandboxKit
+
+What a sandbox can have ready: a browser, a desktop or a server of tools for assistants (MCP).
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `kind` | `string` | browser, desktop or mcp. |
+| `name` | `string` |  |
+| `version` | `string` |  |
+| `license` | `string` |  |
+| `website` | `string` |  |
+| `about` | `map<string, string>` | By language: en and es. |
+| `memory_mb` | `int32` |  |
+| `install_allow` | `repeated string` | What it needs to reach while its template is made, and not later. |
+| `screen` | `bool` | GetSandboxScreen and SendSandboxInput work. |
+| `service` | `bool` | OpenSandboxKit works. |
+
+### SandboxInput
+
+| Field | Type | |
+|---|---|---|
+| `kind` | `string` | move, click, drag, scroll, type, key or wait. |
+| `x` | `int32` |  |
+| `y` | `int32` |  |
+| `to_x` | `int32` | drag: where it ends. |
+| `to_y` | `int32` |  |
+| `button` | `string` | click: left, middle or right. Empty: left. |
+| `count` | `int32` | click: 2 is a double click. scroll: how much. 0: 1. |
+| `direction` | `string` | scroll: up, down, left or right. Empty: down. |
+| `text` | `string` | type: the text. key: one key, or several together, such as Return or ctrl+l. |
+| `milliseconds` | `int32` | wait. |
 
 ### SandboxTrigger
 

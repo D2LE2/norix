@@ -121,6 +121,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("GET "+api.SandboxRelayPath, api.SandboxRelayHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
 		mux.HandleFunc("PUT /api/sandboxes/{sandboxID}/files", api.SandboxFileHandler(appPool, systemPool))
+		mux.HandleFunc("/kit/{sandboxID}/{path...}", api.SandboxKitHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandbox-runs/{runID}/artifacts", api.SandboxRunFilesHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/sandboxes/{sandboxID}/terminal", api.SandboxTerminalHandler(appPool, systemPool))
 		if os.Getenv("NORIX_E2B") == "1" {

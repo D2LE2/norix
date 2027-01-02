@@ -20,6 +20,7 @@ use tokio_tungstenite::WebSocketStream;
 use crate::client::ApiClient;
 use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
 use crate::sandbox_batches::BatchCmd;
+use crate::sandbox_kits::KitCmd;
 use crate::sandbox_models::{find_model, ModelCmd};
 use crate::sandbox_triggers::TriggerCmd;
 
@@ -338,6 +339,28 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// What a sandbox can have ready: a browser, a desktop or a server of tools for assistants (MCP)
+    #[command(subcommand)]
+    Kit(KitCmd),
+    /// Save what the screen of a browser or a desktop shows
+    Screen {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value = "screen.png")]
+        file: PathBuf,
+    },
+    /// Use the mouse and the keyboard of a browser or a desktop
+    Input {
+        #[arg(long)]
+        id: String,
+        /// Save the screen after them
+        #[arg(long)]
+        file: Option<PathBuf>,
+        /// One after the other: "click 200 300", "double 20 30", "right 20 30", "move 1 2", "drag 1 2 3 4",
+        /// "scroll 200 300 down 3", "type hello", "key ctrl+l", "wait 500"
+        #[arg(required = true)]
+        actions: Vec<String>,
+    },
     /// The same work many times, each one in its own sandbox
     #[command(subcommand)]
     Batch(BatchCmd),
@@ -448,7 +471,7 @@ pub(crate) fn call(
 }
 
 /// The id of a sandbox, from its id or its name.
-fn find(client: &ApiClient, text: &str) -> Result<String> {
+pub(crate) fn find(client: &ApiClient, text: &str) -> Result<String> {
     if text.len() == 36 && text.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Ok(text.into());
     }
@@ -879,7 +902,7 @@ fn one_template(client: &ApiClient, project: &str, text: &str) -> Result<Value> 
 }
 
 /// Waits until it is ready, and shows its output while it runs.
-fn build_template(client: &ApiClient, output: OutputFormat, body: &Value) -> Result<()> {
+pub(crate) fn build_template(client: &ApiClient, output: OutputFormat, body: &Value) -> Result<()> {
     let answer = call(client, "BuildSandboxTemplate", body, START)?;
     let id = json!({ "id": answer["template"]["id"] });
     let mut shown = String::new();
@@ -1525,6 +1548,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             }
             println!("{}", for_screen(answer["url"].as_str().unwrap_or("-")));
             Ok(())
+        }
+        SandboxCmd::Kit(command) => crate::sandbox_kits::run(client, output, command),
+        SandboxCmd::Screen { id, file } => crate::sandbox_kits::screen(client, &id, &file),
+        SandboxCmd::Input { id, file, actions } => {
+            crate::sandbox_kits::input(client, &id, &actions, file.as_deref())
         }
         SandboxCmd::Trigger(command) => crate::sandbox_triggers::run(client, output, command),
         SandboxCmd::Batch(command) => crate::sandbox_batches::run(client, output, command),

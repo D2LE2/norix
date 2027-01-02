@@ -28,6 +28,8 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3j. [Code from a repository](./sandbox-git.md) — a sandbox that starts with it, and a pull request with what changed (Beta)
 3k. [The same work many times](./sandbox-batches.md) — a sandbox for each item, and its results (Beta)
 3l. [Sandboxes that start alone](./sandbox-triggers.md) — with a signed webhook, a time or a queue (Beta)
+3m. [A browser and a desktop](./sandbox-browser.md) — for Playwright and for assistants, in a sandbox (Beta)
+3n. [MCP servers in a sandbox](./hosted-mcp-servers.md) — tools of other people, apart from your data (Beta)
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose

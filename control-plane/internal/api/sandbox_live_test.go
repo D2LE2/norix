@@ -177,9 +177,11 @@ func (s *liveSandbox) create(more object) {
 func (s *liveSandbox) destroyAtTheEnd() { s.atTheEnd("DestroySandbox", s.id) }
 
 // atTheEnd is for a method with only an id. The context of the test ended by then.
-func (s *liveSandbox) atTheEnd(method, id string) {
+func (s *liveSandbox) atTheEnd(method, id string) { s.callAtTheEnd(method, object{"id": id}) }
+
+func (s *liveSandbox) callAtTheEnd(method string, body object) {
 	s.Cleanup(func() {
-		data, _ := json.Marshal(object{"id": id})
+		data, _ := json.Marshal(body)
 		request, _ := http.NewRequest("POST", s.url+"/api/v1.SandboxService/"+method, bytes.NewReader(data))
 		request.Header.Set("Authorization", "Bearer "+s.token)
 		request.Header.Set("Content-Type", "application/json")

@@ -19,6 +19,7 @@ import (
 	"github.com/D2LE2/norix/control-plane/internal/gen/v1/paasv1connect"
 	"github.com/D2LE2/norix/control-plane/internal/sandboxagents"
 	"github.com/D2LE2/norix/control-plane/internal/sandboxhub"
+	"github.com/D2LE2/norix/control-plane/internal/sandboxkits"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -77,7 +78,12 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 	if out.Agent == item.Template {
 		out.Agent = ""
 	}
+	out.Kit = item.Env[sandboxkits.Variable]
 	for _, port := range item.Ports {
+		if port.Access == sandboxKitAccess {
+			out.KitOpen = true
+			continue
+		}
 		out.Ports = append(out.Ports, &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port)})
 	}
 	return out
@@ -311,6 +317,12 @@ func (service SandboxService) createAsked(ctx context.Context, identity auth.Ses
 			return db.Sandbox{}, sandboxError("create sandbox", err)
 		}
 		item = with
+	}
+	if err := service.withKitStarted(ctx, item); err != nil {
+		if destroyErr := service.destroy(context.WithoutCancel(ctx), identity.OrganizationID, item.ID); destroyErr != nil {
+			slog.Warn("a sandbox whose programs did not start stays", "sandbox", item.ID, "error", destroyErr)
+		}
+		return db.Sandbox{}, sandboxError("create sandbox", err)
 	}
 	return item, nil
 }

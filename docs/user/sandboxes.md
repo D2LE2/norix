@@ -592,6 +592,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 | Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | What the copies of an organization can take together (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | After how long a sandbox of a lost node starts again in another one, without its files. 0, the default: never |
 | Panel | `NORIX_SANDBOX_RUNS` | Items of [batches](./sandbox-batches.md) at the same time in an organization (20) |
+| Panel | `NORIX_SANDBOX_KITS_DIR` | A folder with more [kits](./hosted-mcp-servers.md#how-long-it-lives), or your own version of one |
 | Panel | `NORIX_SANDBOX_CPU_FACTOR` | Processors of sandboxes for each processor of a node (16) |
 | Panel | `NORIX_SANDBOX_HISTORY_DAYS` | How long the events and the destinations stay (30) |
 | Panel | `NORIX_SANDBOX_DOMAIN` | The domain of the ports |

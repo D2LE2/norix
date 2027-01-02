@@ -224,7 +224,7 @@ func askSandboxDomain(w http.ResponseWriter, r *http.Request, systemPool *pgxpoo
 	if err == nil && ours {
 		var item db.Sandbox
 		item, err = db.SandboxForPort(r.Context(), systemPool, id)
-		if err == nil && slices.ContainsFunc(item.Ports, func(port db.SandboxPort) bool { return port.Port == number }) {
+		if err == nil && slices.ContainsFunc(item.Ports, func(port db.SandboxPort) bool { return port.Port == number && port.Access != sandboxKitAccess }) {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -238,7 +238,7 @@ func serveSandboxPort(w http.ResponseWriter, r *http.Request, appPool, systemPoo
 		http.Error(w, "try again", http.StatusServiceUnavailable)
 		return
 	}
-	at := slices.IndexFunc(item.Ports, func(port db.SandboxPort) bool { return port.Port == number })
+	at := slices.IndexFunc(item.Ports, func(port db.SandboxPort) bool { return port.Port == number && port.Access != sandboxKitAccess })
 	if err != nil || at < 0 {
 		// The same answer for a sandbox that does not exist.
 		http.Error(w, "there is nothing here", http.StatusNotFound)

@@ -253,6 +253,21 @@ const (
 	// SandboxServiceDeleteSandboxTriggerProcedure is the procedure name of the SandboxService's
 	// DeleteSandboxTrigger RPC.
 	SandboxServiceDeleteSandboxTriggerProcedure = "/v1.SandboxService/DeleteSandboxTrigger"
+	// SandboxServiceListSandboxKitsProcedure is the procedure name of the SandboxService's
+	// ListSandboxKits RPC.
+	SandboxServiceListSandboxKitsProcedure = "/v1.SandboxService/ListSandboxKits"
+	// SandboxServiceOpenSandboxKitProcedure is the procedure name of the SandboxService's
+	// OpenSandboxKit RPC.
+	SandboxServiceOpenSandboxKitProcedure = "/v1.SandboxService/OpenSandboxKit"
+	// SandboxServiceCloseSandboxKitProcedure is the procedure name of the SandboxService's
+	// CloseSandboxKit RPC.
+	SandboxServiceCloseSandboxKitProcedure = "/v1.SandboxService/CloseSandboxKit"
+	// SandboxServiceGetSandboxScreenProcedure is the procedure name of the SandboxService's
+	// GetSandboxScreen RPC.
+	SandboxServiceGetSandboxScreenProcedure = "/v1.SandboxService/GetSandboxScreen"
+	// SandboxServiceSendSandboxInputProcedure is the procedure name of the SandboxService's
+	// SendSandboxInput RPC.
+	SandboxServiceSendSandboxInputProcedure = "/v1.SandboxService/SendSandboxInput"
 	// SandboxServiceCreateSandboxSessionProcedure is the procedure name of the SandboxService's
 	// CreateSandboxSession RPC.
 	SandboxServiceCreateSandboxSessionProcedure = "/v1.SandboxService/CreateSandboxSession"
@@ -826,6 +841,41 @@ var (
 			Procedure:  SandboxServiceDeleteSandboxTriggerProcedure,
 		}
 	})
+	sandboxServiceListSandboxKitsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxKits"),
+			Procedure:  SandboxServiceListSandboxKitsProcedure,
+		}
+	})
+	sandboxServiceOpenSandboxKitSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("OpenSandboxKit"),
+			Procedure:  SandboxServiceOpenSandboxKitProcedure,
+		}
+	})
+	sandboxServiceCloseSandboxKitSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("CloseSandboxKit"),
+			Procedure:  SandboxServiceCloseSandboxKitProcedure,
+		}
+	})
+	sandboxServiceGetSandboxScreenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxScreen"),
+			Procedure:  SandboxServiceGetSandboxScreenProcedure,
+		}
+	})
+	sandboxServiceSendSandboxInputSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SendSandboxInput"),
+			Procedure:  SandboxServiceSendSandboxInputProcedure,
+		}
+	})
 	sandboxServiceCreateSandboxSessionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -964,6 +1014,11 @@ type SandboxServiceClient interface {
 	RenewSandboxTriggerSecrets(context.Context, *v1.RenewSandboxTriggerSecretsRequest) (*v1.RenewSandboxTriggerSecretsResponse, error)
 	FireSandboxTrigger(context.Context, *v1.FireSandboxTriggerRequest) (*v1.FireSandboxTriggerResponse, error)
 	DeleteSandboxTrigger(context.Context, *v1.DeleteSandboxTriggerRequest) (*v1.DeleteSandboxTriggerResponse, error)
+	ListSandboxKits(context.Context, *v1.ListSandboxKitsRequest) (*v1.ListSandboxKitsResponse, error)
+	OpenSandboxKit(context.Context, *v1.OpenSandboxKitRequest) (*v1.OpenSandboxKitResponse, error)
+	CloseSandboxKit(context.Context, *v1.CloseSandboxKitRequest) (*v1.CloseSandboxKitResponse, error)
+	GetSandboxScreen(context.Context, *v1.GetSandboxScreenRequest) (*v1.GetSandboxScreenResponse, error)
+	SendSandboxInput(context.Context, *v1.SendSandboxInputRequest) (*v1.SendSandboxInputResponse, error)
 	CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *v1.ListSandboxSessionsRequest) (*v1.ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *v1.ExtendSandboxSessionRequest) (*v1.ExtendSandboxSessionResponse, error)
@@ -1144,6 +1199,11 @@ type SandboxServiceHandler interface {
 	RenewSandboxTriggerSecrets(context.Context, *v1.RenewSandboxTriggerSecretsRequest) (*v1.RenewSandboxTriggerSecretsResponse, error)
 	FireSandboxTrigger(context.Context, *v1.FireSandboxTriggerRequest) (*v1.FireSandboxTriggerResponse, error)
 	DeleteSandboxTrigger(context.Context, *v1.DeleteSandboxTriggerRequest) (*v1.DeleteSandboxTriggerResponse, error)
+	ListSandboxKits(context.Context, *v1.ListSandboxKitsRequest) (*v1.ListSandboxKitsResponse, error)
+	OpenSandboxKit(context.Context, *v1.OpenSandboxKitRequest) (*v1.OpenSandboxKitResponse, error)
+	CloseSandboxKit(context.Context, *v1.CloseSandboxKitRequest) (*v1.CloseSandboxKitResponse, error)
+	GetSandboxScreen(context.Context, *v1.GetSandboxScreenRequest) (*v1.GetSandboxScreenResponse, error)
+	SendSandboxInput(context.Context, *v1.SendSandboxInputRequest) (*v1.SendSandboxInputResponse, error)
 	CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *v1.ListSandboxSessionsRequest) (*v1.ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *v1.ExtendSandboxSessionRequest) (*v1.ExtendSandboxSessionResponse, error)
@@ -1236,6 +1296,11 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceRenewSandboxTriggerSecretsSpec(), Handler: adapter.renewSandboxTriggerSecrets},
 		connect.Method{Spec: sandboxServiceFireSandboxTriggerSpec(), Handler: adapter.fireSandboxTrigger},
 		connect.Method{Spec: sandboxServiceDeleteSandboxTriggerSpec(), Handler: adapter.deleteSandboxTrigger},
+		connect.Method{Spec: sandboxServiceListSandboxKitsSpec(), Handler: adapter.listSandboxKits},
+		connect.Method{Spec: sandboxServiceOpenSandboxKitSpec(), Handler: adapter.openSandboxKit},
+		connect.Method{Spec: sandboxServiceCloseSandboxKitSpec(), Handler: adapter.closeSandboxKit},
+		connect.Method{Spec: sandboxServiceGetSandboxScreenSpec(), Handler: adapter.getSandboxScreen},
+		connect.Method{Spec: sandboxServiceSendSandboxInputSpec(), Handler: adapter.sendSandboxInput},
 		connect.Method{Spec: sandboxServiceCreateSandboxSessionSpec(), Handler: adapter.createSandboxSession},
 		connect.Method{Spec: sandboxServiceListSandboxSessionsSpec(), Handler: adapter.listSandboxSessions},
 		connect.Method{Spec: sandboxServiceExtendSandboxSessionSpec(), Handler: adapter.extendSandboxSession},
@@ -1624,6 +1689,26 @@ func (UnimplementedSandboxServiceHandler) FireSandboxTrigger(context.Context, *v
 
 func (UnimplementedSandboxServiceHandler) DeleteSandboxTrigger(context.Context, *v1.DeleteSandboxTriggerRequest) (*v1.DeleteSandboxTriggerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxTrigger is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxKits(context.Context, *v1.ListSandboxKitsRequest) (*v1.ListSandboxKitsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxKits is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) OpenSandboxKit(context.Context, *v1.OpenSandboxKitRequest) (*v1.OpenSandboxKitResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.OpenSandboxKit is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) CloseSandboxKit(context.Context, *v1.CloseSandboxKitRequest) (*v1.CloseSandboxKitResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.CloseSandboxKit is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxScreen(context.Context, *v1.GetSandboxScreenRequest) (*v1.GetSandboxScreenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxScreen is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) SendSandboxInput(context.Context, *v1.SendSandboxInputRequest) (*v1.SendSandboxInputResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SendSandboxInput is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error) {
@@ -2281,6 +2366,46 @@ func (c *sandboxServiceClient) FireSandboxTrigger(ctx context.Context, req *v1.F
 func (c *sandboxServiceClient) DeleteSandboxTrigger(ctx context.Context, req *v1.DeleteSandboxTriggerRequest) (*v1.DeleteSandboxTriggerResponse, error) {
 	var res v1.DeleteSandboxTriggerResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxTriggerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxKits(ctx context.Context, req *v1.ListSandboxKitsRequest) (*v1.ListSandboxKitsResponse, error) {
+	var res v1.ListSandboxKitsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxKitsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) OpenSandboxKit(ctx context.Context, req *v1.OpenSandboxKitRequest) (*v1.OpenSandboxKitResponse, error) {
+	var res v1.OpenSandboxKitResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceOpenSandboxKitSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) CloseSandboxKit(ctx context.Context, req *v1.CloseSandboxKitRequest) (*v1.CloseSandboxKitResponse, error) {
+	var res v1.CloseSandboxKitResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceCloseSandboxKitSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxScreen(ctx context.Context, req *v1.GetSandboxScreenRequest) (*v1.GetSandboxScreenResponse, error) {
+	var res v1.GetSandboxScreenResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxScreenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) SendSandboxInput(ctx context.Context, req *v1.SendSandboxInputRequest) (*v1.SendSandboxInputResponse, error) {
+	var res v1.SendSandboxInputResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceSendSandboxInputSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3266,6 +3391,66 @@ func (h sandboxServiceHandler) deleteSandboxTrigger(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.DeleteSandboxTrigger(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxKits(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxKitsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxKits(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) openSandboxKit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenSandboxKitRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenSandboxKit(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) closeSandboxKit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CloseSandboxKitRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CloseSandboxKit(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxScreen(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxScreenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxScreen(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) sendSandboxInput(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendSandboxInputRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendSandboxInput(ctx, &req)
 	if err != nil {
 		return err
 	}

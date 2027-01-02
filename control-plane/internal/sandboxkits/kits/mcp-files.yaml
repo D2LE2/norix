@@ -1,0 +1,24 @@
+id: mcp-files
+kind: mcp
+name: "MCP: files"
+version: "3.0.0"
+license: MIT and Apache-2.0 (server), MIT (Supergateway)
+website: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+about:
+  en: An MCP server that reads and writes the files of a folder of the sandbox.
+  es: Un servidor MCP que lee y escribe los archivos de una carpeta del sandbox.
+image: node:22-slim
+memory_mb: 512
+port: 8000
+steps:
+  - npm install -g --no-audit --no-fund supergateway@4.5.0 @modelcontextprotocol/server-filesystem@3.0.0
+  - mkdir -p /root/files
+install_allow: ["registry.npmjs.org:443"]
+ready: |
+  node -e 'fetch("http://127.0.0.1:8000/healthz").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+start: |
+  while true; do
+    supergateway --stdio "${NORIX_MCP_COMMAND:-mcp-server-filesystem /root/files}" --outputTransport streamableHttp --stateful --sessionTimeout 1800000 \
+      --port 8000 --healthEndpoint /healthz --logLevel none
+    sleep 1
+  done

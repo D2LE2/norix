@@ -1,0 +1,34 @@
+id: browser
+kind: browser
+name: Browser
+version: "1"
+license: BSD-3-Clause (Chromium), Apache-2.0 (Playwright)
+website: https://playwright.dev
+about:
+  en: Chromium with a screen, that Playwright or an assistant moves. It only reaches the sites that you allow.
+  es: Chromium con una pantalla, que mueve Playwright o un asistente. Solo llega a los sitios que permites.
+image: python:3.12-slim-bookworm
+memory_mb: 1024
+port: 9223
+steps:
+  - apt-get update
+  - apt-get install -y --no-install-recommends chromium xvfb openbox xdotool maim socat curl ca-certificates fonts-liberation fonts-noto-color-emoji
+  - pip install --no-cache-dir --root-user-action=ignore playwright==1.66.1
+  - rm -rf /var/lib/apt/lists/*
+install_allow: ["deb.debian.org:80", "pypi.org:443", "files.pythonhosted.org:443"]
+ready: curl -sf http://127.0.0.1:9222/json/version && maim --version
+start: |
+  export DISPLAY=:1
+  rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+  Xvfb :1 -screen 0 "${NORIX_SCREEN:-1280x800}x24" -nolisten tcp >/dev/null 2>&1 &
+  while ! [ -e /tmp/.X11-unix/X1 ]; do sleep 0.1; done
+  openbox >/dev/null 2>&1 &
+  socat TCP-LISTEN:9223,fork,reuseaddr TCP:127.0.0.1:9222 &
+  while true; do
+    rm -f /root/.browser/Singleton*
+    # Its own walls need more than a sandbox lets a program do: the wall is the sandbox.
+    chromium --no-sandbox --test-type --disable-dev-shm-usage --disable-gpu --no-first-run --no-default-browser-check \
+      --disable-background-networking --disable-component-update --disable-sync --password-store=basic \
+      --remote-debugging-port=9222 --user-data-dir=/root/.browser --start-maximized about:blank >/dev/null 2>&1
+    sleep 1
+  done

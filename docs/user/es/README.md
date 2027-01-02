@@ -27,6 +27,8 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3j. [Código de un repositorio](./sandbox-git.md) — un sandbox que empieza con él, y una pull request con lo que cambió (Beta)
 3k. [El mismo trabajo muchas veces](./sandbox-batches.md) — un sandbox por elemento, y sus resultados (Beta)
 3l. [Sandboxes que empiezan solos](./sandbox-triggers.md) — con un webhook firmado, una hora o una cola (Beta)
+3m. [Un navegador y un escritorio](./sandbox-browser.md) — para Playwright y para asistentes, en un sandbox (Beta)
+3n. [Servidores MCP en un sandbox](./hosted-mcp-servers.md) — herramientas de otras personas, separadas de tus datos (Beta)
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)
