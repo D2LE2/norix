@@ -30,6 +30,8 @@ const LOOK_EVERY: Duration = Duration::from_secs(15);
 const DETECT_EVERY: Duration = Duration::from_secs(300);
 const MEASURE_TIME: Duration = Duration::from_secs(20);
 const LABEL: &str = "norix.sandbox_node";
+/// The generation in which a container was made again.
+const RESTORED_LABEL: &str = "norix.sandbox_restored";
 const COPY_LABEL: &str = "norix.snapshot_node";
 pub(crate) const MICROVM: &str = "microvm";
 /// Marks the programs of one operation, to end them with it.
@@ -45,6 +47,9 @@ pub(crate) struct Wanted {
     pub pull: bool,
     /// It never ran: only then its container can be made.
     pub fresh: bool,
+    /// It goes back to `snapshot` or to its image, and what it has now goes away (#487). It is for this generation: the
+    /// next list does not do it again.
+    pub restore: bool,
     /// `run`, `pause` with its programs, or stopped with its files.
     pub want: String,
     /// The copy that it starts from, and not its image.
@@ -396,7 +401,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true, "restores": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.
@@ -560,7 +565,8 @@ impl Sandboxes {
         let wanted = &wanted;
         self.vms.keep_copies(wanted);
         let mine = format!("label={COPY_LABEL}={}", self.node_id);
-        let format = "{{.Repository}}:{{.Tag}}";
+        // One whose name is gone, because another copy was made from it, only has its id.
+        let format = "{{if eq .Tag \"<none>\"}}{{.ID}}{{else}}{{.Repository}}:{{.Tag}}{{end}}";
         let there = docker(&["images", "--filter", &mine, "--format", format]).await?;
         let wanted: HashSet<String> = wanted.iter().map(|name| copy_image(name)).collect();
         for image in there.lines().filter(|image| !wanted.contains(*image)) {
@@ -783,6 +789,10 @@ impl Sandboxes {
             }
             return Ok("stopped");
         }
+        let found = match found {
+            Ok(text) if item.restore => self.leave_container(item, &name, text).await?,
+            found => found,
+        };
         let text = found.as_deref().unwrap_or_default();
         let mut parts = text.split_whitespace();
         let (running, runtime, attached) =
@@ -846,7 +856,7 @@ impl Sandboxes {
             Ok(_) => drop(engine(&["start", &name], START_TIME).await?),
             Err(_) => {
                 ensure!(
-                    item.fresh,
+                    item.fresh || item.restore,
                     "its container is not on the node: it could never start, or somebody removed it. Create another sandbox"
                 );
                 if item.identity {
@@ -865,9 +875,28 @@ impl Sandboxes {
         Ok("running")
     }
 
+    /// The container of before, or none when its place is for a new one.
+    async fn leave_container(
+        &self,
+        item: &Wanted,
+        name: &str,
+        text: String,
+    ) -> Result<Result<String>> {
+        let label = format!("{{{{index .Config.Labels \"{RESTORED_LABEL}\"}}}}");
+        let done = docker(&["inspect", "--type", "container", "-f", &label, name]).await?;
+        if done == item.generation.to_string() {
+            return Ok(Ok(text));
+        }
+        // Before anything goes away.
+        let there = docker(&["image", "inspect", "-f", "{{.Id}}", &item.image]).await;
+        there.context("the copy is not on this node")?;
+        docker(&["rm", "-f", "-v", name]).await?;
+        Ok(Err(anyhow::anyhow!("it goes back to a copy")))
+    }
+
     /// The same for one in a micro-VM.
     async fn apply_vm(&self, item: &Wanted) -> Result<&'static str> {
-        let Ok(running) = self.vms.running(&item.id).await else {
+        let Ok(mut running) = self.vms.running(&item.id).await else {
             return Ok(""); // systemd does not answer: nobody knows how it is.
         };
         if item.want == "pause" && item.expires_at > now() {
@@ -893,6 +922,9 @@ impl Sandboxes {
                 return Ok("");
             }
             bail!("this node cannot run the isolation \"{MICROVM}\"");
+        }
+        if item.restore && self.vms.leave_for_copy(item).await? {
+            running = false;
         }
         let network = self.network().await;
         if let Some(network) = &network {
@@ -986,6 +1018,8 @@ impl Sandboxes {
             &format!("{LABEL}={}", self.node_id),
             "--label",
             &format!("norix.sandbox_id={}", item.id),
+            "--label",
+            &format!("{RESTORED_LABEL}={}", item.generation),
         ]
         .map(String::from)
         .into();

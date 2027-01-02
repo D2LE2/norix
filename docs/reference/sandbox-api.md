@@ -1031,12 +1031,74 @@ More sandboxes like this one, that start where it is. It goes on.
 | `name` | `string` | The new ones are name-1, name-2... Empty: the name of the sandbox. |
 | `files_only` | `bool` | Only its files, without its programs. The only way for one with secrets, or outside of a micro-VM. |
 | `ttl_seconds` | `int32` | Of the new ones. 0: 1 hour. |
+| `checkpoint_id` | `string` | One of its checkpoints: they start there, and not where the sandbox is now. `files_only` is what it has. |
 
 **You get**
 
 | Field | Type | |
 |---|---|---|
 | `sandboxes` | `repeated Sandbox` |  |
+
+### CreateSandboxCheckpoint
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `label` | `string` | What comes next, such as the name of a tool. At most 200 letters. |
+| `metadata` | `map<string, string>` | At most 20, with 4 KB together. Not for a secret. |
+| `files_only` | `bool` | Without this, it has the programs too when it can: in a micro-VM that runs, without secrets and without volumes. |
+| `keep` | `int32` | After it, the oldest ones are deleted until this many are left. 0: none is deleted, and there can be 50. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `checkpoint` | `SandboxCheckpoint` |  |
+
+### ListSandboxCheckpoints
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `checkpoints` | `repeated SandboxCheckpoint` | The oldest first. `parent_id` makes the tree. |
+
+### RestoreSandboxCheckpoint
+
+**You send**
+
+What the sandbox has now is lost, if no checkpoint has it. Its volumes, its address, its ports and its time stay.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `checkpoint_id` | `string` | Empty: the one where it is, to undo what came after. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox` | `Sandbox` |  |
+
+### DeleteSandboxCheckpoint
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` | Of the checkpoint. The ones after it are then after the one before it. |
+
+**You get**
+
+Nothing.
 
 ## Types
 
@@ -1238,6 +1300,24 @@ What a node can say to a sandbox.
 | `sandboxes` | `int32` |  |
 | `free_memory_mb` | `int64` |  |
 | `free_cpu` | `int32` |  |
+
+### SandboxCheckpoint
+
+A point where a sandbox can go back to (#487). It ends with its sandbox.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `sandbox_id` | `string` |  |
+| `parent_id` | `string` | The one before, or the one where this branch starts. Empty: it is the first one. |
+| `label` | `string` |  |
+| `metadata` | `map<string, string>` |  |
+| `memory` | `bool` | With its programs where they were, and not only its files. |
+| `state` | `string` | creating, ready or failed. |
+| `message` | `string` |  |
+| `size_bytes` | `int64` |  |
+| `created_at` | `int64` |  |
+| `current` | `bool` | The sandbox is here: the next one will be after this. |
 
 ### SandboxExit
 

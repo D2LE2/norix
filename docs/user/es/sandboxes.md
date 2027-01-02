@@ -264,6 +264,40 @@ En el panel, **Más → Duplicar**, con cuántos quieres y si tienen sus program
 
 `norix sandbox fork --id lab --count 3` hace tres sandboxes como este, con sus programas donde están, para probar varios caminos a la vez. Como mucho 10. Si uno no puede arrancar, no queda ninguno. Uno con secretos, o en otro aislamiento, necesita `--files-only`.
 
+### Volver a donde estaba
+
+Un programa que escribe código se equivoca. Guarda un **punto de restauración** antes de algo que pueda romper el sandbox, y vuelve si sale mal:
+
+```bash
+norix sandbox checkpoint create --id lab --label "antes de la migración"
+norix sandbox exec lab -- ./migrate.sh                  # lo rompe todo
+norix sandbox checkpoint restore --id lab               # el sandbox está como estaba
+norix sandbox checkpoint ls --id lab
+norix sandbox fork --id lab --checkpoint CHECKPOINT_ID  # probar otro camino desde ahí, en otro sandbox
+```
+
+Con los SDK, un paso crea su punto de restauración, y puede deshacer solo:
+
+```python
+with sandbox.step("migración", undo_on_error=True):
+    sandbox.run("./migrate.sh")
+    check(sandbox)          # con una excepción, el sandbox vuelve atrás
+```
+
+```ts
+await sandbox.step("migración", async () => { await sandbox.run("./migrate.sh") }, { undoOnError: true })
+```
+
+- En una micro-VM en marcha, sin secretos y sin volúmenes, un punto de restauración también tiene **los programas**, y siguen desde ese momento. En los demás, y con `--files-only`, solo tiene los archivos, y los programas terminan al volver.
+- **Lo que el sandbox tiene ahora se pierde al volver**, si no está en otro punto de restauración: guarda otro antes si lo puedes querer. Su dirección, sus puertos, sus reglas, su tiempo y sus volúmenes se quedan como están. Lo que hay en un volumen no vuelve atrás.
+- Al volver, recibe números aleatorios nuevos y su reloj está en hora, como en [una copia](#copias). Las conexiones con el exterior terminan.
+- Los puntos de restauración son un árbol: si vuelves y guardas otro, es otra rama. `restore` sin un id va a aquel en el que está el sandbox.
+- Terminan con su sandbox. Para guardar uno más tiempo, haz una [copia](#copias).
+- Un sandbox tiene como mucho 50, y después uno nuevo es un error: no se borra nada sin decirlo. `--keep 20` borra los más antiguos después del nuevo; los SDK lo hacen en `step`. Su tamaño cuenta en el espacio de las copias y en la cuota del equipo.
+- Los asistentes también lo tienen, con `norix_sandbox_checkpoint` y `norix_sandbox_undo` ([MCP](./mcp.md)).
+
+La CI mide las dos cosas en cada cambio, en la misma tabla que [los arranques](#cuánto-tarda-en-arrancar).
+
 ## Plantillas
 
 En el panel, **Sandboxes → Guardado → Nueva plantilla**: con qué empieza y sus pasos, uno por línea. Su página enseña la salida mientras se prepara. Si un paso falla, dice cuál, y se sigue usando la versión de antes. **Cambiar** prepara la versión siguiente, y **Tener algunos listos** guarda [sandboxes ya listos](#sandboxes-ya-listos). Para usarla, pulsa allí **Crear un sandbox**, o elige **Algo guardado** en el formulario de uno nuevo.

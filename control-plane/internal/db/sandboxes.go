@@ -53,6 +53,9 @@ type Sandbox struct {
 	// The model that it uses (#486). Without a name, somebody disconnected it.
 	ModelID, ModelName, ModelProvider string
 
+	CheckpointID      string // Where it is in its tree of checkpoints (#487).
+	restoreGeneration int64
+
 	Record bool // What its commands write is saved (#489).
 
 	HoldAddresses []string // Only for its node: the names that wait for a person (#490).
@@ -74,13 +77,13 @@ const sandboxColumns = `s.id::text, s.organization_id::text, s.project_id::text,
 	s.ttl_seconds, s.cpu, s.memory_mb, s.egress_mode, s.egress_allow, s.expires_at, s.pool_ready, s.idle_timeout_seconds,
 	s.last_active_at, s.created_at, s.disk_mb, s.env_vars, COALESCE(s.snapshot_id::text, ''), s.idle_action, s.volumes, s.ports, s.agent_allow, s.identity_audience, s.credentials, s.credential_values::text, s.secrets::text,
 	COALESCE(s.model_id::text, ''), COALESCE((SELECT m.name FROM sandbox_models m WHERE m.id = s.model_id), ''), COALESCE((SELECT m.provider FROM sandbox_models m WHERE m.id = s.model_id), ''),
-	s.record, COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
+	s.record, COALESCE(s.checkpoint_id::text, ''), s.restore_generation, COALESCE((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(COALESCE(s.secrets->'entries', '{}'::jsonb)) k), '{}')`
 
 func scanSandbox(row pgx.CollectableRow) (item Sandbox, err error) {
 	err = row.Scan(&item.ID, &item.OrganizationID, &item.ProjectID, &item.Name, &item.Template, &item.State, &item.StateMessage, &item.Generation,
 		&item.NodeID, &item.NodeName, &item.Isolation, &item.Tier,
 		&item.TTLSeconds, &item.CPU, &item.MemoryMB, &item.EgressMode, &item.EgressAllow, &item.ExpiresAt, &item.PoolReady, &item.IdleSeconds,
-		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.Credentials, &item.credentialValues, &item.secrets, &item.ModelID, &item.ModelName, &item.ModelProvider, &item.Record, &item.SecretNames)
+		&item.LastActiveAt, &item.CreatedAt, &item.DiskMB, &item.Env, &item.SnapshotID, &item.IdleAction, &item.Volumes, &item.Ports, &item.AgentAllow, &item.IdentityAudience, &item.Credentials, &item.credentialValues, &item.secrets, &item.ModelID, &item.ModelName, &item.ModelProvider, &item.Record, &item.CheckpointID, &item.restoreGeneration, &item.SecretNames)
 	return item, err
 }
 
@@ -331,6 +334,11 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 				secrets = CASE WHEN $2 = 'deleted' THEN '{}' ELSE secrets END -- it does not come back
 			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
 			return err
+		}
+		if to == SandboxDeleted {
+			if err := endCheckpoints(ctx, tx); err != nil {
+				return err
+			}
 		}
 		item, err = oneSandbox(ctx, tx, sandboxID)
 		return err

@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import urllib.parse
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import IO, TYPE_CHECKING, Any, Iterator, Mapping, Optional, Sequence, Union
 
@@ -113,6 +114,30 @@ class Sandbox:
         """A copy to start others from: ``client.sandbox(project, snapshot_id=copy["id"])``."""
         limit = 135 * 60 if outside else 16 * 60
         return self._call("SnapshotSandbox", limit, name=name, memory=memory, outside=outside, ttlSeconds=ttl_seconds)["snapshot"]
+
+    def checkpoint(self, label: str = "", *, metadata: Optional[Mapping[str, str]] = None, files_only: bool = False, keep: int = 0) -> dict[str, Any]:
+        """A point to go back to with ``restore``. With ``keep``, the oldest ones are deleted until that many are left."""
+        return self._call("CreateSandboxCheckpoint", 16 * 60, label=label, metadata=dict(metadata or {}), filesOnly=files_only, keep=keep)["checkpoint"]
+
+    def checkpoints(self) -> list[dict[str, Any]]:
+        """The oldest first. ``parentId`` says after which one each one is."""
+        return self._call("ListSandboxCheckpoints").get("checkpoints", [])
+
+    def restore(self, checkpoint_id: str = "") -> "Sandbox":
+        """Goes back to a checkpoint, or to the last one. What it has now is lost."""
+        return self._change("RestoreSandboxCheckpoint", checkpointId=checkpoint_id)
+
+    @contextmanager
+    def step(self, label: str, *, undo_on_error: bool = False, metadata: Optional[Mapping[str, str]] = None, files_only: bool = False, keep: int = 20) -> Iterator[dict[str, Any]]:
+        """A checkpoint before something that can go wrong: ``with box.step("tests") as point: …``. With
+        ``undo_on_error``, an exception inside also sends the sandbox back."""
+        point = self.checkpoint(label, metadata=metadata, files_only=files_only, keep=keep)
+        try:
+            yield point
+        except BaseException:
+            if undo_on_error:
+                self.restore(point["id"])
+            raise
 
     def extend(self, ttl_seconds: int) -> "Sandbox":
         """It ends that many seconds from now."""

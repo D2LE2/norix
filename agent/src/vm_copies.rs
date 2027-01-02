@@ -331,6 +331,23 @@ impl Vms {
         })
     }
 
+    /// It goes back to a copy: what it has now goes away, once in each generation.
+    pub(crate) async fn leave_for_copy(&self, item: &Wanted) -> Result<bool> {
+        let made = self.saved(&item.id).ok().map(|saved| saved.made);
+        if made.is_none_or(|made| made == item.generation) {
+            return Ok(false);
+        }
+        // Before anything goes away.
+        let from = self.dir.join(SNAPSHOTS).join(&item.snapshot);
+        let copy = read_saved(&from).context("the copy is not on this node")?;
+        ensure!(
+            self.dir.join("images").join(&copy.image).exists(),
+            "the image of the copy is not on this node"
+        );
+        self.remove(&item.id).await?;
+        Ok(true)
+    }
+
     /// Removes the copies that are not in the list.
     pub(crate) fn keep_copies(&self, wanted: &[String]) {
         let entries = std::fs::read_dir(self.dir.join(SNAPSHOTS));

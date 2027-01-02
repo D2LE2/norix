@@ -334,7 +334,71 @@ message ForkSandboxRequest {
   bool files_only = 4;
   // Of the new ones. 0: 1 hour.
   int32 ttl_seconds = 5;
+  // One of its checkpoints: they start there, and not where the sandbox is now. `files_only` is what it has.
+  string checkpoint_id = 6;
 }
+
+// A point where a sandbox can go back to (#487). It ends with its sandbox.
+message SandboxCheckpoint {
+  string id = 1;
+  string sandbox_id = 2;
+  // The one before, or the one where this branch starts. Empty: it is the first one.
+  string parent_id = 3;
+  string label = 4;
+  map<string, string> metadata = 5;
+  // With its programs where they were, and not only its files.
+  bool memory = 6;
+  // creating, ready or failed.
+  string state = 7;
+  string message = 8;
+  int64 size_bytes = 9;
+  int64 created_at = 10;
+  // The sandbox is here: the next one will be after this.
+  bool current = 11;
+}
+
+message CreateSandboxCheckpointRequest {
+  string id = 1;
+  // What comes next, such as the name of a tool. At most 200 letters.
+  string label = 2;
+  // At most 20, with 4 KB together. Not for a secret.
+  map<string, string> metadata = 3;
+  // Without this, it has the programs too when it can: in a micro-VM that runs, without secrets and without volumes.
+  bool files_only = 4;
+  // After it, the oldest ones are deleted until this many are left. 0: none is deleted, and there can be 50.
+  int32 keep = 5;
+}
+
+message CreateSandboxCheckpointResponse {
+  SandboxCheckpoint checkpoint = 1;
+}
+
+message ListSandboxCheckpointsRequest {
+  string id = 1;
+}
+
+message ListSandboxCheckpointsResponse {
+  // The oldest first. `parent_id` makes the tree.
+  repeated SandboxCheckpoint checkpoints = 1;
+}
+
+// What the sandbox has now is lost, if no checkpoint has it. Its volumes, its address, its ports and its time stay.
+message RestoreSandboxCheckpointRequest {
+  string id = 1;
+  // Empty: the one where it is, to undo what came after.
+  string checkpoint_id = 2;
+}
+
+message RestoreSandboxCheckpointResponse {
+  Sandbox sandbox = 1;
+}
+
+message DeleteSandboxCheckpointRequest {
+  // Of the checkpoint. The ones after it are then after the one before it.
+  string id = 1;
+}
+
+message DeleteSandboxCheckpointResponse {}
 
 message ForkSandboxResponse {
   repeated Sandbox sandboxes = 1;
@@ -1331,4 +1395,8 @@ service SandboxService {
   rpc GetSandboxMetrics(GetSandboxMetricsRequest) returns (GetSandboxMetricsResponse);
   rpc PauseSandbox(PauseSandboxRequest) returns (PauseSandboxResponse);
   rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
+  rpc CreateSandboxCheckpoint(CreateSandboxCheckpointRequest) returns (CreateSandboxCheckpointResponse);
+  rpc ListSandboxCheckpoints(ListSandboxCheckpointsRequest) returns (ListSandboxCheckpointsResponse);
+  rpc RestoreSandboxCheckpoint(RestoreSandboxCheckpointRequest) returns (RestoreSandboxCheckpointResponse);
+  rpc DeleteSandboxCheckpoint(DeleteSandboxCheckpointRequest) returns (DeleteSandboxCheckpointResponse);
 }

@@ -50,6 +50,9 @@ Una pregunta que no tiene sentido no sale: por ejemplo, volver atrás si no hay 
 | `norix_sandbox_create`, `norix_sandbox_delete` | Crear un sandbox, sin internet si no permites una dirección, y borrarlo | No |
 | `norix_sandbox_run` | Ejecutar un comando en un sandbox | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Leer y escribir sus archivos | No |
+| `norix_sandbox_checkpoint` | Guardar un sandbox como está, para [volver a él](./sandboxes.md#volver-a-donde-estaba) | No |
+| `norix_sandbox_checkpoints` | Lo que se guardó de un sandbox | Sí |
+| `norix_sandbox_undo` | Volver un sandbox a un punto de restauración | No |
 
 El asistente usa los nombres que ves en el panel. Si un nombre está en varios sitios, no hace nada y pregunta cuál es.
 

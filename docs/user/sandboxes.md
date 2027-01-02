@@ -264,6 +264,40 @@ In the panel, **More → Duplicate**, with how many you want and if they have it
 
 `norix sandbox fork --id lab --count 3` makes three sandboxes like this one, with its programs where they are, to try several ways at once. At most 10. If one cannot start, none stays. One with secrets, or in another isolation, needs `--files-only`.
 
+### Go back to where it was
+
+A program that writes code makes mistakes. Save a **checkpoint** before something that can break the sandbox, and go back if it goes wrong:
+
+```bash
+norix sandbox checkpoint create --id lab --label "before the migration"
+norix sandbox exec lab -- ./migrate.sh                  # it breaks everything
+norix sandbox checkpoint restore --id lab               # the sandbox is as it was
+norix sandbox checkpoint ls --id lab
+norix sandbox fork --id lab --checkpoint CHECKPOINT_ID  # try another way from there, in another sandbox
+```
+
+With the SDKs, a step makes its checkpoint, and can undo by itself:
+
+```python
+with sandbox.step("migration", undo_on_error=True):
+    sandbox.run("./migrate.sh")
+    check(sandbox)          # with an exception, the sandbox goes back
+```
+
+```ts
+await sandbox.step("migration", async () => { await sandbox.run("./migrate.sh") }, { undoOnError: true })
+```
+
+- In a micro-VM that runs, without secrets and without volumes, a checkpoint also has **the programs**, and they go on from that moment. In the others, and with `--files-only`, it has only the files, and the programs end when it goes back.
+- **What the sandbox has now is lost when it goes back**, if no checkpoint has it: save another one before if you could want it. Its address, its ports, its rules, its time and its volumes stay as they are. What is in a volume does not go back.
+- After going back, it gets new random numbers and its clock is right, as [a copy](#copies) does. Connections with the outside end.
+- The checkpoints are a tree: if you go back and save another one, it is another branch. `restore` without an id goes to the one where the sandbox is.
+- They end with their sandbox. To keep one for longer, make a [copy](#copies).
+- One sandbox has at most 50, and then a new one is an error: nothing is deleted without saying it. `--keep 20` deletes the oldest ones after the new one; the SDKs do it in `step`. Their size counts in the space of the copies and in the quota of the team.
+- The assistants have it too, with `norix_sandbox_checkpoint` and `norix_sandbox_undo` ([MCP](./mcp.md)).
+
+CI measures both in each change, in the same table as [the starts](#how-fast-it-starts).
+
 ## Templates
 
 In the panel, **Sandboxes → Saved → New template**: what it starts with and its steps, one in each line. Its page shows the output while it is prepared. If a step fails, it says which one, and the version of before is still used. **Change** prepares the next version, and **Have some ready** keeps [sandboxes that are ready](#sandboxes-that-are-ready). To use it, press **Create a sandbox** there, or choose **Something saved** in the form of a new one.

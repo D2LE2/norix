@@ -215,6 +215,9 @@ pub enum SandboxCmd {
         /// Only its files. The only way for one with secrets, or outside of a micro-VM
         #[arg(long)]
         files_only: bool,
+        /// Start from this one, and not from where the sandbox is now: `norix sandbox checkpoint ls`
+        #[arg(long, default_value = "")]
+        checkpoint: String,
         /// Seconds that they live
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
@@ -289,6 +292,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// Points where a sandbox can go back to
+    #[command(subcommand)]
+    Checkpoint(CheckpointCmd),
     /// What its commands and its terminals wrote, if it was made with --record
     #[command(subcommand)]
     Recording(RecordingCmd),
@@ -507,6 +513,45 @@ pub enum HoldCmd {
     },
     /// Say no. The same question is a no for 10 minutes
     Deny { hold: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CheckpointCmd {
+    /// Save it as it is now. In a micro-VM without secrets, with its programs too
+    Create {
+        #[arg(long)]
+        id: String,
+        /// What comes next
+        #[arg(long, default_value = "")]
+        label: String,
+        /// NAME=value, to find it later. Not for a secret
+        #[arg(long)]
+        meta: Vec<String>,
+        /// Without its programs
+        #[arg(long)]
+        files_only: bool,
+        /// Delete the oldest ones after it, until this many are left
+        #[arg(long, default_value_t = 0)]
+        keep: i32,
+    },
+    /// The oldest first. `parentId` says after which one each one is
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long)]
+        id: String,
+    },
+    /// Go back. What the sandbox has now is lost, and its volumes do not change
+    #[command(visible_alias = "undo")]
+    Restore {
+        #[arg(long)]
+        id: String,
+        /// Without it, the one where the sandbox is
+        #[arg(default_value = "")]
+        checkpoint: String,
+    },
+    Rm {
+        checkpoint: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1070,11 +1115,12 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             count,
             name,
             files_only,
+            checkpoint,
             ttl,
         } => simple(
             "ForkSandbox",
             &id,
-            json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
+            json!({"count": count, "name": name, "filesOnly": files_only, "checkpointId": checkpoint, "ttlSeconds": ttl}),
         ),
         SandboxCmd::Events { id, follow } => {
             // Also of one that ended: then only its id is good.
@@ -1261,6 +1307,50 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command}, "record": record,
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Checkpoint(CheckpointCmd::Create {
+            id,
+            label,
+            meta,
+            files_only,
+            keep,
+        }) => {
+            let id = find(client, &id)?;
+            let body = json!({"id": id, "label": label, "metadata": variables(&meta)?, "filesOnly": files_only, "keep": keep});
+            let answer = call(
+                client,
+                "CreateSandboxCheckpoint",
+                &body,
+                Duration::from_secs(16 * 60),
+            )?;
+            print_value(output, &answer)
+        }
+        SandboxCmd::Checkpoint(CheckpointCmd::List { id }) => {
+            let body = json!({"id": find(client, &id)?});
+            let answer = call(client, "ListSandboxCheckpoints", &body, START)?;
+            let columns = [
+                "id",
+                "current",
+                "state",
+                "memory",
+                "sizeBytes",
+                "createdAt",
+                "parentId",
+                "label",
+            ];
+            table(output, &answer, "checkpoints", &columns)
+        }
+        SandboxCmd::Checkpoint(CheckpointCmd::Restore { id, checkpoint }) => simple(
+            "RestoreSandboxCheckpoint",
+            &id,
+            json!({"checkpointId": checkpoint}),
+        ),
+        SandboxCmd::Checkpoint(CheckpointCmd::Rm { checkpoint }) => {
+            let body = json!({"id": checkpoint});
+            print_value(
+                output,
+                &call(client, "DeleteSandboxCheckpoint", &body, START)?,
+            )
         }
         SandboxCmd::Recording(RecordingCmd::List {
             id,

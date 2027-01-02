@@ -321,6 +321,7 @@ type WantedSandbox struct {
 	ID          string            `json:"id"`
 	Generation  int64             `json:"generation"`
 	Fresh       bool              `json:"fresh"`
+	Restore     bool              `json:"restore,omitempty"` // It goes back to its snapshot (#487).
 	Want        string            `json:"want"`
 	Tier        string            `json:"tier"`
 	Image       string            `json:"image"`
@@ -390,7 +391,8 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				Snapshot: snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
-				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
+				Restore: item.State == SandboxCreating && item.Generation == item.restoreGeneration,
+				Want:    SandboxWanted(item.State), Tier: item.Tier, Image: image,
 				// From its registry, and never one that the node has for an app of somebody.
 				Pull: snapshot == "" && item.SnapshotID == "" && strings.HasPrefix(item.Template, SandboxImagePrefix),
 				CPU:  item.CPU, MemoryMB: item.MemoryMB, DiskMB: item.DiskMB, Env: item.Env, Secrets: secrets,
@@ -434,10 +436,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds, recordings bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds, recordings, restores bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7, sandbox_recordings = $8 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds, recordings)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7, sandbox_recordings = $8, sandbox_restores = $9 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds, recordings, restores)
 		return err
 	})
 }

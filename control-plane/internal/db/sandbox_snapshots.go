@@ -39,6 +39,11 @@ type SandboxSnapshot struct {
 	Env       map[string]string
 	ExpiresAt time.Time
 	CreatedAt time.Time
+
+	// Of a checkpoint (#487).
+	Checkpoint      bool
+	Label, ParentID string
+	Metadata        map[string]string
 }
 
 const (
@@ -54,7 +59,7 @@ const (
 )
 
 const snapshotColumns = `c.id::text, c.project_id::text, c.name, COALESCE(c.sandbox_id::text, ''), COALESCE(c.node_id::text, ''), COALESCE(n.name, ''), c.memory, c.internal, c.state,
-	c.message, c.size_bytes, c.tier, c.template, c.cpu, c.memory_mb, c.disk_mb, c.env_vars, c.expires_at, c.created_at, c.stored_key <> '',
+	c.message, c.size_bytes, c.tier, c.template, c.cpu, c.memory_mb, c.disk_mb, c.env_vars, c.expires_at, c.created_at, c.stored_key <> '', c.checkpoint, c.label, c.metadata, COALESCE(c.parent_id::text, ''),
 	COALESCE((SELECT array_agg(o.name ORDER BY o.name) FROM sandbox_snapshot_nodes h JOIN nodes o ON o.id = h.node_id WHERE h.snapshot_id = c.id AND h.ready), '{}')`
 
 func querySnapshots(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]SandboxSnapshot, error) {
@@ -64,7 +69,7 @@ func querySnapshots(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c SandboxSnapshot, err error) {
 		return c, row.Scan(&c.ID, &c.ProjectID, &c.Name, &c.SandboxID, &c.NodeID, &c.NodeName, &c.Memory, &c.Internal, &c.State,
-			&c.Message, &c.SizeBytes, &c.Tier, &c.Template, &c.CPU, &c.MemoryMB, &c.DiskMB, &c.Env, &c.ExpiresAt, &c.CreatedAt, &c.Outside, &c.Nodes)
+			&c.Message, &c.SizeBytes, &c.Tier, &c.Template, &c.CPU, &c.MemoryMB, &c.DiskMB, &c.Env, &c.ExpiresAt, &c.CreatedAt, &c.Outside, &c.Checkpoint, &c.Label, &c.Metadata, &c.ParentID, &c.Nodes)
 	})
 }
 
@@ -112,6 +117,11 @@ func CheckSandboxCopy(item Sandbox, memory bool) error {
 // AddSandboxSnapshot saves that a copy is being made. The caller asks the node for it, and calls
 // EndSandboxSnapshot.
 func AddSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID string, item Sandbox, name string, memory, internal bool, seconds int32) (made SandboxSnapshot, err error) {
+	return addSnapshot(ctx, pool, tenantID, item, name, memory, internal, seconds, nil)
+}
+
+// addSnapshot has `more` in its transaction, for what a checkpoint also has.
+func addSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID string, item Sandbox, name string, memory, internal bool, seconds int32, more func(tx pgx.Tx, id string) error) (made SandboxSnapshot, err error) {
 	if seconds == 0 {
 		seconds = defaultSnapshotSeconds
 	}
@@ -127,7 +137,7 @@ func AddSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			return err
 		}
 		var count, bytes int64
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(size_bytes), 0)::bigint FROM sandbox_snapshots WHERE state <> 'failed'`).Scan(&count, &bytes); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FILTER (WHERE NOT checkpoint), COALESCE(SUM(size_bytes), 0)::bigint FROM sandbox_snapshots WHERE state <> 'failed'`).Scan(&count, &bytes); err != nil {
 			return err
 		}
 		if count >= maxSnapshots || bytes >= snapshotLimit() {
@@ -142,6 +152,9 @@ func AddSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID string
 		var conflict *pgconn.PgError
 		if errors.As(err, &conflict) && conflict.Code == "23505" {
 			return fmt.Errorf("%w: this project already has a copy called %s", ErrInvalidSandbox, name)
+		}
+		if err == nil && more != nil {
+			err = more(tx, id)
 		}
 		if err == nil {
 			made, err = oneSnapshot(ctx, tx, id)
@@ -182,7 +195,7 @@ func GetSandboxSnapshot(ctx context.Context, pool *pgxpool.Pool, tenantID, id st
 
 func ListSandboxSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (found []SandboxSnapshot, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		found, err = querySnapshots(ctx, tx, `WHERE NOT c.internal AND ($1 = '' OR c.project_id::text = $1) ORDER BY c.created_at DESC`, projectID)
+		found, err = querySnapshots(ctx, tx, `WHERE NOT c.internal AND NOT c.checkpoint AND ($1 = '' OR c.project_id::text = $1) ORDER BY c.created_at DESC`, projectID)
 		return err
 	})
 	return found, err
@@ -236,7 +249,7 @@ func EndOldSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 				OR c.internal AND c.created_at < NOW() - make_interval(secs => $1))
 			  AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`, snapshotTime.Seconds())
 		count = tag.RowsAffected()
-		return errors.Join(err, cleanTemplates(ctx, tx))
+		return errors.Join(err, endCheckpoints(ctx, tx), cleanTemplates(ctx, tx))
 	})
 	return count, err
 }

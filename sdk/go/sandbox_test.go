@@ -83,6 +83,17 @@ func TestLive(t *testing.T) {
 	if len(twins) != 2 || twins[0].ID == twins[1].ID {
 		t.Errorf("forks: %+v", twins)
 	}
+	point, err := box.Checkpoint(ctx, "break it", 1)
+	must(err)
+	_, err = box.Run(ctx, RunOptions{}, "rm", "-rf", "/root/a b")
+	must(err)
+	must(box.Restore(ctx, point.ID))
+	if all, err := box.Checkpoints(ctx); err != nil || len(all) != 1 || !all[0].Current || all[0].Label != "break it" {
+		t.Errorf("checkpoints: %+v %v", all, err)
+	}
+	if back, err := box.Run(ctx, RunOptions{}, "test", "-f", "/root/a b/big"); err != nil || back.ExitCode != 0 {
+		t.Errorf("after going back: %+v %v", back, err)
+	}
 	if box.Tier == "microvm" {
 		must(box.Pause(ctx))
 		must(box.Resume(ctx))

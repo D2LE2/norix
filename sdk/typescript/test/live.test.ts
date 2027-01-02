@@ -73,6 +73,13 @@ test.skipIf(!project)(
       const [twin] = await box.fork(1, { filesOnly: true });
       expect((await twin!.run("ls /root")).stdout).toContain("run.sh");
       await twin!.destroy();
+      const broken = box.step("break it", async () => {
+        await box.run("rm -rf /root/run.sh");
+        throw new Error("it went wrong");
+      }, { undoOnError: true });
+      await expect(broken).rejects.toThrow("it went wrong");
+      expect((await box.run("ls /root")).stdout).toContain("run.sh");
+      expect((await box.checkpoints()).map((it) => it.label)).toEqual(["break it"]);
       if (box.data.tier === "microvm") {
         expect((await box.pause()).state).toBe("paused");
         expect((await box.resume()).state).toBe("running");

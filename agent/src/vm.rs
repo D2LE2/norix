@@ -134,6 +134,9 @@ pub(crate) struct Saved {
     /// It was made from a copy of another one, and it still has to forget who that one was (#426).
     #[serde(default)]
     pub(crate) copy: bool,
+    /// The generation in which it was made.
+    #[serde(default)]
+    pub(crate) made: i64,
     /// In a copy: what its memory needs to go on (`sandbox_store::platform`).
     #[serde(default)]
     pub(crate) platform: String,
@@ -656,7 +659,7 @@ impl Vms {
             Ok(saved) => saved,
             Err(_) => {
                 ensure!(
-                    item.fresh,
+                    item.fresh || item.restore,
                     "its micro-VM is not on the node: it could never start, or somebody removed it. Create another sandbox"
                 );
                 let address = network.map(|(_, address)| address);
@@ -685,6 +688,7 @@ impl Vms {
         if !item.snapshot.is_empty() {
             let mut saved = self.make_from(&folder, &item.snapshot).await?;
             saved.address = address;
+            saved.made = item.generation;
             std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;
             return Ok(saved);
         }
@@ -700,6 +704,7 @@ impl Vms {
             address,
             config,
             copy: false,
+            made: item.generation,
             platform: String::new(),
         };
         std::fs::write(folder.join("vm.json"), serde_json::to_vec(&saved)?)?;

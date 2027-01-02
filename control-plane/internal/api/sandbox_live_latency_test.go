@@ -27,7 +27,7 @@ func TestLiveSandboxLatency(t *testing.T) {
 	defer file.Close()
 	fmt.Fprintln(file, "| Isolation | How it starts | Times | p50 | p95 |\n|---|---|---|---|---|")
 	// In milliseconds, for the p95 of a shared server with 4 processors: about 4 times what it takes there.
-	limits := map[string]int64{"cold": 4000, "template": 3000, "ready": 800, "10 at once": 15000}
+	limits := map[string]int64{"cold": 4000, "template": 3000, "ready": 800, "10 at once": 15000, "a checkpoint": 4000, "back to a checkpoint": 4000}
 	eachTier(t, func(s *liveSandbox) {
 		project := os.Getenv("NORIX_SANDBOX_PROJECT")
 		name := fmt.Sprint("l", time.Now().UnixNano())
@@ -85,6 +85,25 @@ func TestLiveSandboxLatency(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 		}
 		measure("template", name, func() {})
+
+		// In one that has something to do, with its programs where the isolation can.
+		works := &liveSandbox{T: s.T, url: s.url, token: s.token, tier: s.tier}
+		works.create(object{"memoryMb": 128, "diskMb": 256, "template": name})
+		works.sh("head -c 20000000 /dev/urandom >/root/data")
+		var saved, back []time.Duration
+		for range 15 {
+			started := time.Now()
+			works.do("CreateSandboxCheckpoint", object{"keep": 3})
+			saved = append(saved, time.Since(started))
+			started = time.Now()
+			works.do("RestoreSandboxCheckpoint", object{})
+			works.sh("true")
+			back = append(back, time.Since(started))
+			time.Sleep(time.Second)
+		}
+		say("a checkpoint", saved)
+		say("back to a checkpoint", back)
+		works.call("DestroySandbox", object{})
 
 		pool := func(size int) {
 			s.do("SetSandboxPool", object{"pool": with(object{"template": name, "size": size})})

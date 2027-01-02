@@ -182,6 +182,14 @@ cli cp "$WORK/big" cli:/root/there/
 cli files --id cli /root/there | grep -q ' 9000000  /root/there/big$' || fail "files: $(cli files --id cli /root/there)"
 cli cp cli:/root/there/big "$WORK/back"
 cmp "$WORK/big" "$WORK/back" || fail "the file came back different"
+# It goes back to where it was (#487).
+cli create --project "$NORIX_SANDBOX_PROJECT" --name back --memory-mb 128 >/dev/null
+cli exec --id back -- sh -c 'echo good >/root/work'
+cli checkpoint create --id back --label before --meta step=1 >/dev/null
+cli exec --id back -- rm /root/work
+cli checkpoint undo --id back >/dev/null
+[[ "$(cli exec --id back -- cat /root/work)" == good && "$(cli checkpoint ls --id back)" == *before* ]] || fail "a checkpoint: $(cli checkpoint ls --id back)"
+cli kill --id back >/dev/null
 # A real terminal for the CLI, of 91 columns.
 printf 'stty size\nexit 4\n' | python3 -c 'import os, pty, sys, fcntl, termios, struct
 pid, fd = pty.fork()
