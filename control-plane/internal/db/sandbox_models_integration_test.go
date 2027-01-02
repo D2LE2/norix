@@ -323,7 +323,7 @@ func TestSandboxModels(t *testing.T) {
 		t.Error("another organization disconnected it")
 	}
 	var plain bool
-	must(pools.admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_models m WHERE convert_from(key_ciphertext, 'LATIN1') LIKE '%the-real%')
+	must(pools.admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_models m WHERE encode(key_ciphertext, 'escape') LIKE '%the-real%')
 		OR EXISTS (SELECT 1 FROM audit_events a WHERE a.organization_id = $1::uuid AND a::text LIKE '%the-real%')`, org).Scan(&plain))
 	if plain {
 		t.Error("the key is in the database")
