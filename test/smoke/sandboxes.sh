@@ -172,10 +172,13 @@ look() { # id name
 new() { rpc SandboxService/CreateSandbox "$(jq -nc --arg p "$NORIX_SANDBOX_PROJECT" --arg n "$1" --arg t "$2" '{projectId:$p, name:$n, template:$t, isolation:"require-microvm", memoryMb:128, diskMb:256}')" | jq -r .sandbox.id; }
 cat /sys/class/dmi/id/sys_vendor
 C=$(new cold blank); look "$C" cold
-rpc SandboxService/DestroySandbox "{\"id\":\"$C\"}" >/dev/null; sleep 5
-T=$(rpc SandboxService/BuildSandboxTemplate "$(jq -nc --arg p "$NORIX_SANDBOX_PROJECT" '{projectId:$p, name:"tick", steps:["true"], egressMode:"deny", isolation:"require-microvm", memoryMb:128, diskMb:256}')" | jq -r .template.id)
-for _ in $(seq 100); do [[ "$(rpc SandboxService/GetSandboxTemplate "{\"id\":\"$T\"}" | jq -r .template.state)" == ready ]] && break; sleep 1; done
-R=$(new again tick); look "$R" restored
+cd /sys/kernel/tracing 2>/dev/null || cd /sys/kernel/debug/tracing
+echo 0 >tracing_on; echo >trace; echo 1 >events/kvm/enable; echo 8192 >buffer_size_kb; echo 1 >tracing_on; sleep 3; echo 0 >tracing_on; echo 0 >events/kvm/enable
+echo "@@@ events in 3 s"; grep -v '^#' trace | awk '{for(i=1;i<=NF;i++) if($i ~ /^kvm_[a-z_]+:$/){print $i; break}}' | sort | uniq -c | sort -rn | head -40
+echo "@@@ exits"; grep -o 'kvm_exit: .*reason [A-Z_]*' trace | awk '{print $NF}' | sort | uniq -c | sort -rn | head
+echo "@@@ msr"; grep -o 'kvm_msr: .*' trace | awk '{print $2,$3}' | sort | uniq -c | sort -rn | head
+echo "@@@ a piece"; grep -v '^#' trace | tail -400 | head -170 | cut -c1-200
+ps -eLo pid,tid,comm,pcpu | grep -i 'vcpu\|cloud-hyp\|vmm' | head; grep . /sys/kernel/debug/kvm/*-*/vcpu0/* 2>/dev/null | head -20
 exit 0
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 (cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
