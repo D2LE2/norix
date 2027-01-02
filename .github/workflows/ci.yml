@@ -129,8 +129,8 @@ jobs:
           -- Migrations through 000024 (000023 desired_agent_version; 000024 env_vars encryption comment).
           DO $$
           BEGIN
-            IF NOT (SELECT version = 90 AND NOT dirty FROM schema_migrations) THEN
-              RAISE EXCEPTION 'expected schema_migrations version=90 dirty=false';
+            IF NOT (SELECT version = 91 AND NOT dirty FROM schema_migrations) THEN
+              RAISE EXCEPTION 'expected schema_migrations version=91 dirty=false';
             END IF;
             -- 000037: team quota max_workloads / max_replicas (#56).
             IF (SELECT count(*) FROM information_schema.columns
@@ -167,6 +167,11 @@ jobs:
             IF (SELECT count(*) FROM pg_class WHERE relname = 'managed_database_operations'
                   AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
               RAISE EXCEPTION 'managed_database_operations must force RLS (#511 / 000047)';
+            END IF;
+            -- 000091: what each app uses (#820).
+            IF (SELECT count(*) FROM pg_class WHERE relname = 'usage_samples'
+                  AND relrowsecurity AND relforcerowsecurity) <> 1 THEN
+              RAISE EXCEPTION 'usage_samples must force RLS (#820 / 000091)';
             END IF;
             -- 000055: invitations (#305).
             IF (SELECT count(*) FROM pg_class WHERE relname = 'organization_invitations'

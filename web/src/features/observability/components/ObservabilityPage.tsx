@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button'
 import '../../../shared/i18n/outside'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { relativeAge } from '../../../shared/lib/format'
+import type { SparkPoint } from '../../../shared/lib/spark'
 import { useRefresh } from '../../../shared/lib/useRefresh'
 import { LayerCard } from '../../../shared/ui/LayerCard'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { UsageChart } from '../../../shared/ui/UsageChart'
 import { getMetricsPage, type MetricsPage, type NodeMetrics, type RecentFailure } from '../services/observability-api'
 import { LogSearch } from './LogSearch'
-import { Spark } from './Spark'
 
 const REFRESH_MS = 15_000
 
@@ -81,6 +82,10 @@ function NodeCard({ node, now }: { node: NodeMetrics; now: number }) {
   const online = node.status !== 'offline' && node.status !== 'pending'
   const total = node.memory_total_mb
   const used = (free: number) => Math.max(0, total - free)
+  const cpu = node.points.map((point) => ({ at: point.at, value: point.cpu }))
+  const memory = node.points.map((point) => ({ at: point.at, value: used(point.memory_free_mb) }))
+  const peak = (points: SparkPoint[]) => points.reduce<SparkPoint | null>((best, point) => (best && best.value > point.value ? best : point), null)
+  const shared = { period: t('usage.period'), from: now - 3600, to: now }
   return (
     <LayerCard
       title={<Link className="hover:underline" to={`/nodes/${node.id}`}>{node.name}</Link>}
@@ -91,22 +96,26 @@ function NodeCard({ node, now }: { node: NodeMetrics; now: number }) {
       {online && !node.points.length ? <p className="text-sm text-fg-dim">{t('metrics.nodeNew')}</p> : null}
       {online || node.points.length ? (
         <>
-          <Spark
+          <UsageChart
+            {...shared}
             label={t('ui.cpu')}
             value={online ? percent(node.cpu) : '—'}
-            points={node.points.map((point) => ({ at: point.at, value: point.cpu }))}
+            points={cpu}
             max={100}
-            now={now}
+            peak={peak(cpu)}
+            cap={percent(100)}
             format={percent}
             color="var(--chart-1)"
           />
           {total > 0 ? (
-            <Spark
+            <UsageChart
+            {...shared}
               label={t('ui.memory')}
               value={online ? t('metrics.memory', { used: gb(used(node.memory_free_mb)), total: gb(total) }) : '—'}
-              points={node.points.map((point) => ({ at: point.at, value: used(point.memory_free_mb) }))}
+              points={memory}
               max={total}
-              now={now}
+              peak={peak(memory)}
+              cap={gb(total)}
               format={gb}
               color="var(--chart-2)"
             />

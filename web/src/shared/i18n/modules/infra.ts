@@ -61,8 +61,6 @@ export const en = {
   'nodes.hostname': 'Name of the server',
   'nodes.size': 'Processor and memory',
   'metrics.subtitle': 'The last hour of each node.',
-  'metrics.chart': '{label} in the last hour. Now: {value}. Highest: {highest}. The arrow keys show each minute.',
-  'metrics.highest': 'highest: {value}',
   'metrics.memory': '{used} of {total}',
   'metrics.nodeOff': 'It is off. Norix has no data from its last hour.',
   'metrics.nodeNew': 'The first data arrives in about a minute.',

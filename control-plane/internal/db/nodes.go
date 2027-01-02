@@ -24,6 +24,7 @@ type NodeCapabilities struct {
 	Hostname         string
 	AgentVersion     string
 	IdleApps         bool   // It can stop an app without visits (#357).
+	AppUsage         bool   // It measures the apps and the databases (#820).
 	Address          string // The IP that the panel sees. Empty keeps the previous one.
 }
 
@@ -388,12 +389,13 @@ func RecordHeartbeat(ctx context.Context, pool *pgxpool.Pool, organizationID, no
 					ELSE desired_agent_version
 				END,
 				address = CASE WHEN $15 = '' THEN address ELSE $15 END,
-				idle_apps = $16
+				idle_apps = $16,
+				app_usage = $17
 			WHERE id = $1::uuid AND organization_id = $2::uuid`,
 			nodeID, organizationID, status,
 			caps.CPUCores, caps.MemoryTotalMB, caps.DockerSocket, caps.ContainerdSocket,
 			int32(caps.KVMLevel), caps.Hostname, caps.AgentVersion,
-			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs, caps.Address, caps.IdleApps,
+			cpuUsage, memoryFreeMB, diskFreeMB, reportedWorkloadIDs, caps.Address, caps.IdleApps, caps.AppUsage,
 		)
 		if execErr != nil {
 			return fmt.Errorf("update heartbeat: %w", execErr)

@@ -42,6 +42,14 @@ const STACK = {
 const resource = (kind: string, id: string, name: string, more: object) => ({ kind, id, name, environment_id: 'e1', source: '', from_git: false, status: 'running', domain: '', address: '', nodes: 'fra-1', changed_at: ago(60), ...more })
 const deployment = (version: number, status: string, more = {}) => ({ id: `v${version}`, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: ago(3000 - version * 60), ...more })
 const point = (i: number) => ({ at: seconds(i - 55), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 })
+const MB = 1048576
+const usage = (memory: number, limit: number, free = 1638) => {
+  const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 31 : 12 + (i % 5) * 2, memory: (memory - 50 + i) * MB }))
+  return {
+    now: { cpu: 19, cpu_node: 'fra-1', memory: memory * MB, memory_limit: limit * MB, memory_node: 'fra-1', node_memory: 4000 * MB }, points,
+    cpu_peak: { at: points[20].at, value: 34 }, memory_peak: { at: points[40].at, value: (memory + 3) * MB }, old_node: null, room: limit ? { node: 'fra-1', free_mb: free } : null,
+  }
+}
 const TEAM = { id: 't1', name: 'Default', slug: 'default', isDefault: true }
 
 const REST: Record<string, unknown> = {
@@ -59,6 +67,8 @@ const REST: Record<string, unknown> = {
     ],
   },
   'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },
+  'apps/a1/usage': usage(236, 256),
+  'databases/d1/usage': usage(310, 0),
   domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
   'domains/dom1': DOMAIN,
   'nodes/n1/resources': { resources: [{ kind: 'app', id: 'a1', project_id: 'p1', name: 'web', status: 'running', replicas: 2, memory_mb: 256, stays: true }] },

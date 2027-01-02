@@ -16,6 +16,8 @@ message NodeCapabilities {
   string agent_version = 7;
   // It can stop an app that nobody visits, and wake it with the next visit (#357). An older agent leaves it on.
   bool idle_apps = 8;
+  // It sends AppUsage (#820). Without it, the panel says that the node needs an update.
+  bool app_usage = 9;
 }
 
 message NodeHeartbeat {
@@ -300,6 +302,21 @@ message HeartbeatRequest {
   int64 disk_free_mb = 9;
   int64 disk_total_mb = 10;
   DiskUse disk_use = 11;
+  // Only when there is a new measure. What is not here has no data, which is not a zero.
+  repeated AppUsage app_usage = 12;
+}
+
+// What a replica of an app, or a managed database, used since the measure before (#820).
+message AppUsage {
+  // One of the two.
+  string replica_id = 1;
+  string database_id = 2;
+  // Of the whole node: 100 is all its processors.
+  double cpu_percent = 3;
+  // As `docker stats`: without the files that the system can forget.
+  int64 memory_bytes = 4;
+  // 0: without a limit.
+  int64 memory_limit_bytes = 5;
 }
 
 // Desired managed DB engine container for a node (#20).

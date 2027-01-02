@@ -214,4 +214,17 @@ eventually 60 says "$web" '.idle.state // "none"' none
 eventually 30 page "$web"
 sleep 70
 runs "$web" || fail "it stopped with the option off"
+
+log "what an app uses is what Docker says, and with more memory the warning goes (#820)"
+deploy hungry '{"EAT_MB":"112"}'
+hungry="$APP"
+usage() { curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/apps/$hungry/usage"; }
+now_is() { usage | jq -e --argjson mb 1048576 ".now | $1"; }
+eventually 90 now_is '.memory_limit == 128 * $mb and .memory >= 0.9 * .memory_limit and .cpu >= 0 and .cpu <= 100 and .memory_node == "one"'
+docker_mb="$(docker stats --no-stream --format '{{.MemUsage}}' "$(docker ps -q --filter "label=norix.workload_id=$hungry")" | awk '{printf "%d", $1}')"
+now_is "(.memory / \$mb - $docker_mb) | fabs < 3" >/dev/null || fail "Docker says $docker_mb MiB, and the panel $(usage)"
+[[ "$(usage | jq '.old_node')" == null && "$(usage | jq '.room.free_mb > 0')" == true ]] || fail "$(usage)"
+rpc WorkloadService/UpdateWorkload "$(rpc WorkloadService/ListWorkloads "{\"projectId\":\"$PROJECT\"}" | jq -c --arg id "$hungry" '{workload: (.workloads[] | select(.id == $id) | .memoryLimitMb = "256")}')" >/dev/null
+rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$hungry\"},\"containerPort\":80}" >/dev/null
+eventually 120 now_is '.memory_limit == 256 * $mb and .memory < 0.9 * .memory_limit'
 log "ok"
