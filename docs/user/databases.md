@@ -27,6 +27,10 @@ The app must be in the **same [environment](./environments-variables.md#environm
 - If the app is on another server, use the address of the server of the database and its port, and set `NORIX_MANAGED_DB_BIND` (see [Network access](#network-access)).
 - To connect from the server itself, use `127.0.0.1` and the port in **Settings**.
 
+## What it uses
+
+Its summary shows the processor and the memory of the last hour, [as the one of an app](projects-workloads.md#what-it-uses). A database has no memory limit of its own: it is compared with the memory of its server.
+
 ## Network access
 
 From outside its environment, a new database only accepts connections from the same machine (`127.0.0.1`), on the port shown in **Settings**. Docker publishes ports past `ufw`, so an open database would be reachable from the internet.

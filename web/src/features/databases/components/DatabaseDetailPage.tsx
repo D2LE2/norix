@@ -18,6 +18,7 @@ import { listNodes } from '../../nodes/services/nodes-api'
 import { databasePhase, databaseState, dbStatus, engineLabel, timeLabel, type DatabasePhase } from '../lib/database-display'
 import { hasData, isLost, liveReplica } from '../lib/replica'
 import { deleteManagedDatabase, getManagedDatabase, revealManagedDatabaseUri } from '../services/databases-api'
+import { UsageSection } from '../../usage/UsageSection'
 import { ConnectApp } from './ConnectApp'
 import { DatabaseBackups } from './DatabaseBackups'
 import { DatabaseReplica, PromoteReplica } from './DatabaseReplica'
@@ -229,6 +230,7 @@ function DatabaseView({ databaseId, section }: { databaseId: string; section: st
               <p className="text-sm text-fg-dim">{t('databases.addressLater')}</p>
             )}
           </LayerCard>
+          <UsageSection path={`/databases/${database.id}/usage`} />
           <LayerCard title={t('databases.backupsTitle')}>
             <p className={`text-sm ${lastBackup?.status === 'failed' ? 'text-err' : 'text-fg-dim'}`}>
               {t(lastBackup?.status === 'failed' ? 'databases.backupFailed' : database.backupSchedule ? 'databases.backupsOn' : 'databases.plan.offText')}{' '}

@@ -19,7 +19,7 @@ const TYPES: Record<ProjectResource['kind'], MessageKey> = {
   job: 'jobs.kind',
 }
 
-function Icon({ resource }: { resource: ProjectResource }) {
+export function ResourceIcon({ resource }: { resource: ProjectResource }) {
   if (resource.kind === 'database') return <Database aria-hidden />
   if (resource.kind === 'compose') return <Layers aria-hidden />
   if (resource.kind === 'job') return <CalendarClock aria-hidden />
@@ -62,7 +62,7 @@ export function ProjectResources({ projectId, resources }: { projectId: string; 
                     <td className="nx-cell-primary">
                       <Link to={resourcePath(projectId, resource)} className="group flex min-w-0 items-center gap-3">
                         <span className="nx-tile border border-[var(--nx-divider)]">
-                          <Icon resource={resource} />
+                          <ResourceIcon resource={resource} />
                         </span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="block group-hover:underline">{resource.name}</span>
@@ -92,7 +92,7 @@ export function ProjectResources({ projectId, resources }: { projectId: string; 
   )
 }
 
-function ResourceState({ resource }: { resource: ProjectResource }) {
+export function ResourceState({ resource }: { resource: ProjectResource }) {
   const { t } = useLocale()
   const state = resource.kind === 'job' ? JOB_STATES[resource.status] : undefined
   return <StatusBadge status={resource.status} tone={state?.tone} label={state ? t(state.label) : undefined} />

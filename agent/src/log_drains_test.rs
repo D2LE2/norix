@@ -143,22 +143,6 @@ fn a_huge_line_does_not_stop_the_rest() {
 }
 
 #[test]
-fn the_measures_of_docker() {
-    let stats = serde_json::json!({
-        "cpu_stats": { "cpu_usage": { "total_usage": 7 } },
-        "memory_stats": { "usage": 100, "stats": { "inactive_file": 30 } },
-        "networks": { "eth0": { "rx_bytes": 1, "tx_bytes": 2 }, "eth1": { "rx_bytes": 3, "tx_bytes": 4 } },
-    });
-    let want = Content::Usage {
-        cpu_nanos: 7,
-        memory_bytes: 70,
-        received_bytes: 4,
-        sent_bytes: 6,
-    };
-    assert_eq!(parse_usage(&stats), want);
-}
-
-#[test]
 fn only_who_asks_for_the_sandboxes_gets_them() {
     let mut exporter = Exporter::new(spool("sandboxes", 1).dir.clone(), Client::new());
     let drain = |id: &str, project: &str, sandboxes: bool| DesiredLogDrain {

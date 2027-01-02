@@ -11,7 +11,7 @@ After you sign in, you land on **Home**. The menu on the left changes with the p
 | **Infrastructure** | **Nodes** | Your servers: connect a node, see what it runs, empty it, update it |
 | | **Backups** | Copies of the database of Norix itself |
 | | **Networks** | What each app can reach on the internet, and the connection between servers |
-| | **Metrics** | The last hour of each node, what failed and a search in the logs |
+| | **Metrics** | What the nodes and the apps used in an hour, a day or 7 days, what failed and a search in the logs |
 | **Organization** | **Team & access** | People, teams, SSO and access tokens |
 | | **Notifications** | Where Norix writes when something fails |
 | **Tools** | **Services** | Ready-made apps: [app templates](./app-templates.md) |
@@ -44,12 +44,20 @@ Programs can read the same list with `GET /api/tasks` and an access token.
 
 ## Metrics
 
-**Metrics** has a card for each node, with its processor and its memory of the last hour. Move the pointer over the line, or use the arrow keys, to read each minute. A gap in the line means that the node did not report.
+Choose **1 hour**, **1 day** or **7 days**. The choice is in the address, so you can send it to another person. The hours are the ones of your browser.
+
+**Metrics** has a card for each node, with its processor and its memory: what it uses now, and the highest value with its moment. Move the pointer over the line, or use the arrow keys, to read each point: a minute, a quarter of an hour or an hour. When the node did not answer, the line has a gap and a sentence says between which hours. A node that is off keeps its line.
+
+- **Apps that use the most memory** has five apps at most, with the highest use of each one. **Little memory** means that it reached 90 % of its limit or more. To see one of them and give it more, open it: [What it uses](projects-workloads.md#what-it-uses).
 
 - **What failed** lists the last deployments, nodes and automatic backups that failed in 7 days.
 - **Search in the logs** looks for a text in every app at the same time. Norix keeps the last lines of each app: see [log retention](ops.md#log-retention).
 
-The panel keeps the samples for two hours. For more time, read `GET /metrics` with Prometheus.
+After an update to this version, the page says since when there is data: Norix did not keep it before.
+
+The panel keeps every sample for two hours, and one summary for each quarter of an hour, with its average and its real highest value, for 7 days. With 10 nodes and 100 apps that is about 25 MB in PostgreSQL. For more time, read `GET /metrics` with Prometheus, or [send the metrics outside](log-drains.md).
+
+From a program: `GET /api/metrics?period=hour`, `day` or `week`.
 
 ## Inside an app
 

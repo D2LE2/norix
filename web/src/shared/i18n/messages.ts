@@ -13,6 +13,9 @@ import { en as access } from './modules/access'
 import { en as settings } from './modules/settings'
 import { en as auth } from './modules/auth'
 import type { en as idle } from './modules/idle'
+import type { en as usage } from './modules/usage'
+import type { en as map } from './modules/map'
+import type { en as requests } from './modules/requests'
 import type { en as outside } from './modules/outside'
 import type { en as sandboxes } from './modules/sandboxes'
 
@@ -423,7 +426,7 @@ const en = {
   ...auth,
 } as const
 
-export type MessageKey = keyof typeof en | keyof typeof idle | keyof typeof outside | keyof typeof sandboxes
+export type MessageKey = keyof typeof en | keyof typeof idle | keyof typeof usage | keyof typeof map | keyof typeof requests | keyof typeof outside | keyof typeof sandboxes
 
 /** English is always there: it is also what a text shows until the other language arrives. */
 export const messages: { en: Partial<Record<MessageKey, string>>; es?: Record<MessageKey, string> } = { en }

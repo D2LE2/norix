@@ -9,28 +9,45 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// MetricRetention is how long the samples of the nodes stay. The page of the metrics shows one hour.
+// MetricRetention is how long the samples of the nodes and of the apps stay. usage_quarters has what was before.
 const MetricRetention = 2 * time.Hour
 
-// MetricPoint is what a node used during one minute.
+// MetricPoint is what a node used during one step of the period: a minute, a quarter of an hour or an hour.
 type MetricPoint struct {
 	At           int64   `json:"at"`
 	CPU          float64 `json:"cpu"`
 	MemoryFreeMB float64 `json:"memory_free_mb"`
 }
 
-// NodeMetrics is a node with its last hour. A minute without samples has no point: the node did not report.
+// NodeMetrics is a node during a period. A step without samples has no point: the node did not report.
 type NodeMetrics struct {
-	ID            string        `json:"id"`
-	Name          string        `json:"name"`
-	Status        string        `json:"status"`
-	CPU           float64       `json:"cpu"`
-	MemoryTotalMB int64         `json:"memory_total_mb"`
-	MemoryFreeMB  int64         `json:"memory_free_mb"`
-	DiskFreeMB    int64         `json:"disk_free_mb"`
-	DiskTotalMB   int64         `json:"disk_total_mb"` // 0: its agent does not say it
-	DiskAlert     string        `json:"disk_alert"`    // low or critical
-	Points        []MetricPoint `json:"points"`
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Status        string  `json:"status"`
+	CPU           float64 `json:"cpu"`
+	MemoryTotalMB int64   `json:"memory_total_mb"`
+	MemoryFreeMB  int64   `json:"memory_free_mb"`
+	DiskFreeMB    int64   `json:"disk_free_mb"`
+	DiskTotalMB   int64   `json:"disk_total_mb"` // 0: its agent does not say it
+	DiskAlert     string  `json:"disk_alert"`    // low or critical
+	// LastSeen is in seconds since 1970. 0: never.
+	LastSeen int64         `json:"last_seen"`
+	Points   []MetricPoint `json:"points"`
+	CPUPeak  *UsagePeak    `json:"cpu_peak"`
+	// MemoryPeak is the memory that it used, in MB.
+	MemoryPeak *UsagePeak `json:"memory_peak"`
+}
+
+// AppMetrics is the highest use of an app during a period. With several replicas, the one that used most.
+type AppMetrics struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	ProjectID   string  `json:"project_id"`
+	Project     string  `json:"project"`
+	Environment string  `json:"environment"`
+	CPU         float64 `json:"cpu"`
+	Memory      int64   `json:"memory"`
+	MemoryLimit int64   `json:"memory_limit"` // the one that it has now; 0: without a limit
 }
 
 // RecentFailure is an alert with the name of what failed. The name is empty when it no longer exists.
@@ -46,12 +63,17 @@ type RecentFailure struct {
 
 // MetricsPage is what the page of the metrics shows.
 type MetricsPage struct {
-	Nodes    []NodeMetrics   `json:"nodes"`
+	Period string `json:"period"`
+	// Step is the time between two points, in seconds.
+	Step  int64         `json:"step"`
+	Nodes []NodeMetrics `json:"nodes"`
+	// Apps has the five that used most memory.
+	Apps     []AppMetrics    `json:"apps"`
 	Failures []RecentFailure `json:"failures"`
 }
 
-func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID string) (MetricsPage, error) {
-	page := MetricsPage{Nodes: []NodeMetrics{}, Failures: []RecentFailure{}}
+func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID string, period MetricsPeriod) (MetricsPage, error) {
+	page := MetricsPage{Period: period.Name, Step: int64(period.step.Seconds()), Nodes: []NodeMetrics{}, Apps: []AppMetrics{}, Failures: []RecentFailure{}}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return page, err
@@ -62,14 +84,15 @@ func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID stri
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, name, status, COALESCE(cpu_usage_percent, 0)::float8, COALESCE(memory_total_mb, 0)::bigint,
-		       COALESCE(memory_free_mb, 0)::bigint, COALESCE(disk_free_mb, 0)::bigint, disk_total_mb, disk_alert
+		       COALESCE(memory_free_mb, 0)::bigint, COALESCE(disk_free_mb, 0)::bigint, disk_total_mb, disk_alert,
+		       COALESCE(EXTRACT(EPOCH FROM last_seen_at), 0)::bigint
 		FROM nodes WHERE organization_id = $1::uuid ORDER BY name, id`, organizationID)
 	if err != nil {
 		return page, fmt.Errorf("list the nodes of the metrics: %w", err)
 	}
 	page.Nodes, err = pgx.AppendRows(page.Nodes, rows, func(row pgx.CollectableRow) (NodeMetrics, error) {
 		node := NodeMetrics{Points: []MetricPoint{}}
-		return node, row.Scan(&node.ID, &node.Name, &node.Status, &node.CPU, &node.MemoryTotalMB, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert)
+		return node, row.Scan(&node.ID, &node.Name, &node.Status, &node.CPU, &node.MemoryTotalMB, &node.MemoryFreeMB, &node.DiskFreeMB, &node.DiskTotalMB, &node.DiskAlert, &node.LastSeen)
 	})
 	if err != nil {
 		return page, fmt.Errorf("read the nodes of the metrics: %w", err)
@@ -79,27 +102,42 @@ func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID stri
 		byID[page.Nodes[i].ID] = &page.Nodes[i]
 	}
 
-	rows, err = tx.Query(ctx, `
-		SELECT node_id::text, EXTRACT(EPOCH FROM date_trunc('minute', ts))::bigint AS at,
-		       AVG(value) FILTER (WHERE name = 'node_cpu_usage_percent') AS cpu,
-		       AVG(value) FILTER (WHERE name = 'node_memory_free_mb') AS memory
-		FROM metric_samples
-		WHERE organization_id = $1::uuid AND node_id IS NOT NULL AND ts > NOW() - INTERVAL '1 hour'
-		  AND name IN ('node_cpu_usage_percent', 'node_memory_free_mb')
-		GROUP BY 1, 2 ORDER BY 2`, organizationID)
+	rows, err = usageSteps(ctx, tx, period, `
+		SELECT resource_id::text, EXTRACT(EPOCH FROM at)::bigint, cpu_avg, memory_avg / 1048576, cpu_max, EXTRACT(EPOCH FROM cpu_max_at)::bigint,
+		       memory_max / 1048576.0, EXTRACT(EPOCH FROM memory_max_at)::bigint
+		FROM steps WHERE kind = 'node' ORDER BY at`)
 	if err != nil {
 		return page, fmt.Errorf("list the samples: %w", err)
 	}
 	var nodeID string
-	var at int64
-	var cpu, memory *float64
-	if _, err := pgx.ForEachRow(rows, []any{&nodeID, &at, &cpu, &memory}, func() error {
-		if node := byID[nodeID]; node != nil && cpu != nil && memory != nil {
-			node.Points = append(node.Points, MetricPoint{At: at, CPU: *cpu, MemoryFreeMB: *memory})
+	var point MetricPoint
+	var used float64
+	var cpu, memory UsagePeak
+	if _, err := pgx.ForEachRow(rows, []any{&nodeID, &point.At, &point.CPU, &used, &cpu.Value, &cpu.At, &memory.Value, &memory.At}, func() error {
+		node := byID[nodeID]
+		if node == nil {
+			return nil
 		}
+		point.MemoryFreeMB = float64(node.MemoryTotalMB) - used
+		node.Points = append(node.Points, point)
+		node.CPUPeak, node.MemoryPeak = higher(node.CPUPeak, cpu), higher(node.MemoryPeak, memory)
 		return nil
 	}); err != nil {
 		return page, fmt.Errorf("read the samples: %w", err)
+	}
+
+	rows, err = usageSteps(ctx, tx, period, `
+		SELECT w.id::text, w.name, p.id::text, p.name, COALESCE(e.name, ''), a.cpu, a.memory, a.memory_limit
+		FROM (SELECT resource_id, MAX(cpu_max) AS cpu, MAX(memory_max) AS memory, (array_agg(memory_limit ORDER BY at DESC))[1] AS memory_limit
+		      FROM steps WHERE kind = 'app' GROUP BY 1) a
+		JOIN workloads w ON w.id = a.resource_id AND w.status <> 'deleting'
+		JOIN projects p ON p.id = w.project_id LEFT JOIN environments e ON e.id = w.environment_id
+		ORDER BY a.memory DESC, w.name LIMIT 5`)
+	if err != nil {
+		return page, fmt.Errorf("list the apps of the metrics: %w", err)
+	}
+	if page.Apps, err = pgx.AppendRows(page.Apps, rows, pgx.RowToStructByPos[AppMetrics]); err != nil {
+		return page, fmt.Errorf("read the apps of the metrics: %w", err)
 	}
 
 	rows, err = tx.Query(ctx, `
@@ -121,4 +159,12 @@ func GetMetricsPage(ctx context.Context, pool *pgxpool.Pool, organizationID stri
 		return page, fmt.Errorf("read what failed: %w", err)
 	}
 	return page, tx.Commit(ctx)
+}
+
+// higher keeps the last one of two that are equal.
+func higher(before *UsagePeak, now UsagePeak) *UsagePeak {
+	if before != nil && before.Value > now.Value {
+		return before
+	}
+	return &now
 }

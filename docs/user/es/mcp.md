@@ -18,13 +18,27 @@ Hasta que conectas el primero, `/mcp` rechaza todo. Un token personal o tu sesi�
 
 Hemos probado Claude Code. Los otros dos siguen su documentación.
 
+## Qué pedirle
+
+Debajo de la lista de asistentes, la misma página tiene preguntas listas para copiar, con los nombres de tus apps. Por ejemplo:
+
+| Para mirar | Para cambiar algo |
+|---|---|
+| ¿Qué app gasta más memoria? | Vuelve a desplegar tienda |
+| ¿Hay algo que no funcione? | Pon tienda en 3 réplicas |
+| ¿Por qué falla tienda? | Vuelve a la versión anterior de tienda |
+| Enséñame los últimos registros de tienda | Apaga tienda cuando nadie la visite |
+| ¿Responden todos mis servidores? | |
+
+Una pregunta que no tiene sentido no sale: por ejemplo, volver atrás si no hay versión anterior. Las de la derecha necesitan un asistente que pueda **Mirar y cambiar**.
+
 ## Qué puede hacer
 
 | Herramienta | Qué hace | Solo mirar |
 |---|---|---|
-| `norix_list` | Apps, apps con Compose y bases de datos, con su estado y su error | Sí |
+| `norix_list` | Apps, apps con Compose y bases de datos, con su estado, su error, y el procesador y la memoria que usa cada una ahora | Sí |
 | `norix_servers` | Los servidores, y si responden | Sí |
-| `norix_status` | El estado de una app | Sí |
+| `norix_status` | El estado de una app, y lo que usa ahora | Sí |
 | `norix_logs` | Las últimas líneas de los logs | Sí |
 | `norix_deploy` | Desplegar una app; una de Git se construye otra vez | No |
 | `norix_create` | Crear una app desde una imagen | No |
