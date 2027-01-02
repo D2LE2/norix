@@ -565,7 +565,8 @@ impl Sandboxes {
         let wanted = &wanted;
         self.vms.keep_copies(wanted);
         let mine = format!("label={COPY_LABEL}={}", self.node_id);
-        let format = "{{.Repository}}:{{.Tag}}";
+        // One whose name is gone, because another copy was made from it, only has its id.
+        let format = "{{if eq .Tag \"<none>\"}}{{.ID}}{{else}}{{.Repository}}:{{.Tag}}{{end}}";
         let there = docker(&["images", "--filter", &mine, "--format", format]).await?;
         let wanted: HashSet<String> = wanted.iter().map(|name| copy_image(name)).collect();
         for image in there.lines().filter(|image| !wanted.contains(*image)) {
