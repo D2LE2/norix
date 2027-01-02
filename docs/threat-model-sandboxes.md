@@ -50,6 +50,8 @@ We trust: the administrators of the organization, who can run what they want on 
 - **Destinations that nobody sees.** Of a sandbox that tries thousands of addresses, only 600 at once and 50 more in a minute are written down. Norix says that it looks like a scan, the lists of the others stay complete, and the rules work the same. Only more than 30 sandboxes of one node that do it together could fill the list of the node.
 - **The quota, with many requests at once.** It is looked at before the sandbox is saved, so several requests of the same organization at the same moment can go a little over it. Who can do that can also change the quota.
 - **What was allowed.** A sandbox can send anything to an address that you opened, and a CDN has many sites in one address. A key for an API does not have to be inside: the node can add it (#435). What is inside can still use it, for the methods and paths that you allowed.
+- **The model of a sandbox (#486).** Who is inside can spend its budget, and cannot read its key: the key is in the memory of the node only while a request is answered. Only the requests whose use can be counted pass. A node says what was used, so who controls a node can lie about its own sandboxes, and has the keys of the models that they use.
+- **A command that waits for a person (#490).** The rule looks at the text that comes through the API, so a program inside can do the same without asking. An address and a key do wait always: they are outside, in the node.
 - **The agent is root on its node** and talks with Docker. Who controls the panel controls the nodes ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **No review by somebody from outside yet** (#476).
 

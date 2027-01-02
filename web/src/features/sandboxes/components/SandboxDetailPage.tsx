@@ -1,7 +1,7 @@
 import '../../../shared/i18n/sandboxes'
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Boxes, FolderOpen, Globe, History, LayoutDashboard, Plug, SquareTerminal } from 'lucide-react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,6 +23,7 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { sessionStore } from '../../auth/services/session'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { sizeLabel } from '../../databases/lib/database-display'
+import { allTokens, short, usedOf, whose } from '../lib/models'
 import { DURATIONS, EXAMPLES, stateOf, templateName, timeLeft } from '../lib/sandbox'
 import { destroySandbox, extendSandbox, getMetrics, getSandbox, listAgents, pauseSandbox, startSandbox, stopSandbox } from '../services/sandboxes-api'
 import { Use } from '../../nodes/components/NodeTable'
@@ -164,6 +165,7 @@ function SandboxView({ id, section }: { id: string; section: string }) {
           <p className="max-w-[70ch] text-fg-dim">{t('sandboxes.weak')}.</p>
         </section>
       ) : null}
+      {sandbox.model ? <ModelNotice sandbox={sandbox} canRaise={canUse} /> : null}
       {canUse && !onNode ? <p className="max-w-[70ch] text-sm text-fg-dim">{t('sandboxes.onlyCommands')}</p> : null}
 
       {shown === 'summary' ? (
@@ -212,8 +214,37 @@ function SandboxView({ id, section }: { id: string; section: string }) {
   )
 }
 
+/** Why its model does not answer (#486). Its work is still there. */
+function ModelNotice({ sandbox, canRaise }: { sandbox: Sandbox; canRaise: boolean }) {
+  const { t, locale } = useLocale()
+  const { model } = sandbox
+  if (!model || (model.name && !model.usedUp)) return null
+  if (!model.usedUp) {
+    return (
+      <section role="status" className="rounded-2xl border border-[var(--nx-card-border)] bg-well px-(--nx-pad) py-4 text-sm">
+        <h2 className="mb-1 text-base font-[650] text-warn-text">{t('models.goneTitle')}</h2>
+        <p className="max-w-[70ch] text-fg-dim">{t('models.goneHint')}</p>
+      </section>
+    )
+  }
+  const page = `/sandboxes/models/${model.id}`
+  const when = new Date(Number(model.usedUp.resetsAt) * 1000).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  return (
+    <section role="status" className="flex flex-col items-start gap-4 rounded-2xl bg-err-wash px-(--nx-pad) py-4 text-sm">
+      <div>
+        <h2 className="mb-1 text-base font-[650]">{t('models.stoppedTitle')}</h2>
+        <p className="max-w-[70ch] text-fg-dim">{whose(t, model.usedUp, () => t('models.thisProject'))}: {usedOf(t, locale, model.usedUp)}. {t('models.stoppedHint', { when })}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {canRaise ? <Button asChild size="sm"><Link to={page} state={{ raise: model.usedUp.id }}>{t('models.raise')}</Link></Button> : null}
+        <Button asChild size="sm" variant="outline"><Link to={page}>{t('models.seeSpent')}</Link></Button>
+      </div>
+    </section>
+  )
+}
+
 function Summary({ sandbox, contains, isolation, left, commands }: { sandbox: Sandbox; contains: string; isolation: string; left: string; commands: boolean }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const allow = sandbox.egressAllow.length
   const idle = `sandboxes.idle.${sandbox.idleTimeoutSeconds}` as MessageKey
   const facts = [
@@ -223,6 +254,7 @@ function Summary({ sandbox, contains, isolation, left, commands }: { sandbox: Sa
     [t('sandboxes.cpus'), String(sandbox.cpu)],
     ...(sandbox.diskMb ? [[t('sandboxes.disk'), sizeLabel(sandbox.diskMb * 1024 * 1024)]] : []),
     [t('sandboxes.internet'), sandbox.egressMode === 'open' ? t('sandboxes.net.all') : allow === 1 ? t('sandboxes.addresses1') : allow ? t('sandboxes.addresses', { n: allow }) : t('sandboxes.net.none')],
+    ...(sandbox.model ? [[t('models.model'), sandbox.model.name || t('models.gone')], [t('models.month'), t('models.tokens', { n: short(locale, allTokens(sandbox.model.month)) })]] : []),
     ...(sandbox.secretNames.length ? [[t('sandboxes.secretNames'), sandbox.secretNames.join(', ')]] : []),
     ...(sandbox.volumes.length ? [[t('sandboxes.volume'), sandbox.volumes.map((mount) => t('sandboxes.volumeIn', { name: mount.volume, path: mount.path })).join(', ')]] : []),
     [t(sandbox.idleAction === 'pause' ? 'sandboxes.idlePauses' : 'sandboxes.idleAfter'), [0, 900, 3600].includes(sandbox.idleTimeoutSeconds) ? t(idle) : `${Math.round(sandbox.idleTimeoutSeconds / 60)} min`],

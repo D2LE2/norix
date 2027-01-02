@@ -619,6 +619,62 @@ message IdentityToken {
   int64 expires_at = 3;
 }
 
+// A sandbox wants something that waits for a person (#490). It answers when somebody does, or after 20 seconds.
+message AskSandboxHoldRequest {
+  string sandbox_id = 1;
+  // address or credential.
+  string kind = 2;
+  string what = 3;
+  string detail = 4;
+}
+
+message AskSandboxHoldResponse {
+  // none (nobody has to say anything), pending (ask again), approved, denied or expired.
+  string state = 1;
+}
+
+// A sandbox asks its model for something (#486). Nothing goes to the provider until the panel says yes.
+message StartModelCallRequest {
+  string sandbox_id = 1;
+  string method = 2;
+  // Without its query.
+  string path = 3;
+  // The name of the model that the request has.
+  string model = 4;
+  int64 request_bytes = 5;
+  // The most that the answer can have, in tokens. 0: the request does not say it.
+  int64 max_output = 6;
+}
+
+message StartModelCallResponse {
+  // 200: go on. Else, the status for the sandbox, with its reason.
+  int32 status = 1;
+  string message = 2;
+  // For programs, such as insufficient_quota. Not "code": with a message, the agent reads that as an error.
+  string reason = 3;
+  // After how many seconds it makes sense to ask again. 0: it does not.
+  int32 retry_seconds = 4;
+  // Empty: nothing to count.
+  string call_id = 5;
+  string url = 6;
+  string header = 7;
+  // The key. Only for this call, and only in the memory of the agent.
+  string value = 8;
+}
+
+message EndModelCallRequest {
+  string call_id = 1;
+  // The status of the provider. 0: the request went out, and nobody knows what happened with it.
+  int32 status = 2;
+  // The provider said what it used. Without it, the numbers are an estimate of the agent, or 0.
+  bool known = 3;
+  int64 input = 4;
+  int64 cached = 5;
+  int64 output = 6;
+}
+
+message EndModelCallResponse {}
+
 message LogDrainPlanRequest {}
 
 // The drains that want something of what this node runs. It has their keys: only for the agent.
@@ -1091,6 +1147,9 @@ service AgentService {
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
   rpc IdentityTokens(IdentityTokensRequest) returns (IdentityTokensResponse);
+  rpc AskSandboxHold(AskSandboxHoldRequest) returns (AskSandboxHoldResponse);
+  rpc StartModelCall(StartModelCallRequest) returns (StartModelCallResponse);
+  rpc EndModelCall(EndModelCallRequest) returns (EndModelCallResponse);
   rpc LogDrainPlan(LogDrainPlanRequest) returns (LogDrainPlanResponse);
   rpc ReportLogDrains(ReportLogDrainsRequest) returns (ReportLogDrainsResponse);
   rpc ReportImageCleanup(ReportImageCleanupRequest) returns (ReportImageCleanupResponse);

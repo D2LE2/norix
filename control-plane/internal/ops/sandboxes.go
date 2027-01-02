@@ -43,6 +43,9 @@ func startSandboxGC(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger
 				if _, err := db.FillSandboxPools(ctx, pool, orgID, sandboxhub.Default.Nodes()); err != nil {
 					logger.Warn("the sandboxes that are kept ready", "org", orgID, "error", err)
 				}
+				if err := db.ForgetLostModelCalls(ctx, pool, orgID); err != nil {
+					logger.Warn("requests to models that did not end", "org", orgID, "error", err)
+				}
 				if tick%120 == 0 { // Each hour.
 					if err := db.ForgetOldSandboxActivity(ctx, pool, orgID); err != nil {
 						logger.Warn("old activity of sandboxes", "org", orgID, "error", err)

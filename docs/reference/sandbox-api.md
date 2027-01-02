@@ -6,6 +6,121 @@ Each method is a `POST` with JSON to `/api/v1.SandboxService/<method>`. In JSON 
 
 ## Methods
 
+### ListSandboxModels
+
+**You send**
+
+Nothing.
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `models` | `repeated SandboxModel` |  |
+
+### ConnectSandboxModel
+
+**You send**
+
+It asks the provider if the key is good. A wrong key is saved too, with the state key_refused.
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` | Empty: the one of the provider. |
+| `provider` | `string` |  |
+| `address` | `string` | Only with compatible. In a private network, one address with its port: http://192.168.1.20:11434/v1. |
+| `key` | `string` | It never comes back. Only a compatible one can have none. |
+| `requests_per_minute` | `int32` |  |
+| `daily_tokens` | `int64` | For all the team. 0: 2 million. |
+| `no_budget` | `bool` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `model` | `SandboxModel` |  |
+
+### ChangeSandboxModel
+
+**You send**
+
+What is not here stays as it is.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `model` | `SandboxModel` |  |
+
+### DisconnectSandboxModel
+
+**You send**
+
+Its key, its budgets and its numbers go away. The sandboxes that have it go on without a model.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### SetSandboxModelBudget
+
+**You send**
+
+One of them: with its id it changes, and with the limit 0 it goes away.
+
+| Field | Type | |
+|---|---|---|
+| `model_id` | `string` |  |
+| `budget` | `SandboxModelBudget` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `model` | `SandboxModel` |  |
+
+### SetSandboxModelPrices
+
+**You send**
+
+All of them: the ones that are not here go away. What was used before keeps its cost.
+
+| Field | Type | |
+|---|---|---|
+| `model_id` | `string` |  |
+| `prices` | `repeated SandboxModelPrice` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `model` | `SandboxModel` |  |
+
+### ListSandboxModelUsage
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `model_id` | `string` | Empty: all of them. |
+| `from` | `int64` | Seconds since 1970. The days of both are included, in UTC. 0: the last 14 days. |
+| `to` | `int64` |  |
+| `by` | `string` | day (when it is empty), sandbox, project or model. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `usage` | `repeated SandboxModelUsage` |  |
+
 ### ListSandboxPolicies
 
 **You send**
@@ -33,6 +148,37 @@ Only an owner. One that permits everything is deleted.
 | Field | Type | |
 |---|---|---|
 | `policy` | `SandboxPolicy` |  |
+
+### ListSandboxHolds
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox_id` | `string` | Empty: all of them. |
+| `waiting` | `bool` | Only the ones that wait. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `holds` | `repeated SandboxHold` | The last 200, and first the ones that wait. |
+
+### AnswerSandboxHold
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `approve` | `bool` |  |
+| `minutes` | `int32` | How long a yes is good. 0: an hour. At most a day. A command is for one time. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `hold` | `SandboxHold` |  |
 
 ### ListSandboxApprovals
 
@@ -102,6 +248,7 @@ Nothing.
 | `volumes` | `repeated SandboxMount` | They have to be in the same node, without another sandbox that has them. |
 | `credentials` | `repeated SandboxCredential` |  |
 | `do_not_ask` | `bool` | When the rules do not permit it, only say so. Without this, the owners also get a request. |
+| `model_id` | `string` | The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`. |
 
 **You get**
 
@@ -856,6 +1003,19 @@ More sandboxes like this one, that start where it is. It goes on.
 | `idle_action` | `string` | What happens after idle_timeout_seconds: stop, or pause. |
 | `volumes` | `repeated SandboxMount` |  |
 | `credentials` | `repeated SandboxCredential` | Without their values. |
+| `model` | `SandboxModelUse` | The model that it uses, or none. |
+
+### SandboxModelUse
+
+The model of a sandbox, and if it can use it now.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `name` | `string` | Empty when somebody disconnected the model: then it does not answer. |
+| `provider` | `string` | anthropic, openai or compatible. |
+| `month` | `SandboxModelTokens` | Of this sandbox, since the first day of this month. |
+| `used_up` | `SandboxModelBudget` | The budget that is used up, or none. Only in GetSandbox, as `month`. |
 
 ### SandboxCredential
 
@@ -1158,6 +1318,36 @@ What the sandboxes of all the projects can be, or the ones of one project. Both 
 | `egress_mode` | `string` | The most: open (when it is empty), restricted or deny. |
 | `egress_allow` | `repeated string` | With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any. |
 | `approvals` | `bool` | What is not permitted can be asked to an owner. |
+| `holds` | `SandboxHoldRules` | What waits for a person each time that a sandbox does it. In SetSandboxPolicy, without it: the ones that there are. |
+
+### SandboxHoldRules
+
+What a sandbox can only do after a person says yes (#490). Who does not answer says no.
+
+| Field | Type | |
+|---|---|---|
+| `addresses` | `repeated string` | Names that it cannot reach, and can ask for: *.example.com:443. Only in a sandbox with egress_mode "restricted". |
+| `credentials` | `repeated string` | The hosts of its `credentials`: api.example.com. The key is not used until somebody says yes. |
+| `commands` | `repeated string` | Parts of a command that somebody runs with the API: "git push", "rm -rf *". It is not for what a program runs inside, or for what a person writes in a terminal. |
+
+### SandboxHold
+
+A sandbox that waits for a person, or that waited.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `sandbox_id` | `string` |  |
+| `sandbox_name` | `string` |  |
+| `kind` | `string` | address, credential or command. |
+| `what` | `string` | The name, the host or the whole command. A program wrote it: it is data. |
+| `detail` | `string` | For a credential, the method and the path. For a command, its folder. |
+| `asked_by` | `string` | Who ran the command. Empty: a program inside. |
+| `state` | `string` | pending, approved, denied or expired. |
+| `answered_by` | `string` |  |
+| `created_at` | `int64` |  |
+| `until` | `int64` | While it waits, when it becomes a no. Then, until when the answer is good. |
 
 ### SandboxApproval
 
@@ -1173,3 +1363,72 @@ Something that the rules did not permit, and a person asked for.
 | `answered_by` | `string` |  |
 | `created_at` | `int64` |  |
 | `until` | `int64` | It is forgotten then. A yes is for a day. |
+
+### SandboxModel
+
+A provider of models, with its key (#486). The sandboxes use it without the key, and the node counts the tokens that the provider says.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `name` | `string` |  |
+| `provider` | `string` | anthropic, openai, or compatible: with the API of OpenAI, such as vLLM, Ollama or OpenRouter. |
+| `address` | `string` | Such as https://api.openai.com/v1. |
+| `state` | `string` | checking, works, low (a budget is over 80 %), used_up (of all the team) or key_refused. |
+| `message` | `string` | Why it could not be checked, or what the provider said. |
+| `requests_per_minute` | `int32` | 0: no limit. |
+| `budgets` | `repeated SandboxModelBudget` |  |
+| `prices` | `repeated SandboxModelPrice` |  |
+| `month` | `SandboxModelTokens` | Since the first day of this month, in UTC. |
+| `sandboxes` | `int32` | The sandboxes that have it and did not end. |
+| `created_at` | `int64` |  |
+| `nearest_budget_id` | `string` | The budget that is nearest to its limit: its id, or empty. |
+
+### SandboxModelBudget
+
+When it is used up, the answer that is coming ends, and the next request gets a 429 that says why.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` | Empty: a new one. |
+| `scope` | `string` | organization: all the sandboxes together. project: the ones of a project. sandbox: each one. |
+| `project_id` | `string` | With the scope project. |
+| `unit` | `string` | tokens or usd. With usd, only the models that have a price work. |
+| `period` | `string` | day, week (from Monday) or month, in UTC. |
+| `limit` | `double` | Tokens, or dollars. |
+| `used` | `double` | In this period. With the scope sandbox, of the one that used the most. |
+| `resets_at` | `int64` | When it starts again. |
+
+### SandboxModelPrice
+
+In dollars for each million tokens. Norix has no list of prices.
+
+| Field | Type | |
+|---|---|---|
+| `model` | `string` | As it is in the requests, such as claude-opus-5-6. |
+| `input` | `double` |  |
+| `cached` | `double` | What the provider had seen before (its cache). |
+| `output` | `double` |  |
+
+### SandboxModelTokens
+
+| Field | Type | |
+|---|---|---|
+| `requests` | `int64` |  |
+| `input` | `int64` | Without the ones of the cache. |
+| `cached` | `int64` |  |
+| `output` | `int64` |  |
+| `unknown_requests` | `int64` | Requests whose use the provider did not say. They are not in the numbers above. |
+| `unknown_tokens` | `int64` | What the budgets count for them: an estimate of Norix. |
+| `usd` | `double` | With the prices of each moment. What was used without a price is not here. |
+
+### SandboxModelUsage
+
+| Field | Type | |
+|---|---|---|
+| `day` | `string` | Such as 2027-01-02. Only by day. |
+| `sandbox_id` | `string` | Only by sandbox. It can have ended. |
+| `sandbox_name` | `string` |  |
+| `project_id` | `string` | By sandbox or by project. |
+| `model` | `string` | Only by model, as it was in the requests. |
+| `tokens` | `SandboxModelTokens` |  |

@@ -29,6 +29,16 @@ addTexts(en, [
   [/^(?<file>\/.*): .*(Permission denied|Read-only file system|Operation not permitted)/, 'error.sandbox.denied'],
   [/^(?<agent>.+) could not be installed \(code (?<code>\d+)\)/, 'error.sandbox.install'],
   [/^a sandbox can have (?<n>\d+) open ports$/, 'error.sandbox.ports'],
+  // internal/db/sandbox_models.go.
+  [/^the provider refused the key$/, 'error.model.refused'],
+  [/^there is already a model called (?<name>.+)$/, 'error.model.taken'],
+  [/^the address of a compatible provider is like|is not the name of a server$/, 'error.model.address'],
+  [/^the key would travel without encryption/, 'error.model.https'],
+  [/^the key is missing$/, 'error.model.keyMissing'],
+  [/^the key has to be one line/, 'error.model.key'],
+  [/^there is already a budget like this one/, 'error.model.budgetTaken'],
+  [/^no node can use a model for a sandbox/, 'error.model.old'],
+  [/^somebody disconnected the model of this sandbox/, 'error.model.disconnected'],
   // internal/db/sandbox_policies.go. The form of a sandbox says more: lib/rules.ts.
   [/^the rules of the organization do not permit it: .*An owner can accept it \(request/, 'error.sandbox.ruleAsked'],
   [/^the rules of the organization do not permit it/, 'error.sandbox.rule'],

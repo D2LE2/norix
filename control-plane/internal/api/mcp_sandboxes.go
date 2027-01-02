@@ -2,7 +2,9 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +24,7 @@ func sandboxTools() map[string]assistantTool {
 	}
 	return map[string]assistantTool{
 		"norix_sandboxes": {about: "List the sandboxes: temporary computers to run code apart from the apps.", run: assistantCall.sandboxes},
+		"norix_models":    {about: "List the AI models that a sandbox can use without having their key, with what they used this month and their budgets.", run: assistantCall.models},
 		"norix_sandbox_create": {
 			about: "Create a temporary computer to run code. It has no internet unless allow says what it can reach. It is deleted alone when its time ends.",
 			fields: map[string]any{
@@ -30,6 +33,7 @@ func sandboxTools() map[string]assistantTool {
 				"template": map[string]any{"type": "string", "enum": []string{"blank", "python", "node", "go"}, "description": "What it starts with"},
 				"minutes":  number("How long it lives, 60 if it is not given", 1, 7*24*60),
 				"allow":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What it can reach, such as pypi.org:443. Ask the person before you add one"},
+				"model":    text("One of norix_models, by its name, if the programs of the sandbox need an AI model"),
 			},
 			needs: []string{"name"}, changes: true, run: assistantCall.createSandbox,
 		},
@@ -78,6 +82,25 @@ func sandboxForAssistant(item db.Sandbox) map[string]any {
 	}
 }
 
+func (call assistantCall) models(assistantArgs) (any, error) {
+	all, err := db.ListSandboxModels(call.ctx, call.appPool, call.identity.OrganizationID)
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	list := []map[string]any{}
+	for _, m := range all {
+		budgets := []string{}
+		for _, b := range m.Budgets {
+			budgets = append(budgets, fmt.Sprintf("%.6g used of %s", b.Used, b.What()))
+		}
+		list = append(list, map[string]any{
+			"name": m.Name, "provider": m.Provider, "state": modelToProto(m).State, "budgets": budgets, "sandboxes": m.Sandboxes,
+			"thisMonth": map[string]any{"requests": m.Month.Requests, "sent": m.Month.Input, "repeated": m.Month.Cached, "received": m.Month.Output, "dollars": m.Month.USD, "requestsNotKnown": m.Month.UnknownRequests},
+		})
+	}
+	return map[string]any{"models": list}, nil
+}
+
 // assistantError hides what is only for the log.
 func assistantError(err error) error {
 	err = sandboxError("sandbox for an assistant", err)
@@ -110,9 +133,21 @@ func (call assistantCall) createSandbox(args assistantArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	model := ""
+	if args.Model != "" {
+		all, err := db.ListSandboxModels(call.ctx, call.appPool, call.identity.OrganizationID)
+		if err != nil {
+			return nil, assistantError(err)
+		}
+		at := slices.IndexFunc(all, func(m db.SandboxModel) bool { return m.ID == args.Model || strings.EqualFold(m.Name, args.Model) })
+		if at < 0 {
+			return nil, assistantError(db.SandboxProblemf(db.SandboxNotFound, "there is no model called %q: use norix_models to see them", args.Model))
+		}
+		model = all[at].ID
+	}
 	var made struct{ Sandbox struct{ ID string } }
 	if err := call.rpc("SandboxService/CreateSandbox", map[string]any{
-		"projectId": project, "name": args.Name, "template": args.Template, "ttlSeconds": args.Minutes * 60, "egressAllow": args.Allow,
+		"projectId": project, "name": args.Name, "template": args.Template, "ttlSeconds": args.Minutes * 60, "egressAllow": args.Allow, "modelId": model,
 	}, &made); err != nil {
 		return nil, err
 	}
@@ -123,6 +158,13 @@ func (call assistantCall) createSandbox(args assistantArgs) (any, error) {
 func (call assistantCall) runInSandbox(args assistantArgs) (any, error) {
 	if args.Seconds < 1 || args.Seconds > 600 {
 		args.Seconds = 60
+	}
+	item, err := call.sandbox(args)
+	if err == nil {
+		err = holdCommand(call.ctx, call.appPool, call.identity, item, []string{args.Command}, "")
+	}
+	if err != nil {
+		return nil, assistantError(err)
 	}
 	outcome, stdout, stderr, err := call.program(args, sandboxOperation{Op: "exec", Logged: true, Command: []string{"/bin/sh", "-c", args.Command}, TimeoutSeconds: args.Seconds})
 	if err != nil {

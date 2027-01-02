@@ -62,6 +62,14 @@ const (
 	// AgentServiceIdentityTokensProcedure is the procedure name of the AgentService's IdentityTokens
 	// RPC.
 	AgentServiceIdentityTokensProcedure = "/v1.AgentService/IdentityTokens"
+	// AgentServiceAskSandboxHoldProcedure is the procedure name of the AgentService's AskSandboxHold
+	// RPC.
+	AgentServiceAskSandboxHoldProcedure = "/v1.AgentService/AskSandboxHold"
+	// AgentServiceStartModelCallProcedure is the procedure name of the AgentService's StartModelCall
+	// RPC.
+	AgentServiceStartModelCallProcedure = "/v1.AgentService/StartModelCall"
+	// AgentServiceEndModelCallProcedure is the procedure name of the AgentService's EndModelCall RPC.
+	AgentServiceEndModelCallProcedure = "/v1.AgentService/EndModelCall"
 	// AgentServiceLogDrainPlanProcedure is the procedure name of the AgentService's LogDrainPlan RPC.
 	AgentServiceLogDrainPlanProcedure = "/v1.AgentService/LogDrainPlan"
 	// AgentServiceReportLogDrainsProcedure is the procedure name of the AgentService's ReportLogDrains
@@ -240,6 +248,27 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("IdentityTokens"),
 			Procedure:  AgentServiceIdentityTokensProcedure,
+		}
+	})
+	agentServiceAskSandboxHoldSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("AskSandboxHold"),
+			Procedure:  AgentServiceAskSandboxHoldProcedure,
+		}
+	})
+	agentServiceStartModelCallSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("StartModelCall"),
+			Procedure:  AgentServiceStartModelCallProcedure,
+		}
+	})
+	agentServiceEndModelCallSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("EndModelCall"),
+			Procedure:  AgentServiceEndModelCallProcedure,
 		}
 	})
 	agentServiceLogDrainPlanSpec = sync.OnceValue(func() connect.Spec {
@@ -431,6 +460,9 @@ type AgentServiceClient interface {
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
+	AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error)
+	StartModelCall(context.Context, *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error)
+	EndModelCall(context.Context, *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error)
 	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
@@ -521,6 +553,9 @@ type AgentServiceHandler interface {
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
+	AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error)
+	StartModelCall(context.Context, *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error)
+	EndModelCall(context.Context, *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error)
 	LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error)
 	ReportLogDrains(context.Context, *v1.ReportLogDrainsRequest) (*v1.ReportLogDrainsResponse, error)
 	ReportImageCleanup(context.Context, *v1.ReportImageCleanupRequest) (*v1.ReportImageCleanupResponse, error)
@@ -569,6 +604,9 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceReportJobRunSpec(), Handler: adapter.reportJobRun},
 		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
 		connect.Method{Spec: agentServiceIdentityTokensSpec(), Handler: adapter.identityTokens},
+		connect.Method{Spec: agentServiceAskSandboxHoldSpec(), Handler: adapter.askSandboxHold},
+		connect.Method{Spec: agentServiceStartModelCallSpec(), Handler: adapter.startModelCall},
+		connect.Method{Spec: agentServiceEndModelCallSpec(), Handler: adapter.endModelCall},
 		connect.Method{Spec: agentServiceLogDrainPlanSpec(), Handler: adapter.logDrainPlan},
 		connect.Method{Spec: agentServiceReportLogDrainsSpec(), Handler: adapter.reportLogDrains},
 		connect.Method{Spec: agentServiceReportImageCleanupSpec(), Handler: adapter.reportImageCleanup},
@@ -686,6 +724,18 @@ func (UnimplementedAgentServiceHandler) ImagesToKeep(context.Context, *v1.Images
 
 func (UnimplementedAgentServiceHandler) IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.IdentityTokens is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.AskSandboxHold is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) StartModelCall(context.Context, *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.StartModelCall is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) EndModelCall(context.Context, *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.EndModelCall is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) LogDrainPlan(context.Context, *v1.LogDrainPlanRequest) (*v1.LogDrainPlanResponse, error) {
@@ -911,6 +961,30 @@ func (c *agentServiceClient) ImagesToKeep(ctx context.Context, req *v1.ImagesToK
 func (c *agentServiceClient) IdentityTokens(ctx context.Context, req *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
 	var res v1.IdentityTokensResponse
 	if err := c.client.CallUnary(ctx, agentServiceIdentityTokensSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) AskSandboxHold(ctx context.Context, req *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error) {
+	var res v1.AskSandboxHoldResponse
+	if err := c.client.CallUnary(ctx, agentServiceAskSandboxHoldSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) StartModelCall(ctx context.Context, req *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error) {
+	var res v1.StartModelCallResponse
+	if err := c.client.CallUnary(ctx, agentServiceStartModelCallSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) EndModelCall(ctx context.Context, req *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error) {
+	var res v1.EndModelCallResponse
+	if err := c.client.CallUnary(ctx, agentServiceEndModelCallSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1296,6 +1370,42 @@ func (h agentServiceHandler) identityTokens(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.IdentityTokens(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) askSandboxHold(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskSandboxHoldRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AskSandboxHold(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) startModelCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartModelCallRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartModelCall(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) endModelCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EndModelCallRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndModelCall(ctx, &req)
 	if err != nil {
 		return err
 	}

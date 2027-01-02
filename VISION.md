@@ -96,6 +96,8 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Wasm (Wasmtime) | Experimental | A process that stops starts again, tested in CI with a real Wasmtime (#341). A function can reach the network of its server |
 | Apps in a micro-VM (Cloud Hypervisor, Firecracker) | Experimental | The guest runs the program of the image (#342), without the variables of the app and with a network that you connect by hand |
 | SDK of E2B with Norix | Experimental, off by default | [A part of its protocol](docs/user/e2b-compat.md), with `NORIX_E2B=1`. In CI with the published packages |
+| Models for the sandboxes | Beta | The sandboxes use a model without having its key, with the tokens counted and budgets in tokens or dollars (#486). In the panel, the CLI and the API. In CI with a provider of test, not with a real one |
+| Ask a person before | Beta | A sandbox waits for a yes before it reaches a new site, uses a key or runs a command of the API (#490). In the CLI and the API; its page comes later |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
 

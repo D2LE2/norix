@@ -25,6 +25,7 @@ type SandboxPolicy struct {
 	EgressMode  string
 	EgressAllow []string
 	Approvals   bool
+	Holds       *HoldRules // In a change, nil keeps the ones that there are.
 }
 
 // SandboxAsk is what somebody wants.
@@ -157,12 +158,13 @@ func (p SandboxPolicy) refuses(ask SandboxAsk) (why []string) {
 }
 
 func sandboxPolicies(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]SandboxPolicy, error) {
-	rows, err := tx.Query(ctx, `SELECT COALESCE(project_id::text, ''), isolation, templates, egress_mode, egress_allow, approvals FROM sandbox_policies `+rest+` ORDER BY project_id NULLS FIRST`, args...)
+	rows, err := tx.Query(ctx, `SELECT COALESCE(project_id::text, ''), isolation, templates, egress_mode, egress_allow, approvals, hold_addresses, hold_credentials, hold_commands FROM sandbox_policies `+rest+` ORDER BY project_id NULLS FIRST`, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (p SandboxPolicy, err error) {
-		return p, row.Scan(&p.ProjectID, &p.Isolation, &p.Templates, &p.EgressMode, &p.EgressAllow, &p.Approvals)
+		p.Holds = &HoldRules{}
+		return p, row.Scan(&p.ProjectID, &p.Isolation, &p.Templates, &p.EgressMode, &p.EgressAllow, &p.Approvals, &p.Holds.Addresses, &p.Holds.Credentials, &p.Holds.Commands)
 	})
 }
 
@@ -194,13 +196,30 @@ func SetSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string, 
 			return p, fmt.Errorf("%w: a template without a name", ErrInvalidSandbox)
 		}
 	}
+	if p.Holds != nil {
+		holds, err := normalizeHolds(*p.Holds)
+		if err != nil {
+			return p, err
+		}
+		p.Holds = &holds
+	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		if p.Holds == nil {
+			p.Holds = &HoldRules{}
+			old, err := sandboxPolicies(ctx, tx, `WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, p.ProjectID)
+			if err != nil {
+				return err
+			}
+			if len(old) > 0 {
+				p.Holds = old[0].Holds
+			}
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sandbox_policies WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, p.ProjectID); err != nil {
 			return err
 		}
-		if p.Isolation != "" || len(p.Templates) > 0 || p.EgressMode != "open" {
-			if _, err := tx.Exec(ctx, `INSERT INTO sandbox_policies (organization_id, project_id, isolation, templates, egress_mode, egress_allow, approvals) VALUES ($1::uuid, NULLIF($2, '')::uuid, $3, $4, $5, $6, $7)`,
-				tenantID, p.ProjectID, p.Isolation, nonNil(p.Templates), p.EgressMode, nonNil(p.EgressAllow), p.Approvals); err != nil {
+		if p.Isolation != "" || len(p.Templates) > 0 || p.EgressMode != "open" || !p.Holds.empty() {
+			if _, err := tx.Exec(ctx, `INSERT INTO sandbox_policies (organization_id, project_id, isolation, templates, egress_mode, egress_allow, approvals, hold_addresses, hold_credentials, hold_commands) VALUES ($1::uuid, NULLIF($2, '')::uuid, $3, $4, $5, $6, $7, $8, $9, $10)`,
+				tenantID, p.ProjectID, p.Isolation, nonNil(p.Templates), p.EgressMode, nonNil(p.EgressAllow), p.Approvals, nonNil(p.Holds.Addresses), nonNil(p.Holds.Credentials), nonNil(p.Holds.Commands)); err != nil {
 				return err
 			}
 		}

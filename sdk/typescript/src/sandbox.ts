@@ -47,6 +47,8 @@ export type SandboxOptions = {
   snapshotId?: string;
   volumes?: Mount[];
   credentials?: Credential[];
+  /** One of ListSandboxModels. Its key never enters the sandbox. */
+  modelId?: string;
   /** What happens after idleTimeoutSeconds: "pause" keeps the programs, and it is only for a micro-VM. */
   idleAction?: "stop" | "pause";
 };

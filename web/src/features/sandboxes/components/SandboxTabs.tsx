@@ -27,6 +27,7 @@ export function SandboxTabs({ subtitle, action, requests, children }: { subtitle
   const tabs: { to: string; label: string; note?: string }[] = [
     { to: '/sandboxes', label: t('sandboxes.tab.use') },
     ...(isAdmin ? [{ to: '/sandboxes/saved', label: t('sandboxes.tab.saved') }] : []),
+    { to: '/sandboxes/models', label: t('sandboxes.tab.models') },
     { to: '/sandboxes/usage', label: t('sandboxes.tab.usage') },
     ...(isOwner ? [{ to: '/sandboxes/rules', label: t('sandboxes.tab.rules'), note: waiting === 1 ? t('rules.requests1') : waiting ? t('rules.requestsN', { n: waiting }) : '' }] : []),
   ]

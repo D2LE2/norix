@@ -27,6 +27,8 @@ const DatabasesPage = lazy(() => import('../features/databases/components/Databa
 const DatabaseDetailPage = lazy(() => import('../features/databases/components/DatabaseDetailPage').then((m) => ({ default: m.DatabaseDetailPage })))
 const SandboxesPage = lazy(() => import('../features/sandboxes/components/SandboxesPage').then((m) => ({ default: m.SandboxesPage })))
 const SavedPage = lazy(() => import('../features/sandboxes/components/SavedPage').then((m) => ({ default: m.SavedPage })))
+const ModelsPage = lazy(() => import('../features/sandboxes/components/ModelsPage').then((m) => ({ default: m.ModelsPage })))
+const ModelPage = lazy(() => import('../features/sandboxes/components/ModelPage').then((m) => ({ default: m.ModelPage })))
 const UsagePage = lazy(() => import('../features/sandboxes/components/UsagePage').then((m) => ({ default: m.UsagePage })))
 const RulesPage = lazy(() => import('../features/sandboxes/components/RulesPage').then((m) => ({ default: m.RulesPage })))
 const TemplatePage = lazy(() => import('../features/sandboxes/components/TemplatePage').then((m) => ({ default: m.TemplatePage })))
@@ -80,6 +82,8 @@ export function AuthenticatedRoutes({
         <Route path="databases/:databaseId/:section?" element={<DatabaseDetailPage />} />
         <Route path="sandboxes" element={<SandboxesPage />} />
         <Route path="sandboxes/saved" element={<SavedPage />} />
+        <Route path="sandboxes/models" element={<ModelsPage />} />
+        <Route path="sandboxes/models/:modelId" element={<ModelPage />} />
         <Route path="sandboxes/usage" element={<UsagePage />} />
         <Route path="sandboxes/rules" element={<RulesPage />} />
         <Route path="sandboxes/templates/:projectId/:name" element={<TemplatePage />} />

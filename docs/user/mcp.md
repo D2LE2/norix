@@ -46,7 +46,8 @@ A question that makes no sense is not there: for example, to go back when there 
 | `norix_scale` | Change the replicas | No |
 | `norix_idle` | Stop an app [when nobody visits it](./idle-apps.md), or leave it always on | No |
 | `norix_sandboxes` | The [sandboxes](./sandboxes.md) and how they are | Yes |
-| `norix_sandbox_create`, `norix_sandbox_delete` | Create a sandbox, without internet unless you allow an address, and delete it | No |
+| `norix_models` | The [models](./sandbox-models.md) that a sandbox can use, what they used this month and their budgets | Yes |
+| `norix_sandbox_create`, `norix_sandbox_delete` | Create a sandbox, without internet unless you allow an address, and delete it. It can have one of those models | No |
 | `norix_sandbox_run` | Run a command in a sandbox | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Read and write its files | No |
 

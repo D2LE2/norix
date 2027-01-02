@@ -52,6 +52,21 @@ message Sandbox {
   repeated SandboxMount volumes = 31;
   // Without their values.
   repeated SandboxCredential credentials = 32;
+  // The model that it uses, or none.
+  SandboxModelUse model = 33;
+}
+
+// The model of a sandbox, and if it can use it now.
+message SandboxModelUse {
+  string id = 1;
+  // Empty when somebody disconnected the model: then it does not answer.
+  string name = 2;
+  // anthropic, openai or compatible.
+  string provider = 3;
+  // Of this sandbox, since the first day of this month.
+  SandboxModelTokens month = 4;
+  // The budget that is used up, or none. Only in GetSandbox, as `month`.
+  SandboxModelBudget used_up = 5;
 }
 
 // A key for an API that the sandbox never has. Its programs ask http://<host>.norix:4180, without a key, and the
@@ -212,6 +227,9 @@ message CreateSandboxRequest {
   repeated SandboxCredential credentials = 19;
   // When the rules do not permit it, only say so. Without this, the owners also get a request.
   bool do_not_ask = 20;
+  // The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or
+  // OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`.
+  string model_id = 21;
 }
 
 message CreateSandboxResponse {
@@ -897,6 +915,64 @@ message SandboxPolicy {
   repeated string egress_allow = 5;
   // What is not permitted can be asked to an owner.
   bool approvals = 6;
+  // What waits for a person each time that a sandbox does it. In SetSandboxPolicy, without it: the ones that there are.
+  SandboxHoldRules holds = 7;
+}
+
+// What a sandbox can only do after a person says yes (#490). Who does not answer says no.
+message SandboxHoldRules {
+  // Names that it cannot reach, and can ask for: *.example.com:443. Only in a sandbox with egress_mode "restricted".
+  repeated string addresses = 1;
+  // The hosts of its `credentials`: api.example.com. The key is not used until somebody says yes.
+  repeated string credentials = 2;
+  // Parts of a command that somebody runs with the API: "git push", "rm -rf *". It is not for what a program runs inside,
+  // or for what a person writes in a terminal.
+  repeated string commands = 3;
+}
+
+// A sandbox that waits for a person, or that waited.
+message SandboxHold {
+  string id = 1;
+  string project_id = 2;
+  string sandbox_id = 3;
+  string sandbox_name = 4;
+  // address, credential or command.
+  string kind = 5;
+  // The name, the host or the whole command. A program wrote it: it is data.
+  string what = 6;
+  // For a credential, the method and the path. For a command, its folder.
+  string detail = 7;
+  // Who ran the command. Empty: a program inside.
+  string asked_by = 8;
+  // pending, approved, denied or expired.
+  string state = 9;
+  string answered_by = 10;
+  int64 created_at = 11;
+  // While it waits, when it becomes a no. Then, until when the answer is good.
+  int64 until = 12;
+}
+
+message ListSandboxHoldsRequest {
+  // Empty: all of them.
+  string sandbox_id = 1;
+  // Only the ones that wait.
+  bool waiting = 2;
+}
+
+message ListSandboxHoldsResponse {
+  // The last 200, and first the ones that wait.
+  repeated SandboxHold holds = 1;
+}
+
+message AnswerSandboxHoldRequest {
+  string id = 1;
+  bool approve = 2;
+  // How long a yes is good. 0: an hour. At most a day. A command is for one time.
+  int32 minutes = 3;
+}
+
+message AnswerSandboxHoldResponse {
+  SandboxHold hold = 1;
 }
 
 message ListSandboxPoliciesRequest {}
@@ -942,9 +1018,181 @@ message AnswerSandboxApprovalRequest {
 
 message AnswerSandboxApprovalResponse {}
 
+// A provider of models, with its key (#486). The sandboxes use it without the key, and the node counts the tokens
+// that the provider says.
+message SandboxModel {
+  string id = 1;
+  string name = 2;
+  // anthropic, openai, or compatible: with the API of OpenAI, such as vLLM, Ollama or OpenRouter.
+  string provider = 3;
+  // Such as https://api.openai.com/v1.
+  string address = 4;
+  // checking, works, low (a budget is over 80 %), used_up (of all the team) or key_refused.
+  string state = 5;
+  // Why it could not be checked, or what the provider said.
+  string message = 6;
+  // 0: no limit.
+  int32 requests_per_minute = 7;
+  repeated SandboxModelBudget budgets = 8;
+  repeated SandboxModelPrice prices = 9;
+  // Since the first day of this month, in UTC.
+  SandboxModelTokens month = 10;
+  // The sandboxes that have it and did not end.
+  int32 sandboxes = 11;
+  int64 created_at = 12;
+  // The budget that is nearest to its limit: its id, or empty.
+  string nearest_budget_id = 13;
+}
+
+// When it is used up, the answer that is coming ends, and the next request gets a 429 that says why.
+message SandboxModelBudget {
+  // Empty: a new one.
+  string id = 1;
+  // organization: all the sandboxes together. project: the ones of a project. sandbox: each one.
+  string scope = 2;
+  // With the scope project.
+  string project_id = 3;
+  // tokens or usd. With usd, only the models that have a price work.
+  string unit = 4;
+  // day, week (from Monday) or month, in UTC.
+  string period = 5;
+  // Tokens, or dollars.
+  double limit = 6;
+  // In this period. With the scope sandbox, of the one that used the most.
+  double used = 7;
+  // When it starts again.
+  int64 resets_at = 8;
+}
+
+// In dollars for each million tokens. Norix has no list of prices.
+message SandboxModelPrice {
+  // As it is in the requests, such as claude-opus-5-6.
+  string model = 1;
+  double input = 2;
+  // What the provider had seen before (its cache).
+  double cached = 3;
+  double output = 4;
+}
+
+message SandboxModelTokens {
+  int64 requests = 1;
+  // Without the ones of the cache.
+  int64 input = 2;
+  int64 cached = 3;
+  int64 output = 4;
+  // Requests whose use the provider did not say. They are not in the numbers above.
+  int64 unknown_requests = 5;
+  // What the budgets count for them: an estimate of Norix.
+  int64 unknown_tokens = 6;
+  // With the prices of each moment. What was used without a price is not here.
+  double usd = 7;
+}
+
+message ListSandboxModelsRequest {}
+
+message ListSandboxModelsResponse {
+  repeated SandboxModel models = 1;
+}
+
+// It asks the provider if the key is good. A wrong key is saved too, with the state key_refused.
+message ConnectSandboxModelRequest {
+  // Empty: the one of the provider.
+  string name = 1;
+  string provider = 2;
+  // Only with compatible. In a private network, one address with its port: http://192.168.1.20:11434/v1.
+  string address = 3;
+  // It never comes back. Only a compatible one can have none.
+  string key = 4;
+  int32 requests_per_minute = 5;
+  // For all the team. 0: 2 million.
+  int64 daily_tokens = 6;
+  bool no_budget = 7;
+}
+
+message ConnectSandboxModelResponse {
+  SandboxModel model = 1;
+}
+
+// What is not here stays as it is.
+message ChangeSandboxModelRequest {
+  string id = 1;
+  optional string name = 2;
+  // With another address the key has to come too.
+  optional string address = 3;
+  optional string key = 4;
+  optional int32 requests_per_minute = 5;
+}
+
+message ChangeSandboxModelResponse {
+  SandboxModel model = 1;
+}
+
+// Its key, its budgets and its numbers go away. The sandboxes that have it go on without a model.
+message DisconnectSandboxModelRequest {
+  string id = 1;
+}
+
+message DisconnectSandboxModelResponse {}
+
+// One of them: with its id it changes, and with the limit 0 it goes away.
+message SetSandboxModelBudgetRequest {
+  string model_id = 1;
+  SandboxModelBudget budget = 2;
+}
+
+message SetSandboxModelBudgetResponse {
+  SandboxModel model = 1;
+}
+
+// All of them: the ones that are not here go away. What was used before keeps its cost.
+message SetSandboxModelPricesRequest {
+  string model_id = 1;
+  repeated SandboxModelPrice prices = 2;
+}
+
+message SetSandboxModelPricesResponse {
+  SandboxModel model = 1;
+}
+
+message ListSandboxModelUsageRequest {
+  // Empty: all of them.
+  string model_id = 1;
+  // Seconds since 1970. The days of both are included, in UTC. 0: the last 14 days.
+  int64 from = 2;
+  int64 to = 3;
+  // day (when it is empty), sandbox, project or model.
+  string by = 4;
+}
+
+message SandboxModelUsage {
+  // Such as 2027-01-02. Only by day.
+  string day = 1;
+  // Only by sandbox. It can have ended.
+  string sandbox_id = 2;
+  string sandbox_name = 3;
+  // By sandbox or by project.
+  string project_id = 4;
+  // Only by model, as it was in the requests.
+  string model = 5;
+  SandboxModelTokens tokens = 6;
+}
+
+message ListSandboxModelUsageResponse {
+  repeated SandboxModelUsage usage = 1;
+}
+
 service SandboxService {
+  rpc ListSandboxModels(ListSandboxModelsRequest) returns (ListSandboxModelsResponse);
+  rpc ConnectSandboxModel(ConnectSandboxModelRequest) returns (ConnectSandboxModelResponse);
+  rpc ChangeSandboxModel(ChangeSandboxModelRequest) returns (ChangeSandboxModelResponse);
+  rpc DisconnectSandboxModel(DisconnectSandboxModelRequest) returns (DisconnectSandboxModelResponse);
+  rpc SetSandboxModelBudget(SetSandboxModelBudgetRequest) returns (SetSandboxModelBudgetResponse);
+  rpc SetSandboxModelPrices(SetSandboxModelPricesRequest) returns (SetSandboxModelPricesResponse);
+  rpc ListSandboxModelUsage(ListSandboxModelUsageRequest) returns (ListSandboxModelUsageResponse);
   rpc ListSandboxPolicies(ListSandboxPoliciesRequest) returns (ListSandboxPoliciesResponse);
   rpc SetSandboxPolicy(SetSandboxPolicyRequest) returns (SetSandboxPolicyResponse);
+  rpc ListSandboxHolds(ListSandboxHoldsRequest) returns (ListSandboxHoldsResponse);
+  rpc AnswerSandboxHold(AnswerSandboxHoldRequest) returns (AnswerSandboxHoldResponse);
   rpc ListSandboxApprovals(ListSandboxApprovalsRequest) returns (ListSandboxApprovalsResponse);
   rpc AnswerSandboxApproval(AnswerSandboxApprovalRequest) returns (AnswerSandboxApprovalResponse);
   rpc ListSandboxes(ListSandboxesRequest) returns (ListSandboxesResponse);

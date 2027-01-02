@@ -64,6 +64,9 @@ pub(crate) struct Wanted {
     pub egress_allow: Vec<String>,
     #[serde(default)]
     pub credentials: Vec<Credential>,
+    pub model: bool,
+    /// Names that wait for a person the first time.
+    pub hold_addresses: Vec<String>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
     /// It has a token of its own (#491).
@@ -392,7 +395,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some()})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.
@@ -603,7 +606,18 @@ impl Sandboxes {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         match self.network().await {
-            Some(network) => drop(network.allow(id, mode, allow, &credentials).await?),
+            Some(network) => drop(
+                network
+                    .allow(
+                        id,
+                        mode,
+                        allow,
+                        &credentials,
+                        item.model,
+                        &item.hold_addresses,
+                    )
+                    .await?,
+            ),
             None if self.vms.exists(id) => {
                 bail!("saved, but the node cannot write its network rules now: it tries again")
             }
@@ -794,6 +808,8 @@ impl Sandboxes {
                         &item.egress_mode,
                         &item.egress_allow,
                         &item.credentials,
+                        item.model,
+                        &item.hold_addresses,
                     )
                     .await;
                 match allowed {
@@ -809,7 +825,7 @@ impl Sandboxes {
             None if attached == Some(NETWORK) => return Ok(""),
             None => {
                 ensure!(
-                    item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
+                    item.credentials.is_empty() && !item.model && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                     "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
                 );
                 Vec::new()
@@ -884,6 +900,8 @@ impl Sandboxes {
                     &item.egress_mode,
                     &item.egress_allow,
                     &item.credentials,
+                    item.model,
+                    &item.hold_addresses,
                 )
                 .await;
             match allowed {
@@ -899,7 +917,7 @@ impl Sandboxes {
             return Ok("");
         } else {
             ensure!(
-                item.credentials.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
+                item.credentials.is_empty() && !item.model && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                 "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
             );
         }

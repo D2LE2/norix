@@ -74,6 +74,8 @@ type SandboxOptions struct {
 	Credentials        []SandboxCredential `json:"credentials,omitempty"`
 	Volumes            []SandboxMount      `json:"volumes,omitempty"`
 	IdentityAudience   string              `json:"identityAudience,omitempty"`
+	// ModelID is one of ListSandboxModels. Its key never enters the sandbox.
+	ModelID string `json:"modelId,omitempty"`
 }
 
 // SandboxMount is a volume, by its name or its id, in a folder.

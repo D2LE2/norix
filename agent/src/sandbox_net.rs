@@ -17,6 +17,7 @@ use tracing::{debug, warn};
 
 use crate::egress::run;
 use crate::sandbox_broker::{self, Credential, PORT};
+use crate::sandbox_panel::{self, Answer};
 use crate::sandbox_watch::{Limits, Reach, Sample, Signal, Watch};
 
 pub(crate) const NETWORK: &str = "norix-sandboxes";
@@ -33,6 +34,8 @@ const SHORTEST: u32 = 300;
 /// Each new address writes the rules of all the sandboxes again.
 const MOST_FOUND: usize = 1024;
 const MOST_QUESTIONS: usize = 16;
+/// Names of one sandbox that wait for a person. The panel has the same limit.
+const MOST_WAITING: usize = 20;
 /// Always closed: this server, the networks around it, and the data of the cloud. The only exception is one
 /// address with its port (`is_exception`). 168.63.129.16 is the one of Azure, in a public range.
 const PRIVATE: &str =
@@ -82,6 +85,12 @@ fn is_exception(to: Ipv4Addr, prefix: u8, port: Option<u16>) -> bool {
     prefix == 32 && port.is_some() && (to.is_private() || a == 100 && (64..128).contains(&b))
 }
 
+/// A model in a private network, as the exceptions of the sandboxes: one address with its port, that is not the panel.
+pub(crate) async fn is_private_place(to: Ipv4Addr, port: u16, panel: &str) -> Result<bool> {
+    let place = Allowed::Range(to, 32, Some(port));
+    Ok(is_exception(to, 32, Some(port)) && !is_panel(&place, panel).await?)
+}
+
 /// Whether an exception is the panel, in the same private network as this node.
 async fn is_panel(item: &Allowed, panel: &str) -> Result<bool> {
     let Allowed::Range(to, prefix, port @ Some(number)) = item else {
@@ -107,6 +116,13 @@ pub(crate) struct Member {
     /// Addresses of the names, with the port, until when.
     found: HashMap<(Ipv4Addr, Option<u16>), Instant>,
     pub(crate) credentials: Vec<Credential>,
+    /// It can ask its model (#486).
+    pub(crate) model: bool,
+    /// Names that it can reach after a person says yes (#490).
+    holds: Vec<Allowed>,
+    /// The ones that wait, with their addresses. Their connections get no answer, so the kernel of the sandbox tries
+    /// again for about two minutes: after a yes, they go on.
+    waiting: HashMap<String, Vec<(Ipv4Addr, Option<u16>)>>,
     /// Its calls with them at the same time.
     pub(crate) calls: Arc<Semaphore>,
     /// Its questions to the DNS at the same time.
@@ -119,24 +135,27 @@ impl Member {
         if self.open {
             return Some(Vec::new());
         }
-        let ports: Vec<Option<u16>> = self
-            .allowed
-            .iter()
-            .filter_map(|item| match item {
-                Allowed::Name(host, below, port) => {
-                    let matches = if *below {
-                        name.strip_suffix(host.as_str())
-                            .is_some_and(|rest| rest.ends_with('.'))
-                    } else {
-                        name == host
-                    };
-                    matches.then_some(*port)
-                }
-                Allowed::Range(..) => None,
-            })
-            .collect();
-        (!ports.is_empty()).then_some(ports)
+        ports_in(&self.allowed, name)
     }
+}
+
+fn ports_in(rules: &[Allowed], name: &str) -> Option<Vec<Option<u16>>> {
+    let ports: Vec<Option<u16>> = rules
+        .iter()
+        .filter_map(|item| match item {
+            Allowed::Name(host, below, port) => {
+                let matches = if *below {
+                    name.strip_suffix(host.as_str())
+                        .is_some_and(|rest| rest.ends_with('.'))
+                } else {
+                    name == host
+                };
+                matches.then_some(*port)
+            }
+            Allowed::Range(..) => None,
+        })
+        .collect();
+    (!ports.is_empty()).then_some(ports)
 }
 
 /// The card of a micro-VM. Its kernel belongs to the sandbox, so it could take any address.
@@ -204,10 +223,10 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     let now = Instant::now();
     let (mut any, mut ports) = (Vec::new(), Vec::new());
     let (mut exceptions, mut public) = (String::new(), String::new());
-    let mut calls = String::new();
+    let (mut calls, mut waits) = (String::new(), String::new());
     for member in members.values() {
         let ip = member.ip;
-        if !member.credentials.is_empty() {
+        if member.model || !member.credentials.is_empty() {
             calls.push_str(&format!(
                 "    ip saddr {ip} ip daddr {gateway} tcp dport {PORT} accept\n"
             ));
@@ -220,6 +239,13 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
                     None => any.push(format!("{ip} . {to} timeout {left}s")),
                 }
             }
+        }
+        for (to, port) in member.waiting.values().flatten() {
+            let port = port.map(|p| format!(" meta l4proto {{ tcp, udp }} th dport {p}"));
+            waits.push_str(&format!(
+                "    iifname {BRIDGE} ip saddr {ip} ip daddr {to}{} drop\n",
+                port.unwrap_or_default()
+            ));
         }
         for item in &member.allowed {
             if let Allowed::Range(to, prefix, port) = item {
@@ -256,7 +282,7 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
 {exceptions}    iifname {BRIDGE} ip daddr {PRIVATE} reject with icmpx type admin-prohibited
     iifname {BRIDGE} ip saddr . ip daddr @names accept
     iifname {BRIDGE} meta l4proto {{ tcp, udp }} ip saddr . ip daddr . th dport @ports accept
-{public}    reject with icmpx type admin-prohibited
+{public}{waits}    reject with icmpx type admin-prohibited
   }}
   chain questions {{
     type filter hook prerouting priority raw; policy accept;
@@ -371,9 +397,11 @@ impl Network {
         mode: &str,
         allow: &[String],
         credentials: &[Credential],
+        model: bool,
+        holds: &[String],
     ) -> Result<Vec<String>> {
         ensure!(
-            credentials.is_empty() || self.broker_problem.is_empty(),
+            credentials.is_empty() && !model || self.broker_problem.is_empty(),
             "this node cannot add credentials to the calls of a sandbox: {}",
             self.broker_problem
         );
@@ -395,11 +423,19 @@ impl Network {
             None => self.choose(id, &members).await?,
         };
         let same = members.get(id).filter(|old| old.allowed == allowed);
-        let member = Member {
+        let mut waiting = members
+            .get(id)
+            .map(|old| old.waiting.clone())
+            .unwrap_or_default();
+        let holds = holds.iter().filter_map(|text| parse_allowed(text));
+        let mut member = Member {
+            holds: holds.collect(),
+            waiting: HashMap::new(),
             ip,
             open: mode == "open",
             found: same.map(|old| old.found.clone()).unwrap_or_default(),
             credentials: credentials.to_vec(),
+            model,
             calls: members
                 .get(id)
                 .map_or_else(sandbox_broker::calls, |old| Arc::clone(&old.calls)),
@@ -409,6 +445,19 @@ impl Network {
             ),
             allowed,
         };
+        // What waited and is open now: the program does not ask for the name again.
+        let until = Instant::now() + Duration::from_secs(SHORTEST.into());
+        waiting.retain(|name, places| {
+            let Some(ports) = member.ports_of(name) else {
+                return true;
+            };
+            for (ip, _) in places {
+                let all = ports.iter().map(|port| ((*ip, *port), until));
+                member.found.extend(all);
+            }
+            false
+        });
+        member.waiting = waiting;
         members.insert(id.into(), member);
         write_rules(&members, self.gateway).await?;
         Ok([
@@ -755,15 +804,23 @@ async fn answer(
 ) -> Option<Vec<u8>> {
     let (name, kind, end) = parse_question(question)?;
     let (id, ports) = {
-        let members = members.lock().await;
+        let all = members;
+        let members = all.lock().await;
         let (id, member) = members
             .iter()
             .find(|(_, member)| IpAddr::V4(member.ip) == from)?;
-        if member.credentials.iter().any(|it| it.is(&name)) {
+        if member.credentials.iter().any(|it| it.is(&name))
+            || member.model && crate::sandbox_models::is(&name)
+        {
             return Some(point(question, end, kind, gateway));
         }
         match member.ports_of(&name) {
             Some(ports) => (id.clone(), ports),
+            None if ports_in(&member.holds, &name).is_some() => {
+                let id = id.clone();
+                drop(members);
+                return hold(question, end, kind, &name, &id, all, watch, gateway).await;
+            }
             None => {
                 watch.lock().await.refused(id, &name);
                 return Some(refuse(question, end, NO_NAME));
@@ -810,6 +867,76 @@ async fn answer(
             warn!(error = %format!("{error:#}"), %name, "could not open the address of a name");
             return Some(refuse(question, end, FAILED));
         }
+    }
+    Some(reply)
+}
+
+/// The name has its addresses, and nothing goes there until a person says yes.
+#[allow(clippy::too_many_arguments)]
+async fn hold(
+    question: &[u8],
+    end: usize,
+    kind: u16,
+    name: &str,
+    id: &str,
+    all: &Members,
+    watch: &Watching,
+    gateway: Ipv4Addr,
+) -> Option<Vec<u8>> {
+    // Only IPv4, and the name exists: the program asks for that one too.
+    if kind != 1 {
+        return Some(refuse(question, end, 0));
+    }
+    let Some(reply) = ask(question, end, upstream()).await else {
+        return Some(refuse(question, end, FAILED));
+    };
+    let found = parse_addresses(&reply, end)?;
+    let (from, first) = {
+        let mut members = all.lock().await;
+        let member = members.get_mut(id)?;
+        let from = member.ip;
+        // The rules can be other ones since the question.
+        let ports = ports_in(&member.holds, name)?;
+        if member.waiting.len() >= MOST_WAITING && !member.waiting.contains_key(name) {
+            return Some(refuse(question, end, NO_NAME));
+        }
+        let places = found
+            .iter()
+            .take(16)
+            .flat_map(|(ip, _)| ports.iter().map(|port| (*ip, *port)))
+            .collect();
+        let first = member.waiting.insert(name.into(), places).is_none();
+        if let Err(error) = write_rules(&members, gateway).await {
+            warn!(error = %format!("{error:#}"), %name, "could not hold the address of a name");
+            return Some(refuse(question, end, FAILED));
+        }
+        (from, first)
+    };
+    for (ip, _) in &found {
+        watch.lock().await.named(from, *ip, name);
+    }
+    if first {
+        let (id, name) = (id.to_string(), name.to_string());
+        let (all, watch) = (Arc::clone(all), Arc::clone(watch));
+        tokio::spawn(async move {
+            let answer = sandbox_panel::ask(&id, "address", &name, "").await;
+            if answer == Answer::Yes {
+                // The new list opens it, and takes it out of here. Without a list, nothing opens.
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            } else {
+                watch.lock().await.refused(&id, &name);
+            }
+            let mut members = all.lock().await;
+            let waited = members
+                .get_mut(&id)
+                .and_then(|member| member.waiting.remove(&name));
+            if waited.is_some() {
+                // From now on its connections fail at once.
+                if let Err(error) = write_rules(&members, gateway).await {
+                    warn!(error = %format!("{error:#}"), %name, "could not close the address of a name");
+                }
+            }
+        });
     }
     Some(reply)
 }
@@ -902,6 +1029,9 @@ mod tests {
             .map(|t| parse_allowed(t).unwrap());
         let member = Member {
             credentials: Vec::new(),
+            model: false,
+            holds: Vec::new(),
+            waiting: HashMap::new(),
             calls: sandbox_broker::calls(),
             ip: Ipv4Addr::new(10, 213, 0, 2),
             open: false,
@@ -942,6 +1072,9 @@ mod tests {
             .collect();
         let member = Member {
             credentials: Vec::new(),
+            model: false,
+            holds: Vec::new(),
+            waiting: HashMap::new(),
             calls: sandbox_broker::calls(),
             ip,
             open: true,
@@ -1060,6 +1193,9 @@ mod tests {
         let ip = Ipv4Addr::new(10, 213, 0, 2);
         let member = Member {
             credentials: Vec::new(),
+            model: false,
+            holds: Vec::new(),
+            waiting: HashMap::new(),
             calls: sandbox_broker::calls(),
             ip,
             open: false,

@@ -76,9 +76,10 @@ class NorixClient:
         env: Optional[Mapping[str, str]] = None,
         secrets: Optional[Mapping[str, str]] = None,
         identity_audience: str = "",
+        model_id: str = "",
     ) -> Sandbox:
         """Creates a sandbox and waits until it runs. ``template`` can be one of yours, and ``volumes`` is like
-        ``{"data": "/data"}``. Without a size or an isolation: the ones of its template or its copy."""
+        ``{"data": "/data"}``. ``model_id`` is one of ``ListSandboxModels``, whose key never enters. Without a size or an isolation: the ones of its template or its copy."""
         body = {
             "projectId": project_id,
             "name": name or f"sdk-{os.urandom(5).hex()}",
@@ -96,6 +97,7 @@ class NorixClient:
             "secrets": dict(secrets or {}),
             "identityAudience": identity_audience,
             "snapshotId": snapshot_id,
+            "modelId": model_id,
             "idleAction": idle_action,
             "volumes": [{"volume": volume, "path": path} for volume, path in (volumes or {}).items()],
             "credentials": [dict(one) for one in credentials],

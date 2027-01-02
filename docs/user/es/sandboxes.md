@@ -153,7 +153,7 @@ Un secreto también puede venir [de Vault o AWS](./external-secrets.md). Y para 
 
 ### Claves que el sandbox nunca tiene
 
-Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para la clave de una API, deja que la ponga el nodo:
+Un secreto está dentro del sandbox, así que lo que se ejecuta ahí puede leerlo y enviarlo fuera. Para un modelo de IA, [conéctalo a Norix](./sandbox-models.md): además cuenta los tokens y tiene presupuestos. Para la clave de cualquier otra API, deja que la ponga el nodo:
 
 ```bash
 export OPENAI_API_KEY=…        # en tu terminal
@@ -390,12 +390,13 @@ norix sandbox policy approve <petición>
 - Con `--approvals`, lo que no se permite se convierte en una petición para los propietarios. Un sí es para esa persona y esa misma cosa, durante un día; después la persona pide el sandbox otra vez. Si una de las reglas no tiene `--approvals`, nadie puede pedirlo.
 - Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está. Cerrar su internet, o abrir menos, siempre se puede.
 - Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
+- Otras reglas [preguntan a una persona](./sandbox-approvals.md) mientras el sandbox trabaja: antes de llegar a un sitio nuevo, usar una clave o ejecutar un comando.
 
 ## Agentes de programación
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
 
-En el panel: **Nuevo sandbox → Un agente de programación**, con la clave de tu modelo. Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
+En el panel: **Nuevo sandbox → Un agente de programación**, con [tu modelo](./sandbox-models.md). Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
 
 ```bash
 norix sandbox agents                      # Los que hay, y la clave que necesita cada uno
@@ -405,7 +406,8 @@ norix sandbox shell --id helper           # La primera vez instala el agente; de
 norix sandbox shell --id helper -- sh     # Una terminal normal, para mirar lo que hizo
 ```
 
-- **El agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
+- **Mejor sin la clave dentro:** conecta tu modelo una vez, con un presupuesto, y usa `--model` en lugar de `--secret`. Mira [Modelos para los sandboxes](./sandbox-models.md).
+- Con `--secret`, **el agente puede leer su propia clave**, y podría escribirla en lo que envía a su modelo. Usa una clave solo para esto, con un límite de gasto.
 - Mientras se instala, también alcanza los sitios de donde viene (`pypi.org`, `deb.debian.org`…), sin la clave. Después se cierran.
 - Para que pueda clonar un repositorio o instalar paquetes, añade `--allow github.com:443` al crearlo, o usa `norix sandbox egress` después.
 - Sus sesiones se quedan mientras exista el sandbox, también parado. **Destruir el sandbox borra su trabajo, sus sesiones y su clave.** Copia lo que quieras conservar.

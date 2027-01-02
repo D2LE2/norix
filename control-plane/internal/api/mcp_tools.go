@@ -27,6 +27,7 @@ type assistantArgs struct {
 	Sandbox, Template, Command, Path, Content string
 	Minutes, Seconds                          int32
 	Allow                                     []string
+	Model                                     string
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }

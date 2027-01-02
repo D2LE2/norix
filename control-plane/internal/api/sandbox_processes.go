@@ -85,6 +85,17 @@ func (service SandboxService) StartSandboxProcess(ctx context.Context, request *
 	random := make([]byte, 16)
 	_, _ = rand.Read(random)
 	id := hex.EncodeToString(random)
+	identity, err := service.mutator(ctx)
+	if err != nil {
+		return nil, err
+	}
+	item, err := usableSandbox(ctx, service.pool, identity.OrganizationID, request.GetId())
+	if err == nil {
+		err = service.holdCommand(ctx, item, request.GetCommand(), request.GetCwd(), request.GetEnv())
+	}
+	if err != nil {
+		return nil, sandboxError("start a process", err)
+	}
 	stream, err := service.onSandbox(ctx, request.GetId(), sandboxOperation{
 		Op: "exec", Session: id, Background: true, Logged: true, Command: request.GetCommand(), Env: request.GetEnv(), Cwd: request.GetCwd(),
 	})

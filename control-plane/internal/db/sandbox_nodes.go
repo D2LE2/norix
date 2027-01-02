@@ -74,6 +74,7 @@ type SandboxNode struct {
 	ID, Name string
 	Tiers    []string
 	Network  bool
+	Models   bool // Its agent knows how to count what a model uses.
 	Usable   bool // Online and not paused.
 	Used     int  // Sandboxes that it has.
 	FreeMB   int64
@@ -89,7 +90,7 @@ type SandboxChoice struct {
 }
 
 func (s Sandbox) needsNetwork() bool {
-	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0
+	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0 || s.ModelID != ""
 }
 
 func (n SandboxNode) best(tiers []string) string {
@@ -110,6 +111,8 @@ func (n SandboxNode) full(sandbox Sandbox) string {
 	}
 	return ""
 }
+
+const oldModelAgent = "its agent is from before the models: update it"
 
 // ChooseSandboxNode returns the node and the isolation for a sandbox: first the best isolation, then the node
 // with fewer sandboxes. The error says what is missing.
@@ -149,6 +152,10 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 			it.Reason = "it cannot limit the internet of a sandbox"
 			continue
 		}
+		if sandbox.ModelID != "" && !node.Models {
+			it.Reason = oldModelAgent
+			continue
+		}
 		open = append(open, i)
 	}
 	switch {
@@ -158,6 +165,8 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 		return choices, SandboxProblemf(SandboxIsolation, "no node can run a micro-VM, and this sandbox needs one: a node needs KVM and the hypervisor of Norix, or ask for require-gvisor")
 	case len(isolated) == 0:
 		return choices, SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
+	case len(open) == 0 && sandbox.ModelID != "" && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldModelAgent }):
+		return choices, SandboxProblemf(SandboxNoNode, "no node can use a model for a sandbox: update its agent in Nodes")
 	case len(open) == 0:
 		return choices, SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
 	}
@@ -197,7 +206,7 @@ func sandboxCPUPromise() int32 {
 
 func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network,
+		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models,
 		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
 		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0)),
 		       (GREATEST(n.cpu_cores, 1) * $2::int - COALESCE(SUM(s.cpu) FILTER (WHERE s.state IN ('creating', 'running')), 0))::int
@@ -207,7 +216,7 @@ func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]Sandbox
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
 	})
 }
 
@@ -319,6 +328,9 @@ type WantedSandbox struct {
 	Snapshot    string            `json:"snapshot,omitempty"`
 	Volumes     []SandboxMount    `json:"volumes,omitempty"`
 	Credentials []NodeCredential  `json:"credentials,omitempty"`
+	Model       bool              `json:"model,omitempty"`
+
+	HoldAddresses []string `json:"hold_addresses,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -328,6 +340,9 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		items, err := querySandboxes(ctx, tx, `WHERE s.node_id = $1::uuid AND s.state NOT IN ('expired', 'deleted') AND s.expires_at > NOW() ORDER BY s.created_at`, nodeID)
 		if err != nil {
+			return err
+		}
+		if err := withHolds(ctx, tx, items); err != nil {
 			return err
 		}
 		for _, item := range items {
@@ -341,6 +356,14 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 				}
 				item.Env["NORIX_IDENTITY_TOKEN_FILE"] = IdentityFile
 			}
+			for name, value := range ModelVariables(item.ModelProvider) {
+				if item.Env[name] == "" && !slices.Contains(item.SecretNames, name) {
+					if item.Env == nil {
+						item.Env = map[string]string{}
+					}
+					item.Env[name] = value
+				}
+			}
 			image, snapshot := sandboxImageForTemplate(item.Template), item.SnapshotID
 			if snapshot != "" && item.Tier != SandboxTierMicroVM {
 				image, snapshot = "norix-snapshot:"+snapshot, "" // agent/src/sandbox.rs makes it.
@@ -349,9 +372,13 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			if err != nil {
 				slog.Error("the credentials of a sandbox were saved with another key of the panel", "sandbox_id", item.ID, "error", err)
 			}
+			its, err := nodeCredentials(ctx, tx, item, credentials)
+			if err != nil {
+				return err
+			}
 			wanted = append(wanted, WantedSandbox{
-				Credentials: ForNode(credentials),
-				Snapshot:    snapshot, Volumes: item.Volumes,
+				Credentials: its, HoldAddresses: item.HoldAddresses, Model: item.ModelID != "",
+				Snapshot: snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
 				Want: SandboxWanted(item.State), Tier: item.Tier, Image: image,
@@ -398,10 +425,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500))
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds)
 		return err
 	})
 }

@@ -21,6 +21,8 @@ Official documentation for **people who run apps on Norix** — after the panel 
 3c. [Variable stores](./variable-stores.md) — scoped stores overview
 3d. [Secrets from Vault or AWS](./external-secrets.md) — a variable says where the secret is (Beta)
 3e. [Enter a cloud without saved keys](./workload-identity.md) — a token for each app, for AWS, Google Cloud or Vault (Beta)
+3f. [Models for the sandboxes](./sandbox-models.md) — without their key, with budgets (Beta)
+3g. [Ask a person before](./sandbox-approvals.md) — what a sandbox only does after a yes (Beta)
 3d. [App templates](./app-templates.md) — one-click catalog (#54)
 3e. [New resource: Norix and Coolify](./new-resource-vs-coolify.md) — what is alike, what is different and what is missing
 4. [Deploying](./deploying.md) — image, Git, Compose

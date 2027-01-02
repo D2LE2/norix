@@ -23,7 +23,9 @@ use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tracing::debug;
 
+use crate::sandbox_models;
 use crate::sandbox_net::{Members, Watching};
+use crate::sandbox_panel::{self, Answer};
 
 pub(crate) const PORT: u16 = 4180;
 /// What goes after the name of the API.
@@ -32,7 +34,8 @@ pub(crate) const ENDING: &str = ".norix";
 const MOST: usize = 1024;
 const MOST_OF_ONE: usize = 64;
 
-type Answer = Response<BoxBody<Bytes, reqwest::Error>>;
+pub(crate) type Failure = Box<dyn std::error::Error + Send + Sync>;
+pub(crate) type Reply = Response<BoxBody<Bytes, Failure>>;
 
 #[derive(Clone, PartialEq, Deserialize, Default)]
 #[serde(default)]
@@ -43,6 +46,8 @@ pub(crate) struct Credential {
     pub value: String,
     /// `GET /v1/models`, `POST /v1/chat/*`, `* /v1/*`. Empty: everything.
     pub allow: Vec<String>,
+    /// A person has to say yes, and the panel knows if somebody did (#490).
+    pub hold: bool,
 }
 
 /// Without its value: it is a secret.
@@ -98,7 +103,7 @@ impl Credential {
     }
 }
 
-fn say(status: StatusCode, text: &str) -> Answer {
+fn say(status: StatusCode, text: &str) -> Reply {
     let body = Full::new(Bytes::from(format!("norix: {text}\n")));
     let mut answer = Response::new(body.map_err(|never| match never {}).boxed());
     *answer.status_mut() = status;
@@ -106,7 +111,7 @@ fn say(status: StatusCode, text: &str) -> Answer {
 }
 
 /// Only for one connection, and not for the next one.
-fn clean(headers: &mut HeaderMap) {
+pub(crate) fn clean(headers: &mut HeaderMap) {
     let named: Vec<HeaderName> = headers
         .get_all("connection")
         .iter()
@@ -182,7 +187,7 @@ async fn pass(
     from: IpAddr,
     members: Members,
     watch: Watching,
-) -> Answer {
+) -> Reply {
     let host = request
         .headers()
         .get(HOST)
@@ -196,11 +201,17 @@ async fn pass(
     let found = {
         let members = members.lock().await;
         let mut all = members.iter();
-        all.find(|(_, member)| IpAddr::V4(member.ip) == from)
-            .and_then(|(id, member)| {
-                let credential = member.credentials.iter().find(|it| it.is(&name))?;
-                Some((id.clone(), credential.clone(), Arc::clone(&member.calls)))
-            })
+        let mine = all.find(|(_, member)| IpAddr::V4(member.ip) == from);
+        if let Some((id, _)) = mine.filter(|(_, member)| member.model && sandbox_models::is(&name))
+        {
+            let id = id.clone();
+            drop(members);
+            return sandbox_models::pass(request, id, watch).await;
+        }
+        mine.and_then(|(id, member)| {
+            let credential = member.credentials.iter().find(|it| it.is(&name))?;
+            Some((id.clone(), credential.clone(), Arc::clone(&member.calls)))
+        })
     };
     let Some((id, credential, calls)) = found else {
         return say(
@@ -226,6 +237,18 @@ async fn pass(
             "the credential of this sandbox is not for this method and path",
         );
     }
+    if credential.hold {
+        let detail = format!("{} {}", request.method(), request.uri().path());
+        let text = match sandbox_panel::ask(&id, "credential", target, &detail).await {
+            Answer::Yes => "",
+            Answer::No => "APPROVAL_DENIED: a person said no to this key",
+            Answer::Late => "APPROVAL_EXPIRED: nobody accepted the use of this key",
+        };
+        if !text.is_empty() {
+            watch.lock().await.refused(&id, target);
+            return say(StatusCode::FORBIDDEN, text);
+        }
+    }
     let size = request.body().size_hint().lower();
     watch.lock().await.called(&id, target, port, size);
     let url = format!("{scheme}://{target}:{port}{path}");
@@ -246,23 +269,35 @@ fn is_of_this_server(ip: std::net::Ipv4Addr) -> bool {
     std::net::UdpSocket::bind((ip, 0)).is_ok()
 }
 
-async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Answer> {
-    let (_, target, port) = credential.target();
+/// A client that only goes to the public addresses of a name, or to `private` and nowhere else.
+pub(crate) async fn client(
+    target: &str,
+    port: u16,
+    private: Option<Ipv4Addr>,
+) -> Result<reqwest::Client> {
     // The same servers as the sandboxes. A name of the internet cannot be an address of this network.
     let found = crate::sandbox_net::find(target).await;
     let public: Vec<SocketAddr> = found
         .into_iter()
-        .filter(|ip| !crate::sandbox_net::is_private(*ip) && !is_of_this_server(*ip))
+        .filter(|ip| {
+            (!crate::sandbox_net::is_private(*ip) || private == Some(*ip))
+                && !is_of_this_server(*ip)
+        })
         .map(|ip| SocketAddr::from((ip, port)))
         .collect();
     anyhow::ensure!(!public.is_empty(), "it has no public address");
-    let client = reqwest::Client::builder()
+    Ok(reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(20))
         .read_timeout(Duration::from_secs(600))
         .resolve_to_addrs(target, &public)
-        .build()?;
+        .build()?)
+}
+
+async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Reply> {
+    let (_, target, port) = credential.target();
+    let client = client(target, port, None).await?;
     let (parts, body) = request.into_parts();
     let mut headers = parts.headers;
     clean(&mut headers);
@@ -284,7 +319,10 @@ async fn call(request: Request<Incoming>, credential: &Credential, url: &str) ->
     let (mut parts, body) = answer.into_parts();
     clean(&mut parts.headers);
     parts.version = hyper::Version::HTTP_11;
-    Ok(Response::from_parts(parts, body.boxed()))
+    Ok(Response::from_parts(
+        parts,
+        body.map_err(Failure::from).boxed(),
+    ))
 }
 
 pub(crate) fn calls() -> Arc<Semaphore> {

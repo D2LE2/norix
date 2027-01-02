@@ -19,11 +19,12 @@ use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
 use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
+use crate::sandbox_models::{find_model, ModelCmd};
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
 /// Its first image has to be downloaded.
-const START: Duration = Duration::from_secs(150);
+pub(crate) const START: Duration = Duration::from_secs(150);
 
 #[derive(Debug, Args)]
 pub struct Shape {
@@ -61,9 +62,13 @@ pub enum SandboxCmd {
         shape: Shape,
         #[arg(long)]
         name: String,
-        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --secret
+        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --model or
+        /// --secret
         #[arg(long)]
         agent: Option<String>,
+        /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
+        #[arg(long)]
+        model: Option<String>,
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
@@ -277,6 +282,12 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// What waits for a person while a sandbox works, and your answer
+    #[command(subcommand)]
+    Hold(HoldCmd),
+    /// The models that the sandboxes use without their key, and how much they can use
+    #[command(subcommand)]
+    Model(ModelCmd),
     /// Files that stay when a sandbox ends
     #[command(subcommand)]
     Volume(VolumeCmd),
@@ -353,7 +364,12 @@ pub enum SandboxCmd {
     },
 }
 
-fn call(client: &ApiClient, method: &str, body: &Value, timeout: Duration) -> Result<Value> {
+pub(crate) fn call(
+    client: &ApiClient,
+    method: &str,
+    body: &Value,
+    timeout: Duration,
+) -> Result<Value> {
     client.connect_json_timeout(&format!("/v1.SandboxService/{method}"), body, Some(timeout))
 }
 
@@ -462,6 +478,28 @@ pub enum TemplateCmd {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum HoldCmd {
+    /// The ones that wait. With --all, also the last ones that had an answer
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Say yes. A command cannot be accepted with an access token: sign in to the panel
+    Approve {
+        /// The id of the question
+        hold: String,
+        /// How long an address or a key is open: 60 if you do not say it, and at most 1440
+        #[arg(long, default_value_t = 0)]
+        minutes: i32,
+    },
+    /// Say no. The same question is a no for 10 minutes
+    Deny { hold: String },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum PolicyCmd {
     /// Write the rules again. Without options, there are none. Only an owner
     Set {
@@ -483,6 +521,15 @@ pub enum PolicyCmd {
         /// What is not permitted can be asked to an owner
         #[arg(long)]
         approvals: bool,
+        /// A name that they cannot reach, and that waits for a person when a program looks for it: *.example.com:443
+        #[arg(long)]
+        hold_address: Vec<String>,
+        /// The host of a --credential that waits for a person: api.example.com
+        #[arg(long)]
+        hold_credential: Vec<String>,
+        /// Part of a command of the API that waits for a person: "git push", "rm -rf *"
+        #[arg(long)]
+        hold_command: Vec<String>,
     },
     #[command(visible_alias = "ls")]
     List,
@@ -651,7 +698,7 @@ fn find_snapshot(client: &ApiClient, text: &str) -> Result<String> {
 }
 
 /// By its name or its id.
-fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
+pub(crate) fn one_id(all: &Value, what: &str, text: &str) -> Result<String> {
     let all = all.as_array().cloned().unwrap_or_default();
     let ids: Vec<&str> = all
         .iter()
@@ -737,6 +784,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             shape,
             name,
             agent,
+            model,
             ttl,
             snapshot,
             credentials,
@@ -770,6 +818,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             let snapshot = snapshot
                 .map(|text| find_snapshot(client, &text))
                 .transpose()?;
+            let model = model.map(|text| find_model(client, &text)).transpose()?;
             let volumes: Vec<Value> = volumes
                 .iter()
                 .map(|text| {
@@ -784,6 +833,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("isolation", json!(isolation)),
                 ("idleAction", json!(idle_action)),
                 ("snapshotId", json!(snapshot)),
+                ("modelId", json!(model)),
                 ("volumes", json!(volumes)),
                 (
                     "credentials",
@@ -1156,12 +1206,41 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             egress,
             allow,
             approvals,
+            hold_address,
+            hold_credential,
+            hold_command,
         }) => {
             let body = json!({"policy": {
                 "projectId": project, "isolation": isolation, "templates": templates, "egressMode": egress, "egressAllow": allow, "approvals": approvals,
+                "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command},
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
         }
+        SandboxCmd::Hold(HoldCmd::List { id, all }) => {
+            let id = id.map(|text| find(client, &text)).transpose()?;
+            let body = json!({"sandboxId": id.unwrap_or_default(), "waiting": !all});
+            let answer = call(client, "ListSandboxHolds", &body, START)?;
+            let columns = [
+                "id",
+                "state",
+                "sandboxName",
+                "kind",
+                "what",
+                "detail",
+                "askedBy",
+                "answeredBy",
+            ];
+            table(output, &answer, "holds", &columns)
+        }
+        SandboxCmd::Hold(HoldCmd::Approve { hold, minutes }) => {
+            let body = json!({"id": hold, "approve": true, "minutes": minutes});
+            print_value(output, &call(client, "AnswerSandboxHold", &body, START)?)
+        }
+        SandboxCmd::Hold(HoldCmd::Deny { hold }) => {
+            let body = json!({"id": hold, "approve": false});
+            print_value(output, &call(client, "AnswerSandboxHold", &body, START)?)
+        }
+        SandboxCmd::Model(command) => crate::sandbox_models::run(client, output, command),
         SandboxCmd::Policy(PolicyCmd::List) => {
             let answer = call(client, "ListSandboxPolicies", &json!({}), START)?;
             print_value(output, &answer)
@@ -1400,7 +1479,12 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
 }
 
 /// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
-fn table(output: OutputFormat, answer: &Value, key: &str, columns: &[&str]) -> Result<()> {
+pub(crate) fn table(
+    output: OutputFormat,
+    answer: &Value,
+    key: &str,
+    columns: &[&str],
+) -> Result<()> {
     if output == OutputFormat::Json {
         return print_value(output, answer);
     }

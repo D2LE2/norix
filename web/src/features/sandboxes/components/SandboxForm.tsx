@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { SandboxAgent, SandboxPolicy, SandboxSnapshot, SandboxVolume } from '../../../gen/v1/sandbox_pb'
+import type { SandboxAgent, SandboxModel, SandboxPolicy, SandboxSnapshot, SandboxVolume } from '../../../gen/v1/sandbox_pb'
 import type { Project } from '../../../gen/v1/workload_pb'
 import { useLocale, type MessageKey } from '../../../shared/i18n'
 import { FormField } from '../../../shared/ui/Form'
@@ -14,9 +14,11 @@ import { ProjectField } from '../../../shared/ui/ProjectField'
 import { MaturityTag } from '../../../shared/ui/StatusBadge'
 import { Options } from '../../outside/components/parts'
 import { leastIsolation, ruleProblem, type RuleProblem } from '../lib/rules'
+import { modelState } from '../lib/models'
 import { DURATIONS, lines, parseSecrets, TEMPLATES } from '../lib/sandbox'
 import { groupTemplates, type Template } from '../lib/saved'
-import { createSandbox, getPlace, listAgents, listPolicies, listSnapshots, listTemplates, listVolumes } from '../services/sandboxes-api'
+import { createSandbox, getPlace, listAgents, listModels, listPolicies, listSnapshots, listTemplates, listVolumes } from '../services/sandboxes-api'
+import { connect, isGood, ModelFields, NEW_MODEL } from './ModelFields'
 import { NetworkFields, type Network } from './NetworkFields'
 import { Choice } from './SandboxCopies'
 import type { StartFrom } from './SavedPage'
@@ -53,6 +55,9 @@ function usePlace(asked: { memoryMb: number; network: boolean; agent: string; is
   return place
 }
 
+/** The providers of models that an agent can use: each one is the variable that it reads. */
+const PROVIDERS: Record<string, string[]> = { ANTHROPIC_API_KEY: ['anthropic'], OPENAI_API_KEY: ['openai', 'compatible'] }
+
 /** For code, or for a coding agent (#647): each one shows only its fields. */
 export function SandboxForm({ projects, from, onClose }: { projects: Project[]; from?: StartFrom; onClose: () => void }) {
   const { t, locale, apiError } = useLocale()
@@ -72,6 +77,9 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
   const [agentId, setAgentId] = useState('')
   const [providerName, setProvider] = useState('')
   const [key, setKey] = useState('')
+  const [models, setModels] = useState<SandboxModel[] | null>(null)
+  const [modelId, setModelId] = useState('')
+  const [newModel, setNewModel] = useState(NEW_MODEL)
   const [also, setAlso] = useState(EXAMPLES.also)
   const [stays, setStays] = useState<Saved | null>(null)
   const [isolation, setIsolation] = useState('')
@@ -85,11 +93,17 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
   const forAgent = purpose === 'agent'
   const agent = agents.find((item) => item.id === agentId) ?? agents[0]
   const provider = agent?.providers.find((item) => item.name === providerName) ?? agent?.providers.find((item) => item.name === 'Anthropic') ?? agent?.providers[0]
+  // An agent of somebody else can read its key from another variable: then it stays inside, as before.
+  const can = agent?.providers.flatMap((item) => PROVIDERS[item.secret] ?? []) ?? []
+  const fits = models?.filter((item) => can.includes(item.provider)) ?? []
+  const model = fits.find((item) => item.id === modelId) ?? (modelId === 'new' ? undefined : fits[0])
+  const other = { ...newModel, provider: can.includes(newModel.provider) ? newModel.provider : can[0] }
   const reaches = network.mode !== 'none'
   const time = duration || (forAgent ? '86400' : '3600')
 
   useEffect(() => {
     listAgents().then(setAgents, (cause) => setError(apiError(cause)))
+    listModels().then(setModels, (cause) => setError(apiError(cause)))
   }, [apiError])
   useEffect(() => {
     // Without them, the form still makes a sandbox.
@@ -149,13 +163,23 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
     setError('')
     setRule(null)
     try {
+      let using = model?.id ?? ''
+      if (forAgent && can.length && !using) {
+        // It stays in "Models", also when the sandbox cannot be made.
+        const added = await connect(other)
+        if (!added) throw new Error('empty answer')
+        setModels([...(models ?? []), added])
+        setModelId(added.id)
+        using = added.id
+        if (added.state === 'key_refused') throw new Error(t('error.model.refused'))
+      }
       const made = await createSandbox({
         projectId, name: name.trim(), ttlSeconds: Number(time), memoryMb: fixedSize ? 0 : Number(memory), cpu: fixedSize ? 0 : Number(cpu) || (saved ? 0 : 1), idleTimeoutSeconds: Number(idle), doNotAsk,
         idleAction: idle !== '0' && pauses ? 'pause' : '', volumes: volume ? [{ volume: volume.id, path: folder.trim() }] : [],
         // Only a micro-VM can pause, so it has to be one.
         isolation: saved ? '' : wanted || (idle !== '0' && pauses ? 'require-microvm' : ''),
         ...(forAgent && agent && provider
-          ? { agent: agent.id, egressAllow: lines(also), secrets: { ...kept, [provider.secret]: key.trim() } }
+          ? { agent: agent.id, egressAllow: lines(also), ...(can.length ? { modelId: using, secrets: kept } : { secrets: { ...kept, [provider.secret]: key.trim() } }) }
           : { ...(fromCopy ? { snapshotId: fromCopy.id } : { template: fromTemplate?.name ?? starts }), egressMode: network.mode === 'all' ? 'open' : 'restricted', egressAllow: network.mode === 'some' ? lines(network.addresses) : [], secrets: kept }),
       })
       navigate(`/sandboxes/${made.id}`)
@@ -205,14 +229,32 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
               </label>
             ))}
           </fieldset>
-          <Options name="model" title={t('sandboxes.model')} value={provider.name} onChange={setProvider} disabled={busy} options={agent.providers.map((item) => ({ value: item.name, label: item.name }))} />
-          <FormField label={t('sandboxes.modelKey')} help={t('sandboxes.modelKeyHelp')}>
-            {(field) => <PasswordInput {...field} required autoComplete="off" disabled={busy} value={key} onChange={(event) => setKey(event.target.value)} />}
-          </FormField>
+          {!can.length ? (
+            <>
+              <Options name="model" title={t('sandboxes.model')} value={provider.name} onChange={setProvider} disabled={busy} options={agent.providers.map((item) => ({ value: item.name, label: item.name }))} />
+              <FormField label={t('sandboxes.modelKey')} help={t('sandboxes.modelKeyHelp')}>
+                {(field) => <PasswordInput {...field} required autoComplete="off" disabled={busy} value={key} onChange={(event) => setKey(event.target.value)} />}
+              </FormField>
+            </>
+          ) : !models ? null : (
+            <>
+              {fits.length ? (
+                <FormField label={t('models.model')} help={model && model.state !== 'works' ? t(modelState(model).label) : undefined}>
+                  {(field) => <FormSelect id={field.id} className="w-full" value={model?.id ?? 'new'} onValueChange={setModelId} disabled={busy} options={[...fits.map((item) => ({ value: item.id, label: item.name })), { value: 'new', label: t('models.another') }]} />}
+                </FormField>
+              ) : null}
+              {model ? null : (
+                <fieldset className="flex min-w-0 flex-col gap-6 rounded-2xl border border-[var(--nx-control-border)] p-4">
+                  <legend className="px-2 text-sm font-medium text-fg-dim">{t('models.connect')}</legend>
+                  <ModelFields value={other} onChange={setNewModel} disabled={busy} only={can} />
+                </fieldset>
+              )}
+            </>
+          )}
           <FormField label={t('sandboxes.also')} help={t('sandboxes.alsoHelp')}>
             {(field) => <Textarea {...field} rows={2} spellCheck={false} className="font-mono" disabled={busy} value={also} onChange={(event) => setAlso(event.target.value)} />}
           </FormField>
-          <p className="text-sm text-warn-text">{t(strong ? 'sandboxes.agentRisk' : 'sandboxes.agentRiskWeak')}</p>
+          <p className="text-sm text-warn-text">{t(can.length ? (strong ? 'models.agentRisk' : 'models.agentRiskWeak') : strong ? 'sandboxes.agentRisk' : 'sandboxes.agentRiskWeak')}</p>
         </>
       ) : null}
       <FormField label={t('sandboxes.ends')}>
@@ -272,7 +314,7 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
       ) : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>
-        <Button type="submit" disabled={busy || !name.trim() || refused || (startsSaved && !saved) || (forAgent && !agent)}>{t(forAgent ? 'sandboxes.goOpen' : 'sandboxes.go2')}</Button>
+        <Button type="submit" disabled={busy || !name.trim() || refused || (startsSaved && !saved) || (forAgent && (!agent || can.length > 0 && (!models || !model && !isGood(other))))}>{t(forAgent ? 'sandboxes.goOpen' : 'sandboxes.go2')}</Button>
       </DialogFooter>
     </form>
   )

@@ -153,7 +153,7 @@ A secret can also come [from Vault or AWS](./external-secrets.md). And to enter 
 
 ### Keys that the sandbox never has
 
-A secret is inside the sandbox, so what runs there can read it and send it away. For the key of an API, let the node add it:
+A secret is inside the sandbox, so what runs there can read it and send it away. For an AI model, [connect it to Norix](./sandbox-models.md): it also counts the tokens and has budgets. For the key of any other API, let the node add it:
 
 ```bash
 export OPENAI_API_KEY=…        # in your terminal
@@ -390,12 +390,13 @@ norix sandbox policy approve <request>
 - With `--approvals`, what is not permitted becomes a request for the owners. A yes is for that person and that same thing, for a day; then the person asks for the sandbox again. If one of the rules has no `--approvals`, nobody can ask.
 - They are looked at when somebody creates a sandbox, a template or a pool, or changes the internet. What is running stays as it is. To close its internet, or to open less, is always possible.
 - Every change, request and answer is in the [audit log](./audit-export.md).
+- Other rules [ask a person](./sandbox-approvals.md) while the sandbox works: before it reaches a new site, uses a key or runs a command.
 
 ## Coding agents
 
 A coding agent runs commands without asking. In a sandbox it cannot touch your server, and it only reaches its model and what you allow:
 
-In the panel: **New sandbox → A coding agent**, with the key of your model. The terminal opens and shows the installation, a few minutes the first time. If it fails, it says why, with **Try again**. With the CLI:
+In the panel: **New sandbox → A coding agent**, with [your model](./sandbox-models.md). The terminal opens and shows the installation, a few minutes the first time. If it fails, it says why, with **Try again**. With the CLI:
 
 ```bash
 norix sandbox agents                      # The ones that there are, and the key that each one needs
@@ -405,7 +406,8 @@ norix sandbox shell --id helper           # The first time it installs the agent
 norix sandbox shell --id helper -- sh     # A normal terminal, to look at what it did
 ```
 
-- **The agent can read its own key**, and it could write it in what it sends to its model. Use a key only for this, with a limit of spending.
+- **Better without the key inside:** connect your model once, with a budget, and use `--model` in the place of `--secret`. See [Models for the sandboxes](./sandbox-models.md).
+- With `--secret`, **the agent can read its own key**, and it could write it in what it sends to its model. Use a key only for this, with a limit of spending.
 - While it is being installed, it also reaches the places it comes from (`pypi.org`, `deb.debian.org`…), without the key. Then that closes.
 - To let it clone a repository or install packages, add `--allow github.com:443` when you create it, or `norix sandbox egress` later.
 - Its sessions stay while the sandbox exists, also stopped. **To destroy the sandbox deletes its work, its sessions and its key.** Copy what you want to keep.

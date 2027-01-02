@@ -26,12 +26,13 @@ type SandboxCredential struct {
 type NodeCredential struct {
 	SandboxCredential
 	Value string `json:"value"`
+	Hold  bool   `json:"hold,omitempty"` // Each use waits for a person, or for the yes that is still good (#490).
 }
 
 func ForNode(credentials []SandboxCredential) []NodeCredential {
 	out := []NodeCredential{}
 	for _, it := range credentials {
-		out = append(out, NodeCredential{it, it.Value})
+		out = append(out, NodeCredential{SandboxCredential: it, Value: it.Value})
 	}
 	return out
 }
