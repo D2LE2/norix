@@ -4,6 +4,7 @@
 
 ### Added
 
+- **What to ask an AI assistant** (#822): the page has questions that are ready to copy, with the names of your apps. An assistant also sees the processor and the memory that each app and each database uses now, so it can say which one uses the most. [Guide](docs/user/mcp.md#what-to-ask).
 - **An hour, a day or 7 days in Metrics** (#821), to see what happened last night: each node with its highest value and when it was, the times when it did not answer, and the five apps that use the most memory. Norix keeps it from this version on. [Guide](docs/user/dashboard.md#metrics).
 - **What each app and each database uses** (#820): **Use**, in its summary, shows its processor and its memory during the last hour, with the highest value, and in a table. When an app has little memory left, the page says so and gives it more in the same place. Update the agents to see it. [Guide](docs/user/projects-workloads.md#what-it-uses).
 - **Apps that stop when nobody visits them, and wake up with the next visit** (#357, #359, #725), in beta: in the app, **Settings → When nobody visits it** (#360), or `norix idle on --workload-id … --after 15m`. The first visit waits and gets its answer, a WebSocket or a download keeps the app on, and it also works with the panel off. For any app in a container with one replica and no volume. It is off by default, and no app changes with the update. Update the agents to use it. [Guide](docs/user/idle-apps.md), and [what it takes and saves](docs/user/footprint.md#apps-that-sleep-without-visits) (#362).

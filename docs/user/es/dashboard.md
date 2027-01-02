@@ -11,7 +11,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | **Infraestructura** | **Nodos** | Tus servidores: conectar un nodo, ver qué ejecuta, vaciarlo y actualizarlo |
 | | **Backups** | Copias de la base de datos del propio Norix |
 | | **Redes** | A qué puede llegar cada app en internet, y la conexión entre servidores |
-| | **Métricas** | La última hora de cada nodo, lo que ha fallado y una búsqueda en los registros |
+| | **Métricas** | Lo que gastan los nodos y las apps en una hora, un día o 7 días, lo que ha fallado y una búsqueda en los registros |
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Avisos** | Dónde escribe Norix cuando algo falla |
 | **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
