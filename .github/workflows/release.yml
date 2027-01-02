@@ -388,6 +388,9 @@ jobs:
         run: |
           set -euo pipefail
           NOTES="$(mktemp)"
+          # 1.0.0-rc.1 is a prerelease, and 1.0.0 is not.
+          PRERELEASE=false
+          [[ "${VERSION}" != *-* ]] || PRERELEASE=true
           {
             # The summary of this version: from its heading in the changelog to the first list of changes.
             awk -v v="${VERSION}" '/^##+ /{ if (on) exit; on = ($1 == "##" && $2 == v); next } on' CHANGELOG.md \
@@ -425,12 +428,12 @@ jobs:
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
             echo "Release ${TAG} exists — syncing assets"
-            gh release edit "${TAG}" --title "Norix ${VERSION}" --notes-file "${NOTES}" --prerelease
+            gh release edit "${TAG}" --title "Norix ${VERSION}" --notes-file "${NOTES}" --prerelease="${PRERELEASE}"
           else
             gh release create "${TAG}" \
               --title "Norix ${VERSION}" \
               --notes-file "${NOTES}" \
-              --prerelease \
+              --prerelease="${PRERELEASE}" \
               --draft
           fi
 
@@ -441,7 +444,7 @@ jobs:
             gh release upload "${TAG}" "${f}" --clobber
           done
 
-          gh release edit "${TAG}" --draft=false --prerelease
+          gh release edit "${TAG}" --draft=false --prerelease="${PRERELEASE}"
           echo "Published ${TAG}"
           gh release view "${TAG}"
           rm -f "${NOTES}"

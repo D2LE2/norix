@@ -12,9 +12,8 @@ El mejor canal es el aviso privado de GitHub: abre un borrador en <https://githu
 
 | Versión | Soporte |
 |---|---|
-| 1.0.0-rc.x | Sí: los arreglos salen en la siguiente candidata |
-| 1.0.0-beta.x | No: [actualiza](docs/UPGRADE.es.md) |
-| 1.0.x (final) | Sí, cuando se publique |
+| 1.0.x | Sí |
+| 1.0.0-rc.x, 1.0.0-beta.x | No: [actualiza](docs/UPGRADE.es.md) |
 | < 1.0 / alpha | Lo que se pueda |
 
 ## Variables de entorno de las aplicaciones

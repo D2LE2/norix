@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 1.0.0 - Unreleased
+
+The first stable version. From here, a change that breaks the API needs a 2.0.
+
+- A new panel, in plain words, in English and Spanish, on a phone and with the keyboard. One flow creates anything: choose, configure, deploy.
+- Each environment has its own names, databases and private network.
+- Private Git repositories, scheduled jobs, automatic backups of databases and volumes, invitations and AI assistants, all from the panel.
+- Accounts of GitHub, GitLab and Gitea. The ones of GitHub and GitLab are not tried yet with real accounts.
+- **Sandboxes** for the code of AI agents on your own servers, in a micro-VM or isolated with gVisor, with a terminal, files, copies, templates, pause, volumes, rules and a coding agent in the panel. Also from the CLI, the API and the SDKs (beta).
+- For teams: the logs and the audit log outside of Norix, secrets from Vault or AWS, and apps that enter a cloud without a saved key. In beta.
+- Apps that stop when nobody visits them, and start with the next visit, in any language. It is off until you turn it on (beta).
+- What each app and each database uses, in its page; Metrics for an hour, a day or 7 days; questions ready for an AI assistant; and a map of what each project has.
+- A live replica of a PostgreSQL database on another server (beta), MariaDB, 25 services with their database, and a Terraform provider that manages all of it.
+- Norix warns before the disk of a node is full, and shows which images can be removed.
+- **Security:** single sign-on only accepts an email that the provider answers for, the internet limits of an app and the limits of an access token now work, and the secret of an SSO provider is encrypted.
+
+**Before you update:** make a backup, read [the upgrade guide](docs/UPGRADE.md), and update the agents too. If you use OIDC, your provider has to send the `email` claim. An access token with a scope other than `*` can now only look. **Push webhooks from before 1.0.0-rc.1 stop working**: the guide says how to find and replace them.
+
 ### Added
 
 - **The map of a project** (#823): **Map**, next to the list, joins its domains, its apps and its databases, with the state of each one, and shows which domain does not open and why. [Guide](docs/user/projects-workloads.md#list-and-map).
@@ -138,6 +156,7 @@
 - **A program that writes a lot to the disk does not end its micro-VM** (#812): what it wrote counted as memory of the sandbox, and a slow disk could not free it in time. Norix started it again with its files, and without what was in memory. The limit of memory does not change.
 - **The output of a short command in a micro-VM is not lost when the server is very busy** (#808): the command ended well and with an empty output, because nobody had had time to read it.
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.
+- **Many micro-VMs at once on a rented server of Amazon do not end by themselves** (#802). When one moved from a processor to another, the processor could refuse to go on with it. There, each one now stays in its own. Other servers do not change. Tried in CI, on the machines of Amazon that it has.
 - **A backup of a volume is of one instant** (#798). Before, an app that wrote during the backup could leave a database such as SQLite that could not be opened, and the backup looked good. Now an app with up to 1 GB stops for a moment while its files are copied. Update the agents, and make a new backup.
 - **Each service of the catalog comes back from a backup with its data** (#798), and a test checks it every night. It found these:
   - Flowise kept its files outside of its volume, so they were lost with each update.

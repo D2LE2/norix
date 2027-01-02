@@ -79,7 +79,7 @@ export function ConnectNodePage() {
     )
   }
 
-  const release = /^v?\d/.test(version) ? `v${version.replace(/^v/, '')}` : 'v1.0.0-rc.1'
+  const release = /^v?\d/.test(version) ? `v${version.replace(/^v/, '')}` : 'v1.0.0'
   const command = key
     ? `curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/${release}/scripts/install-agent.sh \\\n  | bash -s -- --version ${release} \\\n      --control-plane '${address.trim().replace(/['\s]/g, '')}' \\\n      --token '${key.token}'`
     : ''

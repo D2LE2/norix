@@ -41,7 +41,7 @@ Each service of the catalog has a fixed version, asks for its passwords, keeps i
 - **Coolify**, if you want a large catalog, or a project with years of use and a large community.
 - **Norix**, if you have several servers and want it to choose where each app goes and to move them when one goes down, or if several teams share the panel and their data must be kept apart by the database itself.
 
-Norix is in beta. The [table of what is ready](../../VISION.md#3-honest-status-feature-maturity) says the state of each part, and the [full comparison](../../VISION.md#4-how-we-compare-nov-2026) includes other products.
+Some parts of Norix are in beta. The [table of what is ready](../../VISION.md#3-honest-status-feature-maturity) says the state of each part, and the [full comparison](../../VISION.md#4-how-we-compare-nov-2026) includes other products.
 
 ## Names
 

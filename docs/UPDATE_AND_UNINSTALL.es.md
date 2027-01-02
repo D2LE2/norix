@@ -2,7 +2,7 @@
 
 English: [UPDATE_AND_UNINSTALL.md](./UPDATE_AND_UNINSTALL.md)
 
-Los ejemplos usan **`v1.0.0-rc.1`**. Escribe la versión que quieras.
+Los ejemplos usan **`v1.0.0`**. Escribe la versión que quieras.
 
 ## Dónde ver la versión
 
@@ -36,22 +36,22 @@ sudo -u postgres pg_dump norix > "/var/lib/norix/backups/norix-$(date +%F).sql"
 
 ```bash
 norix-control-plane check
-norix-control-plane update --version v1.0.0-rc.1
+norix-control-plane update --version v1.0.0
 norix-control-plane uninstall [--purge] [--purge-db]
 ```
 
 **Bare** (el instalador se puede repetir):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare --supervise none   # laboratorio
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- --mode bare --supervise none   # laboratorio
 # En un VPS con systemd, quita --supervise none
 ```
 
 **Docker Compose:**
 
 ```bash
-./scripts/install.sh upgrade --version v1.0.0-rc.1
+./scripts/install.sh upgrade --version v1.0.0
 ```
 
 Comprueba:
@@ -59,7 +59,7 @@ Comprueba:
 ```bash
 norix-control-plane check
 curl -sf http://127.0.0.1:8000/status   # o tu dirección pública
-# → "version": "1.0.0-rc.1"
+# → "version": "1.0.0"
 ```
 
 ### 3. Agents
@@ -71,12 +71,12 @@ La página del nodo → **Actualizar**. El agent lo hace en su siguiente aviso.
 
 ```bash
 # Usa el agent.env y el node-state que ya existen; no hace falta otro token:
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
-  | bash -s -- --update --version v1.0.0-rc.1 --supervise auto
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/install-agent.sh \
+  | bash -s -- --update --version v1.0.0 --supervise auto
 
 # O con el propio binario:
 norix-agent check
-norix-agent update --version v1.0.0-rc.1
+norix-agent update --version v1.0.0
 norix-agent uninstall [--purge]
 ```
 

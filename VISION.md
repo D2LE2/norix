@@ -3,7 +3,7 @@
 > The self-hosted PaaS with a real scheduler and hard multi-tenant isolation.
 > Not "Docker on one server with a nice UI" — a control plane that places, isolates and reconciles workloads across many nodes.
 
-Status: **1.0.0-rc.1** · Maturity table checked against the code: 2026-12-31 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
+Status: **1.0.0** · Maturity table checked against the code: 2026-12-31 ([#354](https://github.com/D2LE2/norix/issues/354)) · License: Apache-2.0
 Living docs: this file (vision) · [`ISSUES.md`](ISSUES.md) (how to find work in GitHub Issues) · [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) (sprint detail)
 
 ---
@@ -98,8 +98,6 @@ We label every capability so nobody has to guess. Source: review of the code and
 | SDK of E2B with Norix | Experimental, off by default | [A part of its protocol](docs/user/e2b-compat.md), with `NORIX_E2B=1`. In CI with the published packages |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
-
-**Known limits of rc.1:** Norix does not download again a tag that changed, such as `latest`, and ignores the thresholds of the health checks ([#373](https://github.com/D2LE2/norix/issues/373)): deploy with a new tag or a digest.
 
 ## 4. How we compare (Nov 2026)
 

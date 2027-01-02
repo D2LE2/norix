@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License" /></a>
   <a href="https://github.com/D2LE2/norix"><img src="https://img.shields.io/badge/github-D2LE2%2Fnorix-0b7285" alt="GitHub" /></a>
   <a href="docs/ESTADO_Y_PLAN_V1.md"><img src="https://img.shields.io/badge/status-beta-0b7285" alt="Status" /></a>
-  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0--rc.1-0b7285" alt="Version" /></a>
+  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0-0b7285" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@ Until `get.norix.dev` exists, the installer is served from this GitHub repo.
 Prefer pinning a release tag. The bare installer and `install-agent.sh` check **SHA256SUMS** and the **cosign** signature, and stop if either fails or cannot be downloaded. If the server has no `cosign`, they download a fixed version (about 100–150 MB), check its hash and remove it at the end. Manual flow:
 
 ```bash
-TAG=v1.0.0-rc.1
+TAG=v1.0.0
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 ASSET=norix-control-plane-linux-${ARCH}
 
@@ -71,22 +71,22 @@ Only for your own builds: `NORIX_SKIP_CHECKSUM=1` (with local `NORIX_BINARY_FILE
 ### Docker mode
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash
 ```
 
 ### Bare mode (no Docker)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- --mode bare
 ```
 
 Labs / containers without systemd:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- --mode bare --supervise none
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- --mode bare --supervise none
 ```
 
 Optional: `--port 8000`, `--public-url https://norix.example.com`, and `--panel-domain norix.example.com --acme-email you@example.com` to put the panel behind Caddy with automatic HTTPS ([production TLS](docs/user/production-tls.md)). Re-runs are idempotent and keep the existing configuration.
@@ -108,7 +108,7 @@ Pin any branch or tag with `NORIX_REF=`. To track unreleased changes, use `NORIX
 Create a join token under **Nodes**, then on each worker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/install-agent.sh \
   | bash -s -- --control-plane https://norix.example.com --token '…'
 # auto: systemd on a real VPS; nohup in labs/containers without systemd
 # (--supervise none|systemd, --no-start, --foreground also supported)
@@ -121,7 +121,7 @@ Workers need **Docker or containerd** for Git builds and containers (bare contro
 
 ```bash
 git clone https://github.com/D2LE2/norix.git && cd norix
-git checkout v1.0.0-rc.1
+git checkout v1.0.0
 cp deploy/norix/env.production.example .env   # set strong passwords
 docker compose --env-file .env -f deploy/norix/docker-compose.prod.yml up -d --build
 ```
@@ -189,7 +189,7 @@ Every tenant-scoped table has Postgres row-level security (RLS) enabled and forc
 | **Databases** | PostgreSQL, MySQL, MariaDB and Redis with checked, automatic backups. A PostgreSQL one can have a [live replica](docs/user/databases.md#a-live-replica-on-another-server) on another server (beta) |
 | **Services** | [25 ready-made apps](docs/user/app-templates.md), such as WordPress or Nextcloud, with the database that they need |
 | **Sandboxes** (beta) | A temporary place for code that an AI agent writes, [in a micro-VM or with gVisor](docs/user/sandboxes.md), with copies, templates and rules |
-| **Integrations** (beta) | [Logs](docs/user/log-drains.md) and [audit log](docs/user/audit-export.md) outside of Norix, [secrets from Vault or AWS](docs/user/external-secrets.md), and [clouds without a saved key](docs/user/workload-identity.md). With the CLI and the API for now |
+| **Integrations** (beta) | [Logs](docs/user/log-drains.md) and [audit log](docs/user/audit-export.md) outside of Norix, [secrets from Vault or AWS](docs/user/external-secrets.md), and [clouds without a saved key](docs/user/workload-identity.md) |
 | **SDKs** | Minimal, experimental TypeScript, Python and Go clients in [`sdk/`](sdk/) |
 
 ---
@@ -203,7 +203,7 @@ Every tenant-scoped table has Postgres row-level security (RLS) enabled and forc
 
 ## Status
 
-**Release candidate** (`1.0.0-rc.1`): the first version we recommend trying on your own servers. Nobody outside the project has reviewed its security yet. Living status: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) · vision: [`VISION.md`](VISION.md) · backlog: [`ISSUES.md`](ISSUES.md).
+**1.0.0**: from this version, a change that breaks the API needs a 2.0. The [table of what is ready](VISION.md#3-honest-status-feature-maturity) says which parts are stable and which are beta or experimental. Nobody outside the project has reviewed its security yet. Living status: [`docs/ESTADO_Y_PLAN_V1.md`](docs/ESTADO_Y_PLAN_V1.md) · vision: [`VISION.md`](VISION.md) · backlog: [`ISSUES.md`](ISSUES.md).
 
 **Spanish:** [`README.es.md`](README.es.md) · [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md).
 

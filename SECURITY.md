@@ -12,9 +12,8 @@ The preferred channel is GitHub private vulnerability reporting: open a draft ad
 
 | Version | Supported |
 |---|---|
-| 1.0.0-rc.x | Yes: fixes go in the next candidate |
-| 1.0.0-beta.x | No: [update](docs/UPGRADE.md) |
-| 1.0.x (GA) | Yes, once released |
+| 1.0.x | Yes |
+| 1.0.0-rc.x, 1.0.0-beta.x | No: [update](docs/UPGRADE.md) |
 | < 1.0 / alpha | Best effort |
 
 ## Workload environment variables
@@ -45,7 +44,7 @@ A repository can use only its own files, and a Compose stack cannot ask for acce
 
 ## Release checklist
 
-Before each release candidate we run the [Stage 0 checklist](docs/runbooks/STAGE0_RC1_CHECKLIST.md) / [ES](docs/runbooks/STAGE0_RC1_CHECKLIST.es.md).
+Before each release we run the [Stage 0 checklist](docs/runbooks/STAGE0_RC1_CHECKLIST.md) / [ES](docs/runbooks/STAGE0_RC1_CHECKLIST.es.md).
 
 ## Secrets
 

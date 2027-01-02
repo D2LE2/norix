@@ -1,7 +1,7 @@
 # Norix Agent — Checklist de producción
 
 **Estado Beta 1 (2026-11-15):** DoD de código cerrado (contenedor + wasm staging + micro-VM gated).  
-Pendiente ops: E2E agent↔CP y tag `v1.0.0-rc.1` tras merge (GA después; ver `docs/ESTADO_Y_PLAN_V1.md` §4 y `ISSUES.md`).
+Lo que falta para publicar está en [`V1_0_0_RELEASE_GATE.es.md`](./runbooks/V1_0_0_RELEASE_GATE.es.md).
 
 ## DoD cumplido
 

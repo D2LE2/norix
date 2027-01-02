@@ -1,6 +1,6 @@
 # De un servidor vacío a tu primera app
 
-Instala Norix, despliega una app, ponle un dominio con HTTPS, deshaz un despliegue malo y bórralo todo. Son unos 20 minutos. Necesitas la versión **1.0.0-rc.1** o posterior.
+Instala Norix, despliega una app, ponle un dominio con HTTPS, deshaz un despliegue malo y bórralo todo. Son unos 20 minutos. Necesitas la versión **1.0.0** o posterior.
 
 **Necesitas**
 
@@ -11,8 +11,8 @@ Instala Norix, despliega una app, ponle un dominio con HTTPS, deshaz un desplieg
 ## 1. Instala
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/get-norix.sh \
-  | NORIX_REF=v1.0.0-rc.1 bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/get-norix.sh \
+  | NORIX_REF=v1.0.0 bash -s -- \
       --panel-domain norix.example.com --acme-email tu@example.com
 ```
 
@@ -54,7 +54,7 @@ curl -I https://web.example.com     # HTTP/2 200
 1. Abre la app → **Ajustes**, cambia la imagen a `nginx:1.29-alpine-slim` y pulsa **Guardar y desplegar**. El contenedor antiguo responde hasta que el nuevo está listo.
 2. Abre **Despliegues**, elige la anterior y pulsa **Volver a esta versión**.
 
-Usa un tag nuevo o un digest en cada versión. Norix no vuelve a descargar un tag que ya tiene, como `latest` ([#373](https://github.com/D2LE2/norix/issues/373)).
+Usa un tag nuevo o un digest en cada versión, y así sabes qué se ejecuta. Con un tag que cambia, como `latest`, cada despliegue lo descarga otra vez.
 
 ## 6. Haz una copia
 

@@ -10,8 +10,8 @@ Desired state arrives with its periodic check-in **and** via a `WatchDesired` lo
 2. Enter your server as root and paste it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0-rc.1/scripts/install-agent.sh \
-  | bash -s -- --version v1.0.0-rc.1 \
+curl -fsSL https://raw.githubusercontent.com/D2LE2/norix/v1.0.0/scripts/install-agent.sh \
+  | bash -s -- --version v1.0.0 \
       --control-plane 'https://YOUR_CP' \
       --token 'JOIN_TOKEN'
 ```
@@ -46,7 +46,7 @@ Keep agent versions aligned with the panel.
 | Path | How |
 |---|---|
 | **Panel** | The page of the node says when it has another version than the panel → **Update**. The agent updates itself in a few seconds |
-| **CLI on the node** | `norix-agent update --version v1.0.0-rc.1` or `install-agent.sh --update --version …` |
+| **CLI on the node** | `norix-agent update --version v1.0.0` or `install-agent.sh --update --version …` |
 | **Check** | `norix-agent check` (no key to add a node required) |
 
 Full detail: [`UPDATE_AND_UNINSTALL.md`](../UPDATE_AND_UNINSTALL.md).

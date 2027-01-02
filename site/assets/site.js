@@ -14,7 +14,7 @@ const morph = (change, type) => {
   return document.startViewTransition(change).finished.finally(() => type && document.documentElement.classList.remove(type))
 }
 
-// The figures count up when they come into view. The one of the deploy takes its real time: 3.6 s.
+// The figures count up when they come into view. The one of the deploy takes its real time: 2.8 s.
 const figures = document.querySelectorAll('.size dl > div')
 if (figures.length && !still.matches) {
   const run = (figure) => {
@@ -28,7 +28,7 @@ if (figures.length && !still.matches) {
     const ease = (x) => (real ? x : 1 - (1 - x) ** 3)
     const put = (n) => { count.textContent = end.replace(number, n.toFixed(decimals).replace('.', number.includes(',') ? ',' : '.')) }
     const bar = figure.querySelector('.bar i')
-    const full = figure.classList.contains('memory') ? 0.194 : 1
+    const full = figure.classList.contains('memory') ? 0.236 : 1
     let begin
     const step = (now) => {
       begin ??= now

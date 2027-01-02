@@ -239,8 +239,8 @@ export const PAGES = {
   sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
-/** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */
-export async function openSample(page: Page, { theme = 'light', locale = 'en' } = {}) {
+/** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. `change` edits each answer. */
+export async function openSample(page: Page, { theme = 'light', locale = 'en', change = (json: unknown, _call: string) => json } = {}) {
   const missing = new Set<string>()
   await page.clock.setFixedTime(NOW)
   await page.route(/\/(api|auth|v1\.\w+)\/|\/status$/, (route) => {
@@ -248,7 +248,7 @@ export async function openSample(page: Page, { theme = 'light', locale = 'en' } 
     const rpc = /\/v1\.(\w+\/\w+)$/.exec(path)?.[1]
     const json = rpc ? RPC[rpc] : REST[path.replace(/^\/(api\/)?/, '')]
     if (json === undefined) missing.add(rpc ?? path)
-    return route.fulfill({ json: (typeof json === 'function' ? json(route.request().postDataJSON()) : json) ?? {} })
+    return route.fulfill({ json: change((typeof json === 'function' ? json(route.request().postDataJSON()) : json) ?? {}, rpc ?? path) })
   })
   // The terminal of a sandbox, with something in it.
   await page.routeWebSocket(/\/api\/sandboxes\/[^/]+\/terminal$/, (socket) => {
@@ -270,7 +270,7 @@ export async function openSample(page: Page, { theme = 'light', locale = 'en' } 
 /** The pages with the image, for who has not signed in yet or has just done it. */
 export const DOORS = { 'sign-in': '/login', 'first-account': '/login?new', welcome: '/welcome' }
 
-export async function openDoor(page: Page, name: keyof typeof DOORS, look: { theme?: string; locale?: string } = {}) {
+export async function openDoor(page: Page, name: keyof typeof DOORS, look: Parameters<typeof openSample>[1] = {}) {
   await openSample(page, look)
   await page.route('**/GetBootstrapStatus', (route) => route.fulfill({ json: { configured: name !== 'first-account' } }))
   await page.route('**/auth/*/providers', (route) => route.fulfill({ json: route.request().url().includes('oidc') ? [{ id: 'p1', name: 'Company' }] : [] }))

@@ -2,6 +2,8 @@
 
 Conecta tu cuenta una vez en **Repositorios**, y elige los repositorios de una lista, también los privados. Solo el owner y los administradores pueden conectar una.
 
+> **Todavía sin probar con cuentas reales de GitHub y GitLab.** Las pruebas usan un Gitea de verdad, y GitHub y GitLab simulados (#327).
+
 El panel necesita una dirección pública con HTTPS en `NORIX_PUBLIC_URL`, para que puedan avisarle de los cambios.
 
 ## GitHub
