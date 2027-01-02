@@ -29,15 +29,23 @@ func setSandboxDomains(ctx context.Context, tx pgx.Tx, item Sandbox, ports []San
 	if _, err := tx.Exec(ctx, `DELETE FROM sandbox_domains WHERE sandbox_id = $1::uuid AND NOT hostname = ANY($2)`, item.ID, names); err != nil {
 		return err
 	}
+	if err := lockHostnames(ctx, tx, names...); err != nil {
+		return err
+	}
 	for _, port := range ports {
 		if port.Domain == "" {
 			continue
 		}
-		var app bool
-		if err := tx.QueryRow(ctx, `SELECT domain_of_an_app($1)`, port.Domain).Scan(&app); err != nil {
+		var used bool
+		var app string
+		if err := tx.QueryRow(ctx, `SELECT domain_of_an_app($1), COALESCE((SELECT w.name FROM domain_routes d JOIN workloads w ON w.id = d.workload_id
+			WHERE same_visitors(d.hostname, $1) LIMIT 1), '')`, port.Domain).Scan(&used, &app); err != nil {
 			return err
 		}
-		if app {
+		if app != "" {
+			return SandboxProblemf(SandboxInvalid, "%s is the domain of the app %q: remove it there first", port.Domain, app)
+		}
+		if used {
 			return SandboxProblemf(SandboxInvalid, "%s is the domain of an app: remove it there first", port.Domain)
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO sandbox_domains (hostname, organization_id, sandbox_id, port) VALUES ($1, $2::uuid, $3::uuid, $4)
@@ -58,18 +66,21 @@ func CheckSandboxDomain(hostname string, reserved ...string) error {
 	if len(hostname) > 253 || !validHostname.MatchString(hostname) || !strings.Contains(hostname, ".") {
 		return SandboxProblemf(SandboxInvalid, "%q is not a domain, such as demo.example.com", hostname)
 	}
-	for _, name := range []string{"NORIX_PUBLIC_URL", "NORIX_PANEL_ADDRESS", "NORIX_WEB_ORIGIN", "CORS_ALLOWED_ORIGINS"} {
-		for address := range strings.SplitSeq(os.Getenv(name), ",") {
-			if panel, err := url.Parse(strings.TrimSpace(address)); err == nil {
-				reserved = append(reserved, strings.ToLower(panel.Hostname()))
-			}
-		}
-	}
-	reserved = append(reserved, strings.ToLower(strings.TrimSpace(os.Getenv("NORIX_PANEL_DOMAIN"))))
-	if slices.Contains(reserved, hostname) {
+	if isPanelAddress(hostname) || slices.Contains(reserved, hostname) {
 		return SandboxProblemf(SandboxInvalid, "%s is the address of the panel: what answers in a sandbox cannot be there", hostname)
 	}
 	return nil
+}
+
+func isPanelAddress(hostname string) bool {
+	for _, name := range []string{"NORIX_PUBLIC_URL", "NORIX_PANEL_ADDRESS", "NORIX_WEB_ORIGIN", "CORS_ALLOWED_ORIGINS"} {
+		for address := range strings.SplitSeq(os.Getenv(name), ",") {
+			if panel, err := url.Parse(strings.TrimSpace(address)); err == nil && strings.EqualFold(panel.Hostname(), hostname) {
+				return true
+			}
+		}
+	}
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("NORIX_PANEL_DOMAIN")), hostname)
 }
 
 // SandboxOfDomain finds the sandbox and the port of a name, for a visitor, who has no organization.

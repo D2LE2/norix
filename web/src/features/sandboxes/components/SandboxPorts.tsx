@@ -89,6 +89,7 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
   const [access, setAccess] = useState('token')
   const [domain, setDomain] = useState('')
   const [wrong, setWrong] = useState('')
+  const [wrongName, setWrongName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -102,12 +103,16 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
     if (!good || taken) return
     setBusy(true)
     setError('')
+    setWrongName('')
+    const name = domain.trim().toLowerCase()
     try {
-      const opened = await openPort(id, number, access, domain.trim())
+      const opened = await openPort(id, number, access, name)
       if (!opened) throw new Error('empty answer')
       onDone(opened)
     } catch (cause) {
-      setError(apiError(cause))
+      // What the panel says about the name has the name in it.
+      if (name && String(cause).includes(name)) setWrongName(apiError(cause))
+      else setError(apiError(cause))
       setBusy(false)
     }
   }
@@ -122,7 +127,7 @@ function PortForm({ id, open, onClose, onDone }: { id: string; open: number[]; o
       <details>
         <summary className="cursor-pointer text-sm font-[650]">{t('sandboxes.ports.own')}</summary>
         <div className="mt-4">
-          <FormField label={t('sandboxes.ports.name')} help={t('sandboxes.ports.ownHint')}>
+          <FormField label={t('sandboxes.ports.name')} help={t('sandboxes.ports.ownHint')} error={wrongName}>
             {(field) => <Input {...field} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={EXAMPLES.domain} disabled={busy} value={domain} onChange={(event) => setDomain(event.target.value)} />}
           </FormField>
         </div>

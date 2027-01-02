@@ -239,6 +239,7 @@ export const en = {
   'error.sandbox.copies': 'There are too many copies, or they take too much room. Delete some.',
   'error.sandbox.room': '{node} has no room for it now: it needs {mb} MB of memory. Stop another one there.',
   'error.sandbox.domain': '{name} is not a domain. Write one like demo.example.com.',
+  'error.sandbox.domainOfApp': 'The app {app} already uses it. Remove it there first.',
   'error.sandbox.domainApp': '{name} is the domain of an app. Remove it there first.',
   'error.sandbox.domainTaken': '{name} belongs to another sandbox. A name stays reserved for {days} days after its sandbox ends.',
   'error.sandbox.domainPanel': '{name} is the address of the panel. Use another one.',

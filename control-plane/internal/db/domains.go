@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -97,6 +98,11 @@ func EdgeHTTPSPort() string {
 // ErrInvalidHostname: the proxy would never receive a visit for this name.
 var ErrInvalidHostname = errors.New("hostname is not valid")
 
+// DomainProblem is why an app cannot have a name, for the person who asked for it.
+type DomainProblem string
+
+func (p DomainProblem) Error() string { return string(p) }
+
 var validHostname = regexp.MustCompile(`^(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?)*$`)
 
 func NormalizeHostname(hostname string) string {
@@ -154,6 +160,10 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 
+	if err := checkAppDomain(ctx, tx, tenantID, workloadID, hostname); err != nil {
+		return DomainRoute{}, err
+	}
+
 	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain assigned")
 	if err != nil {
 		return DomainRoute{}, err
@@ -190,6 +200,51 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 	return route, tx.Commit(ctx)
+}
+
+// checkAppDomain refuses a name that the panel or a port of a sandbox has: the app would hide it (#828). One that
+// the app has already stays.
+func checkAppDomain(ctx context.Context, tx pgx.Tx, tenantID, workloadID, hostname string) error {
+	if err := lockHostnames(ctx, tx, hostname); err != nil {
+		return err
+	}
+	var mine, other bool
+	var sandbox string
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT FROM domain_routes WHERE hostname = $1 AND workload_id = $2::uuid AND status <> 'deleting'),
+		       COALESCE((SELECT s.name FROM sandbox_domains d JOIN sandboxes s ON s.id = d.sandbox_id
+		                 WHERE d.freed_at IS NULL AND same_visitors(d.hostname, $1) LIMIT 1), ''),
+		       domain_of_another_port($1, $3::uuid)`, hostname, workloadID, tenantID).Scan(&mine, &sandbox, &other)
+	switch {
+	case err != nil:
+		return fmt.Errorf("check domain: %w", err)
+	case mine:
+		return nil
+	case isPanelAddress(hostname):
+		return DomainProblem(hostname + " is the address of the panel: an app cannot be there")
+	case sandbox != "":
+		return DomainProblem(fmt.Sprintf("%s is of the sandbox %q: close its port first", hostname, sandbox))
+	case other:
+		return DomainProblem(hostname + " is of a sandbox of another organization")
+	}
+	return nil
+}
+
+// lockHostnames makes the apps and the ports take turns until the end of the transaction. The names with the same
+// parent go together, because of the wildcards.
+func lockHostnames(ctx context.Context, tx pgx.Tx, names ...string) error {
+	parents := []string{}
+	for _, name := range names {
+		_, parent, _ := strings.Cut(name, ".")
+		parents = append(parents, parent)
+	}
+	slices.Sort(parents)
+	for _, parent := range parents {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('norix.hostname:' || $1, 0))`, parent); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID string, actor AuditActor) error {

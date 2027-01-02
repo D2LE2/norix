@@ -53,6 +53,7 @@ addTexts(en, [
   [/^there are \d+ copies of sandboxes/, 'error.sandbox.copies'],
   [/^the node (?<node>.+) has no room for it now: it needs (?<mb>\d+) MB/, 'error.sandbox.room'],
   [/^"(?<name>.*)" is not a domain/, 'error.sandbox.domain'],
+  [/^\S+ is the domain of the app "(?<app>.+)": remove/, 'error.sandbox.domainOfApp'],
   [/^(?<name>\S+) is the domain of an app/, 'error.sandbox.domainApp'],
   [/^(?<name>\S+) is of another sandbox\. .* for (?<days>\d+) days/, 'error.sandbox.domainTaken'],
   [/^(?<name>\S+) is the address of the panel/, 'error.sandbox.domainPanel'],

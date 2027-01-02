@@ -17,7 +17,7 @@ La página de un dominio tiene cuatro pasos. Cuando uno falla, dice qué hacer:
 
 La lista muestra lo primero que falta por hacer. El panel sabe la dirección de su propio servidor por `NORIX_PUBLIC_URL`. Sin ella, la página pide la IP pública del nodo.
 
-Un dominio abre una sola app. Para pasarlo a otra, quítalo de la primera.
+Un dominio abre una sola app. Para pasarlo a otra, quítalo de la primera. Si el nombre lo tiene un [puerto de un sandbox](./sandboxes.md#puertos), o uno que `*.example.com` incluye, Norix dice qué sandbox es: cierra antes ese puerto. Una app no puede tener la dirección del panel.
 
 **Quitar un dominio** lo cierra cuando el proxy lo confirma, normalmente en unos segundos. Los otros dominios de la app y el panel siguen abiertos. El registro DNS es tuyo: bórralo donde compraste el dominio.
 

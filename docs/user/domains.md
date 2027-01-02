@@ -17,7 +17,7 @@ The page of a domain has four steps. When one fails, it says what to do:
 
 The list shows the first thing that is left to do. The panel knows the address of its own server from `NORIX_PUBLIC_URL`. Without it, the page asks for the public IP of the node.
 
-A domain opens one app. To move it to another app, remove it from the first one.
+A domain opens one app. To move it to another app, remove it from the first one. If a [port of a sandbox](./sandboxes.md#ports) has the name, or a name that `*.example.com` covers, Norix says which sandbox it is: close that port first. An app cannot have the address of the panel.
 
 **Removing a domain** closes it when the proxy confirms, usually in a few seconds. The other domains of the app and the panel stay open. The DNS record is yours: delete it where you bought the domain.
 

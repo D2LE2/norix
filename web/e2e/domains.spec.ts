@@ -47,6 +47,10 @@ test.describe('Domains (#302)', () => {
     await expect(page.getByRole('alert')).toContainText('shop.example.com already opens shop')
     await page.getByLabel('App', { exact: true }).click()
     await page.getByRole('option', { name: 'shop (store)' }).click()
+    // So does a port of a sandbox (#828).
+    await page.route('**/v1.WorkloadService/AssignDomain', (route) => route.fulfill({ status: 400, json: { code: 'invalid_argument', message: 'shop.example.com is of the sandbox "demo": close its port first' } }), { times: 1 })
+    await add.click()
+    await expect(page.getByRole('alert')).toHaveText('The sandbox demo already uses it. Close its port first.')
     const sent = page.waitForRequest(/AssignDomain$/)
     await add.click()
     expect((await sent).postDataJSON()).toEqual({ workloadId: 'a1', hostname: 'shop.example.com' })

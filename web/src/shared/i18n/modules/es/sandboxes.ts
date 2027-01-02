@@ -240,6 +240,7 @@ export const es: Record<keyof typeof en, string> = {
   'error.sandbox.copies': 'Hay demasiadas copias, u ocupan demasiado. Borra alguna.',
   'error.sandbox.room': '{node} no tiene sitio ahora: necesita {mb} MB de memoria. Para otro que esté ahí.',
   'error.sandbox.domain': '{name} no es un dominio. Escribe uno como demo.example.com.',
+  'error.sandbox.domainOfApp': 'Ya lo usa la app {app}. Quítalo antes de allí.',
   'error.sandbox.domainApp': '{name} es el dominio de una app. Quítalo antes de ella.',
   'error.sandbox.domainTaken': '{name} es de otro sandbox. Un nombre se queda reservado {days} días después de terminar su sandbox.',
   'error.sandbox.domainPanel': '{name} es la dirección del panel. Usa otro.',
