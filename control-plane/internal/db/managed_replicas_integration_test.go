@@ -266,7 +266,7 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 	if r := replica(); !r.Stopped || r.VolumeName != db.ManagedDBVolumeName(database.ID) || plan(first) != nil {
 		t.Fatalf("%+v", r)
 	}
-	if got := one(`SELECT string_agg(action, ' ' ORDER BY position) FROM audit_events WHERE resource_id = $1`, database.ID); got != "database.replica_added database.replica_promoting database.replica_promoting database.replica_removed database.replica_added database.replica_promoting database.replica_promoted" {
+	if got := one(`SELECT string_agg(action, ' ' ORDER BY id) FROM audit_events WHERE resource_id = $1`, database.ID); got != "database.replica_added database.replica_promoting database.replica_promoting database.replica_removed database.replica_added database.replica_promoting database.replica_promoted" {
 		t.Fatalf("audit: %s", got)
 	}
 
