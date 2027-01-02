@@ -194,7 +194,7 @@ func TestLiveSandboxGit(t *testing.T) {
 
 		// A public one, in an image with git: what the program commits is a change too.
 		project, name := os.Getenv("NORIX_SANDBOX_PROJECT"), fmt.Sprint("git-", s.tier)
-		template := s.do("BuildSandboxTemplate", object{"projectId": project, "name": name, "base": "image:alpine/git:v2.47.2", "isolation": tierIsolation[s.tier], "egressMode": "deny"})["template"].(object)["id"]
+		template := s.do("BuildSandboxTemplate", object{"projectId": project, "name": name, "base": "image:alpine/git:v2.47.2", "memoryMb": 256, "isolation": tierIsolation[s.tier], "egressMode": "deny"})["template"].(object)["id"]
 		for range 300 {
 			if s.do("GetSandboxTemplate", object{"id": template})["template"].(object)["state"] != "building" {
 				break
