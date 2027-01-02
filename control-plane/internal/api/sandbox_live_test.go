@@ -476,6 +476,26 @@ func TestLiveSandboxFiles(t *testing.T) {
 }
 
 // The panel removes the ones that it prepares, and their names are its own.
+// A micro-VM that does nothing lets the processor of the server sleep (#834). With a command running it always did, so
+// the two looks are two commands.
+func TestLiveSandboxIdle(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if s.tier != "microvm" {
+			return
+		}
+		s.create(nil)
+		const seconds = 10
+		switches := func() int64 { return s.number("awk '/^ctxt/ {print $2}' /proc/stat") }
+		before := switches()
+		time.Sleep(seconds * time.Second)
+		if each := (switches() - before) / seconds; each > 40 {
+			t.Errorf("its programs changed %d times a second, and nobody asked for anything", each)
+		} else {
+			t.Logf("%d changes a second", each)
+		}
+	})
+}
+
 func TestLiveSandboxReservedName(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
 		if _, problem := s.call("CreateSandbox", object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT"), "name": "warm-cache"}); !strings.Contains(problem, "warm-") {

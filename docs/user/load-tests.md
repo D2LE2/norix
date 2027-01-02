@@ -133,17 +133,17 @@ Between two real servers, the time of the network is added to each command, and 
 
 ### Many at once in micro-VMs
 
-Each change makes 50 sandboxes from a template on one node with 4 processors and 16 GB, with 10 clients at the same time, and runs a command in each one. Two kinds of virtual machine of GitHub, between 2026-12-31 and 2027-01-01:
+Each change makes 50 sandboxes from a template on one node with 4 processors and 16 GB, with 10 clients at the same time, and runs a command in each one. Two kinds of virtual machine of GitHub, on 2027-01-02:
 
-| Measure | In Azure, 4 times | In Amazon, once |
+| Measure | In Azure, once | In Amazon, 7 times in 6 machines |
 |---|---:|---:|
-| To make the 50 | 8.5 to 12.2 s | 40.7 s |
-| A command in each of the 50 | 0.6 to 0.8 s | 22.2 s |
-| Memory of each one, that does nothing | 5 MiB | 13 MiB |
-| To start one alone, from zero, half of the times | 313 to 406 ms | 321 ms |
-| The same, from a template | 209 to 264 ms | 169 ms |
+| To make the 50 | 8.3 s | 5.9 to 6.6 s |
+| A command in each of the 50 | 0.5 s | 0.4 to 0.5 s |
+| Memory of each one, that does nothing | 5 MiB | 6 MiB |
+| To start one alone, from zero, half of the times | 329 ms | 296 to 328 ms |
+| The same, from a template | 227 ms | 153 to 175 ms |
 
-Before the templates and the ones that are ready, every start was from zero. These micro-VMs are inside of another virtual machine. In the one of Amazon, one alone is as fast, and 50 together wait much longer for a processor: measure yours before you put many on a rented server. There, Norix leaves each micro-VM in the same processor, because one that moves can end (#802). No real server was measured yet.
+Before the templates and the ones that are ready, every start was from zero. Before 2027-01-02, a micro-VM that did nothing woke up the server all the time (#834), and the same 6 machines of Amazon took between 9 and 92 s to make the 50. These micro-VMs are inside of another virtual machine. In the ones of Amazon, Norix leaves each micro-VM in the same processor, because one that moves can end (#802). No real server was measured yet.
 
 ## Related
 

@@ -167,12 +167,8 @@ func (s *liveSandbox) many(file io.Writer, body object) {
 	}
 	fmt.Fprintf(file, "\n%s: %d sandboxes from a template at the same time, made in %.1f s by %d clients. One command in each: %.1f s. Memory of all: %.0f MiB, %.0f of each one.\n",
 		s.tier, count, made.Seconds(), clients, asked.Seconds(), memory, memory/count)
-	// About three times what each kind of machine of CI takes (#449). With 50 virtual machines inside of one of Amazon,
-	// each of them waits much longer for a processor: 41 and 22 seconds, where one of Azure takes 12 and 1.
-	most, mostAsked := 40*time.Second, 5*time.Second
-	if vendor, _ := os.ReadFile("/sys/class/dmi/id/sys_vendor"); strings.HasPrefix(string(vendor), "Amazon") {
-		most, mostAsked = 120*time.Second, 60*time.Second
-	}
+	// More than three times what the machines of CI take, 6 to 10 seconds and less than one (#834).
+	const most, mostAsked = 40 * time.Second, 5 * time.Second
 	if made > most || asked > mostAsked {
 		s.Errorf("too slow: %s to make %d, and %s to ask them", made, count, asked)
 	}

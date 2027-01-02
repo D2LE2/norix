@@ -71,8 +71,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The programs, and a notice when one starts.
 #[derive(Default)]
-pub struct Table(Mutex<HashMap<String, Arc<Running>>>);
+pub struct Table(Mutex<HashMap<String, Arc<Running>>>, Condvar);
 
 pub enum Event {
     Output(u8, Vec<u8>),
@@ -468,6 +469,7 @@ impl Table {
                 return Ok(one);
             }
         };
+        self.1.notify_all();
         drop(command); // It has the other side of the terminal open.
         let mut readers: Vec<(u8, File)> = Vec::new();
         let input = match terminal {
@@ -568,8 +570,13 @@ impl Table {
         loop {
             let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
             let flags = libc::WEXITED | libc::WNOWAIT;
-            if unsafe { libc::waitid(libc::P_ALL, 0, &mut info, flags) } != 0 {
-                std::thread::sleep(Duration::from_millis(20));
+            let mut wait = |more| unsafe { libc::waitid(libc::P_ALL, 0, &mut info, flags | more) };
+            if wait(0) != 0 {
+                // No program runs. Looking again and again keeps the processor of the server awake (#834).
+                let all = lock(&self.0);
+                if wait(libc::WNOHANG) != 0 {
+                    drop(self.1.wait(all));
+                }
                 continue;
             }
             let mut all = lock(&self.0);
