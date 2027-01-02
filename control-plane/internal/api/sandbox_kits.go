@@ -348,8 +348,10 @@ func cleanKitAnswer(response *http.Response, addresses func([]byte) []byte, rewr
 	return nil
 }
 
-const screenScript = `[ -e /tmp/.X11-unix/X1 ] || exit 97
-maim --format png`
+// hasScreen asks the screen itself: its file stays after a stop.
+const hasScreen = "xdotool getdisplaygeometry >/dev/null 2>&1 || exit 97\n"
+
+const screenScript = hasScreen + "maim --format png"
 
 var goodKeys = regexp.MustCompile(`^[A-Za-z0-9_]{1,40}(\+[A-Za-z0-9_]{1,40}){0,4}$`)
 
@@ -359,7 +361,7 @@ func inputScript(actions []*paasv1.SandboxInput) (script string, args []string, 
 		return "", nil, db.SandboxProblemf(db.SandboxInvalid, "send between 1 and %d actions", mostInputs)
 	}
 	out := strings.Builder{}
-	out.WriteString("[ -e /tmp/.X11-unix/X1 ] || exit 97\nset -e\n")
+	out.WriteString(hasScreen + "set -e\n")
 	for i, action := range actions {
 		wrong := func(why string) error {
 			return db.SandboxProblemf(db.SandboxInvalid, "the action %d: %s", i+1, why)
