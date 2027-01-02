@@ -50,8 +50,13 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 	} else if deleted > 0 {
 		logger.Info("deleted old events of the audit log", "count", deleted)
 	}
-	_ = db.RetainMetricSamples(ctx, pool, db.MetricRetention)
-	_ = db.RetainUsageSamples(ctx, pool, db.MetricRetention)
+	// First the summary: nobody can make it without the samples.
+	if err := db.SaveUsageQuarters(ctx, pool); err != nil {
+		logger.Warn("the use of the last quarter of an hour", "error", err)
+	} else {
+		_ = db.RetainMetricSamples(ctx, pool, db.MetricRetention)
+		_ = db.RetainUsageSamples(ctx, pool, db.MetricRetention)
+	}
 
 	orgs, err := db.ListOrganizationIDs(ctx, pool)
 	if err != nil {

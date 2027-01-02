@@ -166,7 +166,7 @@ func (service MetricsService) UpsertAlertRule(ctx context.Context, request *paas
 	}}, nil
 }
 
-// MetricsPageHandler gives the last hour of each node, and what failed in the last days.
+// MetricsPageHandler gives what the nodes and the apps used in ?period=hour, day or week, and what failed in the last days.
 func MetricsPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 	return func(response http.ResponseWriter, request *http.Request) {
 		identity, err := identityFromRequest(request, systemPool)
@@ -174,7 +174,7 @@ func MetricsPageHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			refuse(response, err)
 			return
 		}
-		page, err := db.GetMetricsPage(request.Context(), appPool, identity.OrganizationID)
+		page, err := db.GetMetricsPage(request.Context(), appPool, identity.OrganizationID, db.ParseMetricsPeriod(request.URL.Query().Get("period")))
 		if err != nil {
 			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return

@@ -5,6 +5,8 @@ export const NOW = new Date('2026-12-20T10:00:00Z')
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString()
 const seconds = (minutes: number) => Math.floor(NOW.getTime() / 1000) + minutes * 60
 
+const MB = 1048576
+
 const PROJECTS = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Internal tools' }]
 const ENVIRONMENTS = [{ id: 'e1', projectId: 'p1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', projectId: 'p1', name: 'Staging', slug: 'staging', isolated: true }]
 const NODES = [
@@ -41,8 +43,7 @@ const STACK = {
 }
 const resource = (kind: string, id: string, name: string, more: object) => ({ kind, id, name, environment_id: 'e1', source: '', from_git: false, status: 'running', domain: '', address: '', nodes: 'fra-1', changed_at: ago(60), ...more })
 const deployment = (version: number, status: string, more = {}) => ({ id: `v${version}`, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: ago(3000 - version * 60), ...more })
-const point = (i: number) => ({ at: seconds(i - 55), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 })
-const MB = 1048576
+const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 }))
 const usage = (memory: number, limit: number, free = 1638) => {
   const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 31 : 12 + (i % 5) * 2, memory: (memory - 50 + i) * MB }))
   return {
@@ -77,7 +78,15 @@ const REST: Record<string, unknown> = {
     invitations: [{ id: 'i1', email: 'eva@example.com', role: 'member', expires_at: ago(-4000), expired: false }],
   },
   metrics: {
-    nodes: [{ id: 'n1', name: 'fra-1', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, points: Array.from({ length: 50 }, (_, i) => point(i)) }, { id: 'n2', name: NODES[1].name, status: 'offline', cpu: 0, memory_total_mb: 2048, memory_free_mb: 900, disk_free_mb: 1000, points: [] }],
+    period: 'hour', step: 60,
+    nodes: [
+      { id: 'n1', name: 'fra-1', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, last_seen: seconds(0), points: points.filter((_, i) => i < 25 || i > 31), cpu_peak: { at: seconds(-30), value: 84 }, memory_peak: { at: seconds(-1), value: 2540 } },
+      { id: 'n2', name: NODES[1].name, status: 'offline', cpu: 0, memory_total_mb: 2048, memory_free_mb: 900, disk_free_mb: 1000, last_seen: seconds(-42), points: points.slice(0, 8), cpu_peak: { at: seconds(-46), value: 32 }, memory_peak: { at: seconds(-43), value: 70 } },
+    ],
+    apps: [
+      { id: 'a1', name: 'web', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 31, memory: 239 * MB, memory_limit: 256 * MB },
+      { id: 'a2', name: 'mailer', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 0.4, memory: 88 * MB, memory_limit: 256 * MB },
+    ],
     failures: [{ id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'a2', project_id: 'p1', name: 'mailer', at: ago(30) }],
   },
   'ops/backups': { backups: [
