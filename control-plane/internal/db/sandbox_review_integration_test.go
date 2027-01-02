@@ -166,6 +166,20 @@ func TestSandboxReview(t *testing.T) {
 		}
 		exec(`DELETE FROM sandbox_domains WHERE hostname = $1`, "old."+parent)
 
+		// The names of a Compose app are other ones.
+		stack, err := db.CreateComposeStack(ctx, pools.app, org, db.CreateComposeStackInput{ProjectID: project, EnvironmentID: one(`SELECT id::text FROM environments WHERE project_id = $1::uuid LIMIT 1`, project), Name: "todo", GitURL: "https://git.example.com/a.git", GitRef: "main", ComposePath: "compose.yml", Domains: map[string]string{"web": "stack." + parent}}, db.AuditActor{})
+		must(err)
+		if err := open(org, again, "stack."+parent); err == nil || !strings.Contains(err.Error(), `the app "todo"`) {
+			t.Errorf("a port with the name of a Compose app: %v", err)
+		}
+		must(open(org, again, "taken."+parent))
+		save := func(name string) error {
+			_, err := db.UpdateComposeStackSpec(ctx, pools.app, org, stack.ID, nil, map[string]string{"web": name}, nil, db.AuditActor{})
+			return err
+		}
+		refused("a Compose app with the name of a port", `of the sandbox "box2"`, save("taken."+parent))
+		must(save("stack." + parent))
+
 		for i := range 20 {
 			race := fmt.Sprintf("race%d.%s", i, parent)
 			var both sync.WaitGroup
