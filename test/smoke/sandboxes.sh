@@ -186,6 +186,7 @@ cmp "$WORK/big" "$WORK/back" || fail "the file came back different"
 cli create --project "$NORIX_SANDBOX_PROJECT" --name lab --template python --memory-mb 256 >/dev/null
 echo 'x = 41' | cli code --id lab
 [[ "$(cli code --id lab -e 'print("hi"); x + 1')" == $'hi\n42' ]] || fail "code: $(cli code --id lab -e 'x')"
+[[ "$(cli code --id lab -e 'x' --output json | jq -r '.outputs[0].data["text/plain"]')" == 41 ]] || fail "code in JSON"
 ! cli code --id lab -e '1 / 0' 2>"$WORK/refused" && grep -q '^ZeroDivisionError' "$WORK/refused" || fail "an error of the code: $(cat "$WORK/refused")"
 cli code --id lab --save "$WORK/images" -e $'class I:\n  def _repr_png_(self): return b"png"\nI()' >/dev/null 2>&1
 [[ "$(cat "$WORK/images/1.png")" == png ]] || fail "an image: $(ls "$WORK/images")"

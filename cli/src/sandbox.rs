@@ -1805,13 +1805,8 @@ fn run_code(
     if let Some(folder) = save {
         std::fs::create_dir_all(folder).context("the folder of --save")?;
     }
-    let (mut failed, mut files) = (false, 0);
-    let (mut out, mut err) = (Screen::new(io::stdout()), Screen::new(io::stderr()));
-    frames(client, "StreamSandboxCode", body, |message| {
-        if !message["error"].is_null() || message["end"]["timedOut"] == true {
-            failed = true;
-        }
-        let data = &message["output"]["data"];
+    let mut files = 0;
+    let mut keep = |data: &Value| -> Result<()> {
         for (kind, content) in data.as_object().into_iter().flatten() {
             let (Some(folder), Some(content)) = (save, content.as_str()) else {
                 continue;
@@ -1828,10 +1823,27 @@ fn run_code(
             std::fs::write(&path, bytes).context("save an output")?;
             eprintln!("norix: saved {}", path.display());
         }
-        if output == OutputFormat::Json {
-            println!("{message}");
-            return Ok(());
+        Ok(())
+    };
+    if output == OutputFormat::Json {
+        let seconds = body["timeoutSeconds"].as_u64().filter(|it| *it > 0);
+        let limit = Duration::from_secs(seconds.unwrap_or(300)) + START;
+        let answer = call(client, "RunSandboxCode", body, limit)?;
+        for it in answer["outputs"].as_array().into_iter().flatten() {
+            keep(&it["data"])?;
         }
+        print_value(output, &answer)?;
+        let end = &answer["end"];
+        return Ok(!answer["error"].is_null() || end["timedOut"] == true || end["lost"] == true);
+    }
+    let mut failed = false;
+    let (mut out, mut err) = (Screen::new(io::stdout()), Screen::new(io::stderr()));
+    frames(client, "StreamSandboxCode", body, |message| {
+        if !message["error"].is_null() || message["end"]["timedOut"] == true {
+            failed = true;
+        }
+        let data = &message["output"]["data"];
+        keep(data)?;
         if let Some(part) = message["stdout"].as_str() {
             out.write_all(&B64.decode(part)?)?;
         }
