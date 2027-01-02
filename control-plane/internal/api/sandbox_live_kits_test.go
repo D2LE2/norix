@@ -81,7 +81,7 @@ func TestLiveSandboxKits(t *testing.T) {
 				png, _ := base64.StdEncoding.DecodeString(fmt.Sprint(s.do("GetSandboxScreen", object{})["png"]))
 				_ = os.WriteFile(folder+"/failed-"+s.tier+".png", png, 0o644)
 			}
-			s.Errorf("%s: it does not happen. %s", what, s.sh("cat /root/server.log 2>/dev/null | tail -5"))
+			s.Errorf("%s: it does not happen. %s", what, s.sh("cat /root/server.log /root/typed 2>/dev/null | tail -5"))
 		}
 
 		if slices.Contains(kits, "browser") {
@@ -211,7 +211,7 @@ with sync_playwright() as p:
 			return c
 		}
 		if slices.Contains(kits, "mcp-files") {
-			s.create(object{"template": prepared("mcp-files")})
+			s.create(object{"template": prepared("mcp-files"), "memoryMb": 512})
 			c := connect()
 			if got := ask(c, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`); !strings.Contains(got, `"write_file"`) {
 				s.Errorf("its tools: %.300s", got)
@@ -236,7 +236,7 @@ with sync_playwright() as p:
 			}
 		}
 		if slices.Contains(kits, "mcp-fetch") {
-			s.create(object{"template": prepared("mcp-fetch")})
+			s.create(object{"template": prepared("mcp-fetch"), "memoryMb": 512})
 			if got := ask(connect(), `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fetch","arguments":{"url":"https://blocked.example.com/"}}}`); !strings.Contains(got, `"isError":true`) {
 				s.Errorf("a site that nobody allowed: %.300s", got)
 			}
