@@ -6,7 +6,6 @@ import { AuthService } from '../gen/v1/auth_pb'
 import { DatabaseService } from '../gen/v1/database_pb'
 import { MetricsService } from '../gen/v1/metrics_pb'
 import { PreviewService } from '../gen/v1/preview_pb'
-import { SandboxService } from '../gen/v1/sandbox_pb'
 import { WasmService } from '../gen/v1/wasm_pb'
 import { TeamService } from '../gen/v1/team_pb'
 import { ProjectService, WorkloadService } from '../gen/v1/workload_pb'
@@ -52,7 +51,6 @@ export const agentClient = createClient(AgentService, transport)
 export const auditClient = createClient(AuditService, transport)
 export const metricsClient = createClient(MetricsService, transport)
 export const databaseClient = createClient(DatabaseService, transport)
-export const sandboxClient = createClient(SandboxService, transport)
 export const previewClient = createClient(PreviewService, transport)
 export const wasmClient = createClient(WasmService, transport)
 export const teamClient = createClient(TeamService, transport)

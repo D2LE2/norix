@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { sandboxClient } from '../../../api/clients'
+import { createClient } from '@connectrpc/connect'
+import { transport } from '../../../api/clients'
 import {
   AnswerSandboxApprovalRequestSchema,
   ChangeSandboxModelRequestSchema,
@@ -47,6 +48,7 @@ import {
   ListSandboxEventsRequestSchema,
   ListSandboxFilesRequestSchema,
   PauseSandboxRequestSchema,
+  SandboxService,
   SandboxState,
   SetSandboxEgressRequestSchema,
   SnapshotSandboxRequestSchema,
@@ -55,6 +57,9 @@ import {
   type Sandbox,
 } from '../../../gen/v1/sandbox_pb'
 import { sessionStore } from '../../auth/services/session'
+
+/** Here, and not with the others: only these pages download it. */
+const sandboxClient = createClient(SandboxService, transport)
 
 const ended = (item: Sandbox) => [SandboxState.EXPIRED, SandboxState.DELETED].includes(item.state) || ['destroyed', 'expired'].includes(item.status)
 
