@@ -162,6 +162,20 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await expect(page.locator('#workload-replicas')).toBeVisible()
   })
 
+  test('Enter waits for a slow page, and the environment stays (#841)', async ({ page }) => {
+    await withNode(page)
+    await signedIn(page)
+    await page.route('**/v1.ProjectService/ListProjects', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await route.continue()
+    })
+    await page.goto(`/projects/${projectId}/new?env=production`)
+    await page.getByPlaceholder(/Paste a GitHub link/).fill('https://github.com/acme/web')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#git-url')).toHaveValue('https://github.com/acme/web.git')
+    await expect(page).toHaveURL(/env=production/)
+  })
+
   test('search a database and create it with its backups', async ({ page }) => {
     await withNode(page)
     const sent = await answer(page, 'v1.DatabaseService/CreateManagedDatabase', { database: { id: 'd1', name: 'shop' } })

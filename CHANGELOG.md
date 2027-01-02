@@ -130,6 +130,7 @@
 
 ### Fixed
 
+- In **New resource**, Enter did nothing while the page was loading, and the environment could be lost (#841).
 - An app, or a Compose app, could take the name of a port of a sandbox, or the address of the panel, without a warning. Now Norix refuses it and says which sandbox has the name. The domains that you have stay (#828).
 - On a very busy server, a command in a micro-VM said that it does not answer after 5 seconds, and a new one could fail after 10. Now Norix waits up to 30 seconds, and a micro-VM that ended still says so at once (#834).
 - **A sandbox that was ready has its variables and its secrets from its first command** (#815). For an instant, a command could run without them.
