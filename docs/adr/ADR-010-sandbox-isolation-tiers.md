@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md), epic [#338](https://github.com/D2LE2/norix/issues/338), [#340](https://github.com/D2LE2/norix/issues/340), [#342](https://github.com/D2LE2/norix/issues/342)
+**Accepted** (2027-01-02, by the owner; proposed 2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md), epic [#338](https://github.com/D2LE2/norix/issues/338), [#340](https://github.com/D2LE2/norix/issues/340), [#342](https://github.com/D2LE2/norix/issues/342)
 
 > **Versions (2026-12-27):** v1.1.0 and v1.2.0 below follow the old distribution. The current one is in [ADR-009](./ADR-009-sandboxes-scope-and-releases.md#update-of-2026-12-27-new-distribution-of-the-versions).
 
@@ -59,7 +59,7 @@ Define explicit tiers, selected by an `isolation` policy, **never silently downg
 
 ## Update of 2026-12-29: what v1.1.0 does
 
-Proposed, like the rest of this ADR, until the owner confirms it.
+Accepted with the rest of this ADR.
 
 - **Tiers in v1.1.0:** T1 (`container`) and T2 (`gvisor`). T3 comes with v1.3.0. Until then `require-microvm` is refused with its reason, and never runs in another tier.
 - **`best-available` means gVisor when some node has it, and a container when none has it.** The answer always says which tier the sandbox has. In [hosted mode](../user/hosted-mode.md), where people who do not know each other share the nodes, `best-available` works as `require-gvisor`: there, a container is not enough.

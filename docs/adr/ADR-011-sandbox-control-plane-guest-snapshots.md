@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-010](./ADR-010-sandbox-isolation-tiers.md), epic [#338](https://github.com/D2LE2/norix/issues/338)
+**Accepted** (2027-01-02, by the owner; proposed 2026-11-27) · Deciders: maintainers · Related [ADR-009](./ADR-009-sandboxes-scope-and-releases.md), [ADR-010](./ADR-010-sandbox-isolation-tiers.md), epic [#338](https://github.com/D2LE2/norix/issues/338)
 
 > **Versions (2026-12-27):** v1.1.0 and v1.2.0 below follow the old distribution. The current one is in [ADR-009](./ADR-009-sandboxes-scope-and-releases.md#update-of-2026-12-27-new-distribution-of-the-versions).
 
@@ -63,7 +63,7 @@ Prefer **Connect streaming** (same family as the rest of the control plane) for 
 
 ## Update of 2026-12-29: the channel and the proxy in v1.1.0
 
-Proposed, like the rest of this ADR, until the owner confirms it.
+Accepted with the rest of this ADR.
 
 ### The channel ([#398](https://github.com/D2LE2/norix/issues/398))
 
@@ -98,7 +98,7 @@ With several panels ([HA](../runbooks/POSTGRES_HA_FAILOVER.md)), a node is conne
 
 ## Update of 2026-12-31: the version of Cloud Hypervisor
 
-Proposed, like the rest of this ADR, until the owner confirms it. It answers [#461](https://github.com/D2LE2/norix/issues/461).
+Accepted with the rest of this ADR. It answers [#461](https://github.com/D2LE2/norix/issues/461).
 
 - **Oldest version: v54.** It is the first one that promises that a copy of the memory works in the next two versions, that has a VM Generation ID (a restored kernel knows that it is a copy), and that restores the memory copy-on-write.
 - **The one that Norix downloads and tests: v55.0**, with the guest kernel 7.2.8 that the project publishes (`ch-release-v7.2.8-20261223`). Their versions and checksums are in [`scripts/microvm/fetch.sh`](../../scripts/microvm/fetch.sh). There is no "latest": a new version is a change in that file, after measuring it.
@@ -139,7 +139,7 @@ What follows from it, and from [its documentation](https://github.com/cloud-hype
 
 ## Update of 2026-12-31: the micro-VM and its guest
 
-Proposed, like the rest of this ADR, until the owner confirms it. It is what [#391](https://github.com/D2LE2/norix/issues/391), [#396](https://github.com/D2LE2/norix/issues/396) and [#397](https://github.com/D2LE2/norix/issues/397) built.
+Accepted with the rest of this ADR. It is what [#391](https://github.com/D2LE2/norix/issues/391), [#396](https://github.com/D2LE2/norix/issues/396) and [#397](https://github.com/D2LE2/norix/issues/397) built.
 
 - **`norix-guest` is the first program of the micro-VM**, in the first file system that the hypervisor gives to the kernel. It is not in the image, so an image cannot replace it, and an image works as it is. It is inside the agent (`agent/build.rs`): both have the same version. Its code is in [`guest/`](../../guest).
 - **Two disks.** The image, only to read, one file for all the micro-VMs that use it, with the digest as its name; and a disk with what the sandbox changed, that has its size. `overlayfs` in the guest puts them together. So a sandbox starts without copying its image, and its disk cannot grow.
