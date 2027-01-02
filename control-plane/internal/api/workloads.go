@@ -789,7 +789,12 @@ func releaseToProto(rel db.WorkloadRelease) *paasv1.WorkloadRelease {
 }
 
 func domainToProto(route db.DomainRoute) *paasv1.DomainRoute {
+	proof := db.DomainProof{}
+	if route.Proof != nil {
+		proof = *route.Proof
+	}
 	return &paasv1.DomainRoute{
+		ProofName: proof.Name, ProofValue: proof.Value,
 		Id: route.ID, WorkloadId: route.WorkloadID, Hostname: route.Hostname,
 		Status: route.Status, TlsMode: route.TLSMode, LastError: route.LastError,
 		HttpsUrl: db.DomainPublicURL(route.Hostname), EdgeGeneration: route.EdgeGeneration,

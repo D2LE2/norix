@@ -24,6 +24,7 @@ type DomainRoute struct {
 	TLSMode        string
 	EdgeGeneration int64
 	LastError      string
+	Proof          *DomainProof // nil: it does not wait for a code
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
@@ -164,6 +165,11 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 		return DomainRoute{}, err
 	}
 
+	waits, err := needsProof(ctx, tx, tenantID, hostname)
+	if err != nil {
+		return DomainRoute{}, fmt.Errorf("look for the code of a domain: %w", err)
+	}
+
 	generation, err := nextEdgeGeneration(ctx, tx, tenantID, "domain assigned")
 	if err != nil {
 		return DomainRoute{}, err
@@ -171,24 +177,33 @@ func AssignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID,
 
 	var route DomainRoute
 	err = tx.QueryRow(ctx, `
-		INSERT INTO domain_routes (organization_id, workload_id, hostname, status, tls_mode, edge_generation)
-		VALUES ($1::uuid, $2::uuid, $3, 'pending', $4, $5)
+		INSERT INTO domain_routes (organization_id, workload_id, hostname, status, tls_mode, edge_generation, waits_proof)
+		VALUES ($1::uuid, $2::uuid, $3, 'pending', $4, $5, $6)
 		ON CONFLICT (organization_id, hostname)
 		DO UPDATE SET
 			workload_id = EXCLUDED.workload_id,
 			tls_mode = EXCLUDED.tls_mode,
+			-- One that opens goes on.
+			waits_proof = EXCLUDED.waits_proof AND (domain_routes.waits_proof OR domain_routes.status = 'deleting'),
 			status = 'pending',
 			edge_generation = EXCLUDED.edge_generation,
 			last_error = '',
 			updated_at = NOW()
-		RETURNING id::text, organization_id::text, workload_id::text, hostname, status, tls_mode, edge_generation, last_error, created_at, updated_at`,
-		tenantID, workloadID, hostname, tlsMode, generation,
+		RETURNING id::text, organization_id::text, workload_id::text, hostname, status, tls_mode, edge_generation, last_error, created_at, updated_at, waits_proof`,
+		tenantID, workloadID, hostname, tlsMode, generation, waits,
 	).Scan(
 		&route.ID, &route.OrganizationID, &route.WorkloadID, &route.Hostname, &route.Status, &route.TLSMode,
-		&route.EdgeGeneration, &route.LastError, &route.CreatedAt, &route.UpdatedAt,
+		&route.EdgeGeneration, &route.LastError, &route.CreatedAt, &route.UpdatedAt, &waits,
 	)
 	if err != nil {
 		return DomainRoute{}, fmt.Errorf("assign domain: %w", err)
+	}
+	if waits {
+		record, err := readProof(ctx, tx, hostname)
+		if err != nil {
+			return DomainRoute{}, err
+		}
+		route.Proof = &record
 	}
 
 	_, _ = tx.Exec(ctx, `UPDATE workloads SET domain = $2, updated_at = NOW() WHERE id = $1::uuid`, workloadID, hostname)
@@ -208,18 +223,24 @@ func checkAppDomain(ctx context.Context, tx pgx.Tx, tenantID, workloadID, hostna
 	if err := lockHostnames(ctx, tx, hostname); err != nil {
 		return err
 	}
-	var mine, other bool
+	var mine bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM domain_routes WHERE hostname = $1 AND workload_id = $2::uuid AND status <> 'deleting')`, hostname, workloadID).Scan(&mine); err != nil || mine {
+		return err
+	}
+	return checkFreeName(ctx, tx, tenantID, hostname)
+}
+
+// checkFreeName needs the lock of lockHostnames.
+func checkFreeName(ctx context.Context, tx pgx.Tx, tenantID, hostname string) error {
+	var other bool
 	var sandbox string
 	err := tx.QueryRow(ctx, `
-		SELECT EXISTS (SELECT FROM domain_routes WHERE hostname = $1 AND workload_id = $2::uuid AND status <> 'deleting'),
-		       COALESCE((SELECT s.name FROM sandbox_domains d JOIN sandboxes s ON s.id = d.sandbox_id
+		SELECT COALESCE((SELECT s.name FROM sandbox_domains d JOIN sandboxes s ON s.id = d.sandbox_id
 		                 WHERE d.freed_at IS NULL AND same_visitors(d.hostname, $1) LIMIT 1), ''),
-		       domain_of_another_port($1, $3::uuid)`, hostname, workloadID, tenantID).Scan(&mine, &sandbox, &other)
+		       domain_of_another_port($1, $2::uuid)`, hostname, tenantID).Scan(&sandbox, &other)
 	switch {
 	case err != nil:
 		return fmt.Errorf("check domain: %w", err)
-	case mine:
-		return nil
 	case isPanelAddress(hostname):
 		return DomainProblem(hostname + " is the address of the panel: an app cannot be there")
 	case sandbox != "":
@@ -284,6 +305,17 @@ func UnassignDomain(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID 
 	return tx.Commit(ctx)
 }
 
+// waitingProofSQL joins the code that a domain of an app waits for.
+const waitingProofSQL = `LEFT JOIN domain_proofs p ON d.waits_proof AND p.domain = regexp_replace(d.hostname, '^\*\.', '')`
+
+func waitingProof(domain, code *string) *DomainProof {
+	if domain == nil || code == nil {
+		return nil
+	}
+	record := proofRecord(*domain, *code)
+	return &record
+}
+
 func ListDomains(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) ([]DomainRoute, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -295,8 +327,8 @@ func ListDomains(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID st
 	}
 	query := `
 		SELECT d.id::text, d.organization_id::text, d.workload_id::text, d.hostname, d.status, d.tls_mode,
-		       d.edge_generation, d.last_error, d.created_at, d.updated_at
-		FROM domain_routes d`
+		       d.edge_generation, d.last_error, d.created_at, d.updated_at, p.domain, p.code
+		FROM domain_routes d ` + waitingProofSQL
 	args := []any{}
 	if projectID != "" {
 		query += ` JOIN workloads w ON w.id = d.workload_id WHERE w.project_id = $1::uuid`
@@ -311,12 +343,14 @@ func ListDomains(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID st
 	result := make([]DomainRoute, 0)
 	for rows.Next() {
 		var route DomainRoute
+		var domain, code *string
 		if err := rows.Scan(
 			&route.ID, &route.OrganizationID, &route.WorkloadID, &route.Hostname, &route.Status, &route.TLSMode,
-			&route.EdgeGeneration, &route.LastError, &route.CreatedAt, &route.UpdatedAt,
+			&route.EdgeGeneration, &route.LastError, &route.CreatedAt, &route.UpdatedAt, &domain, &code,
 		); err != nil {
 			return nil, err
 		}
+		route.Proof = waitingProof(domain, code)
 		result = append(result, route)
 	}
 	return result, rows.Err()
@@ -359,7 +393,7 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 		JOIN workloads w ON w.id = d.workload_id
 		CROSS JOIN LATERAL (SELECT `+edgeNode+` AS node) e
 		LEFT JOIN workload_replicas wr ON wr.workload_id = w.id AND wr.replica_index = 0
-		WHERE d.status IN ('pending', 'provisioning', 'active', 'deleting', 'failed')
+		WHERE d.status = 'deleting' OR d.status IN ('pending', 'provisioning', 'active', 'failed') AND NOT d.waits_proof
 		ORDER BY d.hostname`)
 	if err != nil {
 		return DesiredEdgePlan{}, err
@@ -467,7 +501,7 @@ func getDesiredEdgePlan(ctx context.Context, pool *pgxpool.Pool, organizationID,
 
 	_, _ = tx.Exec(ctx, `
 		UPDATE domain_routes SET status = 'provisioning', updated_at = NOW()
-		WHERE status = 'pending'`)
+		WHERE status = 'pending' AND NOT waits_proof`)
 	if err := tx.Commit(ctx); err != nil {
 		return DesiredEdgePlan{}, err
 	}

@@ -97,7 +97,14 @@ func (service SandboxService) ExposeSandboxPort(ctx context.Context, request *pa
 		return nil, sandboxError("open a port", err)
 	}
 	service.audit(ctx, identity, "port_opened", item, map[string]string{"port": strconv.Itoa(int(port.Port)), "access": port.Access, "domain": port.Domain})
-	return &paasv1.ExposeSandboxPortResponse{Port: &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port), Token: plain}}, nil
+	out := &paasv1.SandboxPort{Port: port.Port, Access: port.Access, Domain: port.Domain, Url: sandboxPortURL(item, port.Port), Token: plain}
+	if err := service.withProofs(ctx, identity.OrganizationID, item, []*paasv1.SandboxPort{out}); err != nil {
+		return nil, err
+	}
+	if out.ProofName != "" {
+		out.Token = "" // It gets one when it opens: see CheckSandboxPort.
+	}
+	return &paasv1.ExposeSandboxPortResponse{Port: out}, nil
 }
 
 func withoutPort(ports []db.SandboxPort, port int32) []db.SandboxPort {

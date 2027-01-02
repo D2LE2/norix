@@ -186,7 +186,7 @@ func CreateComposeStack(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			}
 			return err
 		}
-		if err := writeStackSpec(ctx, tx, item.ID, in.PublicServices, in.Domains); err != nil {
+		if err := writeStackSpec(ctx, tx, tenantID, item.ID, in.PublicServices, in.Domains); err != nil {
 			return err
 		}
 		if err := upsertStackVariables(ctx, tx, tenantID, item.ID, in.Variables); err != nil {
@@ -435,7 +435,7 @@ func ListDesiredComposeStacksForNode(ctx context.Context, pool *pgxpool.Pool, te
 func UpdateComposeStackSpec(ctx context.Context, pool *pgxpool.Pool, tenantID, stackID string, public []string, domains, variables map[string]string, actor AuditActor) (ComposeStack, error) {
 	var out ComposeStack
 	err := withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		if err := writeStackSpec(ctx, tx, stackID, public, domains); err != nil {
+		if err := writeStackSpec(ctx, tx, tenantID, stackID, public, domains); err != nil {
 			return err
 		}
 		if err := upsertStackVariables(ctx, tx, tenantID, stackID, variables); err != nil {

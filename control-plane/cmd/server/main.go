@@ -83,6 +83,8 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("/api/compose/{id}/deploy-key", api.DeployKeyHandler(appPool, systemPool, norixdb.ComposeDeployKey))
 		api.GitConnections{AppPool: appPool, SystemPool: systemPool}.Register(mux)
 		mux.HandleFunc("GET /api/nodes/{nodeID}/resources", api.NodeResourcesHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/domain-proof", api.DomainProofHandler(appPool, systemPool))
+		mux.HandleFunc("PUT /api/domain-proof", api.DomainProofHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/domains", api.DomainsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/domains/{domainID}", api.DomainsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/people", api.PeopleHandler(appPool, systemPool))

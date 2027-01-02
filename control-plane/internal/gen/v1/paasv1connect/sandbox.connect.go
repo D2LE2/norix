@@ -98,6 +98,9 @@ const (
 	// SandboxServiceExposeSandboxPortProcedure is the procedure name of the SandboxService's
 	// ExposeSandboxPort RPC.
 	SandboxServiceExposeSandboxPortProcedure = "/v1.SandboxService/ExposeSandboxPort"
+	// SandboxServiceCheckSandboxPortProcedure is the procedure name of the SandboxService's
+	// CheckSandboxPort RPC.
+	SandboxServiceCheckSandboxPortProcedure = "/v1.SandboxService/CheckSandboxPort"
 	// SandboxServiceCloseSandboxPortProcedure is the procedure name of the SandboxService's
 	// CloseSandboxPort RPC.
 	SandboxServiceCloseSandboxPortProcedure = "/v1.SandboxService/CloseSandboxPort"
@@ -348,6 +351,13 @@ var (
 			Procedure:  SandboxServiceExposeSandboxPortProcedure,
 		}
 	})
+	sandboxServiceCheckSandboxPortSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("CheckSandboxPort"),
+			Procedure:  SandboxServiceCheckSandboxPortProcedure,
+		}
+	})
 	sandboxServiceCloseSandboxPortSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -532,6 +542,7 @@ type SandboxServiceClient interface {
 	MakeSandboxDir(context.Context, *v1.MakeSandboxDirRequest) (*v1.MakeSandboxDirResponse, error)
 	DeleteSandboxFile(context.Context, *v1.DeleteSandboxFileRequest) (*v1.DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(context.Context, *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error)
+	CheckSandboxPort(context.Context, *v1.CheckSandboxPortRequest) (*v1.CheckSandboxPortResponse, error)
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
@@ -632,6 +643,7 @@ type SandboxServiceHandler interface {
 	MakeSandboxDir(context.Context, *v1.MakeSandboxDirRequest) (*v1.MakeSandboxDirResponse, error)
 	DeleteSandboxFile(context.Context, *v1.DeleteSandboxFileRequest) (*v1.DeleteSandboxFileResponse, error)
 	ExposeSandboxPort(context.Context, *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error)
+	CheckSandboxPort(context.Context, *v1.CheckSandboxPortRequest) (*v1.CheckSandboxPortResponse, error)
 	CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error)
 	ListSandboxAgents(context.Context, *v1.ListSandboxAgentsRequest) (*v1.ListSandboxAgentsResponse, error)
 	SnapshotSandbox(context.Context, *v1.SnapshotSandboxRequest) (*v1.SnapshotSandboxResponse, error)
@@ -686,6 +698,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceMakeSandboxDirSpec(), Handler: adapter.makeSandboxDir},
 		connect.Method{Spec: sandboxServiceDeleteSandboxFileSpec(), Handler: adapter.deleteSandboxFile},
 		connect.Method{Spec: sandboxServiceExposeSandboxPortSpec(), Handler: adapter.exposeSandboxPort},
+		connect.Method{Spec: sandboxServiceCheckSandboxPortSpec(), Handler: adapter.checkSandboxPort},
 		connect.Method{Spec: sandboxServiceCloseSandboxPortSpec(), Handler: adapter.closeSandboxPort},
 		connect.Method{Spec: sandboxServiceListSandboxAgentsSpec(), Handler: adapter.listSandboxAgents},
 		connect.Method{Spec: sandboxServiceSnapshotSandboxSpec(), Handler: adapter.snapshotSandbox},
@@ -848,6 +861,10 @@ func (UnimplementedSandboxServiceHandler) DeleteSandboxFile(context.Context, *v1
 
 func (UnimplementedSandboxServiceHandler) ExposeSandboxPort(context.Context, *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ExposeSandboxPort is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) CheckSandboxPort(context.Context, *v1.CheckSandboxPortRequest) (*v1.CheckSandboxPortResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.CheckSandboxPort is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) CloseSandboxPort(context.Context, *v1.CloseSandboxPortRequest) (*v1.CloseSandboxPortResponse, error) {
@@ -1145,6 +1162,14 @@ func (c *sandboxServiceClient) DeleteSandboxFile(ctx context.Context, req *v1.De
 func (c *sandboxServiceClient) ExposeSandboxPort(ctx context.Context, req *v1.ExposeSandboxPortRequest) (*v1.ExposeSandboxPortResponse, error) {
 	var res v1.ExposeSandboxPortResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceExposeSandboxPortSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) CheckSandboxPort(ctx context.Context, req *v1.CheckSandboxPortRequest) (*v1.CheckSandboxPortResponse, error) {
+	var res v1.CheckSandboxPortResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceCheckSandboxPortSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1626,6 +1651,18 @@ func (h sandboxServiceHandler) exposeSandboxPort(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.ExposeSandboxPort(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) checkSandboxPort(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckSandboxPortRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckSandboxPort(ctx, &req)
 	if err != nil {
 		return err
 	}

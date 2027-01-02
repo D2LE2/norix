@@ -172,7 +172,11 @@ func (service SandboxService) GetSandbox(ctx context.Context, request *paasv1.Ge
 		return nil, sandboxError("get sandbox", err)
 	}
 	_, domain := sandboxPortBase()
-	return &paasv1.GetSandboxResponse{Sandbox: sandboxToProto(item), PortsAvailable: domain != ""}, nil
+	out := sandboxToProto(item)
+	if err := service.withProofs(ctx, identity.OrganizationID, item, out.Ports); err != nil {
+		return nil, err
+	}
+	return &paasv1.GetSandboxResponse{Sandbox: out, PortsAvailable: domain != ""}, nil
 }
 
 func (service SandboxService) GetSandboxPlace(ctx context.Context, request *paasv1.GetSandboxPlaceRequest) (*paasv1.GetSandboxPlaceResponse, error) {
