@@ -14,7 +14,7 @@ COPY --from=web /web/dist ./internal/webui/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /norix-control-plane ./cmd/server
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates \
+RUN apk add --no-cache ca-certificates git \
     && addgroup -S norix \
     && adduser -S -D -H -G norix norix
 USER norix
