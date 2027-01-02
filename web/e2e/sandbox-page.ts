@@ -29,3 +29,10 @@ export const more = async (page: Page, item: string | RegExp) => {
   await top(page, /^(More actions|Más acciones)$/).click()
   await page.getByRole('menuitem', { name: item, exact: true }).click()
 }
+/** Types in the terminal of a sandbox that has just opened. The shell of BusyBox asks the terminal where the cursor is, and loses the keys that arrive before the answer. */
+export async function typeInShell(page: Page, name: string, text: string) {
+  await expect(page.getByTestId('sandbox-terminal')).toContainText('#', { timeout: 120_000 })
+  await page.waitForTimeout(500)
+  await page.getByRole('textbox', { name: `Terminal of ${name}` }).focus()
+  await page.keyboard.type(text)
+}

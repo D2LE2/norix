@@ -98,6 +98,9 @@ func (service SandboxService) ListSandboxTriggers(ctx context.Context, request *
 	}
 	out := &paasv1.ListSandboxTriggersResponse{}
 	for _, one := range all {
+		if identity.ReadOnly || requireMutator(identity) != nil {
+			one.ResultURL = "" // It can have a key inside.
+		}
 		out.Triggers = append(out.Triggers, triggerToProto(one))
 	}
 	return out, nil

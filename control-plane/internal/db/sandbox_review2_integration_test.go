@@ -90,7 +90,7 @@ func TestSandboxReviewOfTheRest(t *testing.T) {
 	})
 
 	t.Run("an owner sees all of what is asked", func(t *testing.T) {
-		_, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project, EgressMode: "deny", Approvals: true}, who)
+		_, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project, EgressMode: "deny", Approvals: true}, false, who)
 		must(err)
 		ask := db.SandboxAsk{ProjectID: project, Template: "python", EgressMode: "restricted"}
 		for i := range 100 {
@@ -104,7 +104,7 @@ func TestSandboxReviewOfTheRest(t *testing.T) {
 		if len(found) != 1 || !strings.Contains(found[0].Wants, ask.EgressAllow[99]) {
 			t.Errorf("the last address is not there: %+v", found)
 		}
-		_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project}, who)
+		_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project}, false, who)
 		must(err)
 	})
 

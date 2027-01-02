@@ -177,8 +177,22 @@ func ListSandboxPolicies(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 	return found, err
 }
 
-// SetSandboxPolicy saves the one of a project, or of the organization. One that permits everything is deleted.
-func SetSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string, p SandboxPolicy, actor AuditActor) (saved SandboxPolicy, err error) {
+// misses says if some rule of these is not in the others.
+func (r *HoldRules) misses(others HoldRules) bool {
+	if r == nil {
+		return false
+	}
+	for _, it := range [][2][]string{{r.Addresses, others.Addresses}, {r.Credentials, others.Credentials}, {r.Commands, others.Commands}} {
+		if slices.ContainsFunc(it[0], func(rule string) bool { return !slices.Contains(it[1], rule) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// SetSandboxPolicy saves the one of a project, or of the organization. One that permits everything is deleted. With an access token, what waits for a person can only be more: or a
+// program could take away the question that stops it.
+func SetSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string, p SandboxPolicy, token bool, actor AuditActor) (saved SandboxPolicy, err error) {
 	p.EgressMode = firstNonEmpty(p.EgressMode, "open")
 	if !slices.Contains([]string{"", SandboxRequireGVisor, SandboxRequireMicroVM}, p.Isolation) || !slices.Contains([]string{"open", "restricted", "deny"}, p.EgressMode) {
 		return p, fmt.Errorf("%w: the isolation is require-gvisor, require-microvm or empty, and the internet open, restricted or deny", ErrInvalidSandbox)
@@ -205,20 +219,21 @@ func SetSandboxPolicy(ctx context.Context, pool *pgxpool.Pool, tenantID string, 
 		p.Holds = &holds
 	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		if p.Holds == nil || p.Record == nil {
-			old, err := sandboxPolicies(ctx, tx, `WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, p.ProjectID)
-			if err != nil {
-				return err
-			}
-			if len(old) == 0 {
-				old = []SandboxPolicy{{Holds: &HoldRules{}, Record: new(bool)}}
-			}
-			if p.Holds == nil {
-				p.Holds = old[0].Holds
-			}
-			if p.Record == nil {
-				p.Record = old[0].Record
-			}
+		old, err := sandboxPolicies(ctx, tx, `WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, p.ProjectID)
+		if err != nil {
+			return err
+		}
+		if len(old) == 0 {
+			old = []SandboxPolicy{{Holds: &HoldRules{}, Record: new(bool)}}
+		}
+		if p.Holds == nil {
+			p.Holds = old[0].Holds
+		}
+		if p.Record == nil {
+			p.Record = old[0].Record
+		}
+		if token && old[0].Holds.misses(*p.Holds) {
+			return SandboxProblemf(SandboxPolicyRefuses, "an access token cannot take away what waits for a person: an owner does it in the panel")
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sandbox_policies WHERE project_id IS NOT DISTINCT FROM NULLIF($1, '')::uuid`, p.ProjectID); err != nil {
 			return err

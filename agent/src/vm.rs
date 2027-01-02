@@ -877,7 +877,9 @@ impl Vms {
             "KeyringMode=private".into(),
             "UMask=0077".into(),
             "LimitCORE=0".into(),
-            format!("MemoryMax={}M", item.memory_mb + OVERHEAD_MB),
+            // Twice: when it writes a copy of its memory, what the disk does not have yet counts here too. With less,
+            // the kernel ends a micro-VM with a full memory in the middle of its copy.
+            format!("MemoryMax={}M", 2 * item.memory_mb + OVERHEAD_MB),
             "MemorySwapMax=0".into(),
             format!("CPUQuota={}%", item.cpu.max(1) * 100),
             "TasksMax=256".into(),

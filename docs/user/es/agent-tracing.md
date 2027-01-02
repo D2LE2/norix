@@ -36,7 +36,7 @@ Con `--project`, solo los sandboxes de ese proyecto. En la API es `sandbox_trace
 | `sandbox.exec` | Un comando o un terminal | Su programa, su código de salida y si se pasó de tiempo |
 | `chat <modelo>`, `embeddings <modelo>` | Una petición a [su modelo](./sandbox-models.md) | Los tokens, con los [nombres de OpenTelemetry para IA](https://opentelemetry.io/docs/specs/semconv/gen-ai/) |
 | `egress.request` | Fue a un sitio, o las reglas no le dejaron | El sitio, y si estaba permitido |
-| `sandbox.approval` | [Preguntó a una persona](./sandbox-approvals.md) | Para qué, y la respuesta |
+| `sandbox.approval` | [Preguntó a una persona](./sandbox-approvals.md) | Para qué, y la respuesta. La pregunta sobre un comando de la API solo está en la auditoría |
 | `sandbox.checkpoint` | Una [copia](./sandboxes.md#copias) | La copia, y si tiene la memoria |
 
 **Lo que no va:** los argumentos de un comando, lo que escribe, las preguntas y las respuestas del modelo, las direcciones dentro de un sitio y las claves. Cuando nadie sabe cuántos tokens usó una petición, `norix.usage.known` es `false`, y no hay número.

@@ -47,6 +47,28 @@ Cada fila dice qué lo demuestra. Para comprobarlo otra vez, abre la última eje
 
 **Resultado: está en la 1.0.0 como Beta.** No puede ser Estable mientras una de las dos últimas filas siga abierta.
 
+## Para agentes de IA
+
+Lo que pedían #478 y #479, que ahora es parte de la 1.0.0. «Los tres» son los aislamientos de arriba.
+
+| Criterio | | Qué lo demuestra |
+|---|---|---|
+| Un modelo sin su clave, con presupuestos | ✅ | `TestLiveSandboxModel` en los tres, con un proveedor de prueba (#486) |
+| Se pregunta antes a una persona | ✅ | `TestLiveSandboxHolds` en los tres (#490) |
+| Trazas y grabaciones sin secretos | ✅ | `TestLiveSandboxTraces`, `TestLiveSandboxRecordings` en los tres; una traza entera en un Jaeger 2.11 de verdad, a mano (#489) |
+| Volver a un paso | ✅ | `TestLiveSandboxCheckpoints` en los tres, con su tiempo en el resumen (#487) |
+| Sandboxes que trabajan juntos, y nadie más entra | ✅ | `TestLiveSandboxSessions` en los tres (#488) |
+| Código que conserva sus variables, y repositorios con una pull request | ✅ | `TestLiveSandboxCode`, `TestLiveSandboxGit` en los tres, con un Gitea simulado (#438, #492) |
+| Muchos a la vez, y sandboxes que empiezan solos | ✅ | `TestLiveSandboxBatches`, `TestLiveSandboxTriggers` en los tres, con un NATS de verdad (#494, #495) |
+| Navegador, escritorio y servidores MCP | ✅ | `TestLiveSandboxKits` en los tres, con los programas de verdad, y el tiempo de una pantalla (#439, #440, #493) |
+| Agentes de otros frameworks | ✅ | `test/agents`: Claude Agent SDK, OpenAI Agents SDK y LangGraph, con un modelo de prueba (#442, #496) |
+| Todo junto en una tarea | ✅ | `TestLiveAgentPlatform` en los tres: presupuesto, punto, preguntas, grabación y traza (#478) |
+| Identidad para nubes, secretos y auditoría fuera, copias de volúmenes | ✅ simulado | *Logs, secrets, audit, identity and replica with real programs* (#481, #483, #485, #491) |
+| Las páginas del panel | ❌ | Solo las de los modelos y las trazas. Las demás esperan a su diseño |
+| Con un modelo de verdad, una cuenta de Git de verdad y un servidor de verdad | ❌ | Nadie lo ha probado todavía (#595) |
+
+**Resultado: Beta**, y la GPU sigue Experimental y fuera de la 1.0.0 (#434): no hay un servidor con una para probarla. El escritorio es Beta porque sus programas pasan en los tres aislamientos; su imagen llega una a una, y no como un vídeo.
+
 ## Fuera de esto
 
-Firecracker y Wasm para sandboxes están congelados. El navegador, el escritorio, el intérprete de código y los adaptadores son de la 1.5.0.
+Firecracker y Wasm para sandboxes están congelados. La GPU no es parte de la 1.0.0.

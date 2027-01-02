@@ -47,6 +47,28 @@ Each row says what shows it. To check it again, open the last run of `main`, and
 
 **Result: it is in 1.0.0 as Beta.** It cannot be Stable while one of the two last rows is open.
 
+## For AI agents
+
+What #478 and #479 asked for, now part of 1.0.0. «The three» are the isolations of above.
+
+| Criterion | | What shows it |
+|---|---|---|
+| A model without its key, with budgets | ✅ | `TestLiveSandboxModel` in the three, with a provider of test (#486) |
+| A person is asked before | ✅ | `TestLiveSandboxHolds` in the three (#490) |
+| Traces and recordings without secrets | ✅ | `TestLiveSandboxTraces`, `TestLiveSandboxRecordings` in the three; a whole trace in a real Jaeger 2.11, by hand (#489) |
+| Go back to a step | ✅ | `TestLiveSandboxCheckpoints` in the three, with its time in the summary (#487) |
+| Sandboxes that work together, and nobody else enters | ✅ | `TestLiveSandboxSessions` in the three (#488) |
+| Code that keeps its variables, and repositories with a pull request | ✅ | `TestLiveSandboxCode`, `TestLiveSandboxGit` in the three, with a simulated Gitea (#438, #492) |
+| Many at once, and sandboxes that start alone | ✅ | `TestLiveSandboxBatches`, `TestLiveSandboxTriggers` in the three, with a real NATS (#494, #495) |
+| Browser, desktop and MCP servers | ✅ | `TestLiveSandboxKits` in the three, with the real programs, and the time of a screen (#439, #440, #493) |
+| Agents of other frameworks | ✅ | `test/agents`: Claude Agent SDK, OpenAI Agents SDK and LangGraph, with a model of test (#442, #496) |
+| All of it together in one task | ✅ | `TestLiveAgentPlatform` in the three: budget, checkpoint, questions, recording and trace (#478) |
+| Identity for clouds, secrets and audit outside, backups of volumes | ✅ simulated | *Logs, secrets, audit, identity and replica with real programs* (#481, #483, #485, #491) |
+| The pages of the panel | ❌ | Only the ones of the models and the traces. The rest wait for their design |
+| With a real model, a real account of Git and a real server | ❌ | Nobody tried it yet (#595) |
+
+**Result: Beta**, and the GPU stays Experimental and outside of 1.0.0 (#434): there is no server with one to try it. The desktop is Beta because its programs pass in the three isolations; its picture comes one by one, and not as a video.
+
 ## Not part of it
 
-Firecracker and Wasm for sandboxes are frozen. Browser, desktop, code interpreter and adapters are of 1.5.0.
+Firecracker and Wasm for sandboxes are frozen. A GPU is not part of 1.0.0.

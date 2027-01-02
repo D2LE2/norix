@@ -36,7 +36,7 @@ With `--project`, only the sandboxes of that project. In the API it is `sandbox_
 | `sandbox.exec` | A command or a terminal | Its program, its exit code, and if it passed its time |
 | `chat <model>`, `embeddings <model>` | A request to [its model](./sandbox-models.md) | The tokens, with the [names of OpenTelemetry for AI](https://opentelemetry.io/docs/specs/semconv/gen-ai/) |
 | `egress.request` | It went to a place, or the rules did not let it | The place, and if it was allowed |
-| `sandbox.approval` | It [asked a person](./sandbox-approvals.md) | What for, and the answer |
+| `sandbox.approval` | It [asked a person](./sandbox-approvals.md) | What for, and the answer. The question about a command of the API is only in the audit log |
 | `sandbox.checkpoint` | A [copy](./sandboxes.md#copies) | The copy, and if it has the memory |
 
 **What does not go:** the arguments of a command, what it writes, the questions and the answers of the model, the addresses inside a site, and the keys. When nobody knows how many tokens a request used, `norix.usage.known` is `false`, and there is no number.

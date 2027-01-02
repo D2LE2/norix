@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { connectPost, ensureSessionToken, fullStackEnabled, signedIn } from './helpers'
 import { looksGood } from './looks'
-import { answer, button, main, more, open, refuse, SANDBOX, sent, top, VM, type Options } from './sandbox-page'
+import { answer, button, main, more, open, refuse, SANDBOX, sent, top, VM, type Options, typeInShell } from './sandbox-page'
 import { PAGES } from './sample'
 
 /** Sandboxes (#415) and their coding agents (#647), from the panel. */
@@ -482,9 +482,7 @@ test('with a real node: create, terminal, upload, stop, start and delete', async
   await form.getByLabel('Empty (Linux)').check()
   await form.getByRole('button', { name: 'Create' }).click()
   const shell = page.getByTestId('sandbox-terminal')
-  await expect(shell).toContainText('#', { timeout: 120_000 })
-  await page.getByRole('textbox', { name: `Terminal of ${name}` }).focus()
-  await page.keyboard.type('echo norix-$((40+2)) > made.txt; cat made.txt\n')
+  await typeInShell(page, name, 'echo norix-$((40+2)) > made.txt; cat made.txt\n')
   await expect(shell).toContainText('norix-42')
   await page.reload()
   await expect(shell).toContainText('norix-42', { timeout: 20_000 }) // the same terminal

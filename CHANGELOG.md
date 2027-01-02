@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Sandboxes for your agents** (#442, #496), in beta: an agent of the Claude Agent SDK, the OpenAI Agents SDK or LangGraph runs its commands in a sandbox, and not in your computer. In the SDK for Python, with an example of each one. [Guide](docs/user/agent-frameworks.md).
 - **A browser and a desktop in a sandbox** (#439, #440), in beta: `norix sandbox kit prepare browser`, and Playwright or an assistant moves a real Chromium, which only reaches the sites that you allow. The desktop has windows, and both are seen and used with `norix sandbox screen` and `input`. In the CLI, the API, the SDKs and the assistants; their page in the panel comes later. [Guide](docs/user/sandbox-browser.md).
 - **MCP servers in a sandbox** (#493), in beta: the tools of other people run apart from your data, and your assistant reaches them in an address with its own token. Three are ready, and you can add yours. In the CLI and the API. [Guide](docs/user/hosted-mcp-servers.md).
 - **Sandboxes that start alone** (#495), in beta: `norix sandbox trigger create` runs a command in a new sandbox with each signed webhook, at a time, or with each message of a stream of NATS. The same delivery runs once, and the result goes, signed, to the address that you choose. In the CLI and the API; its page in the panel comes later. [Guide](docs/user/sandbox-triggers.md).
@@ -150,6 +151,7 @@
 - A micro-VM that did nothing woke up the processor of the server about 100 times a second. Now it lets it sleep, and with 50 at once on a slow server the new ones start up to 15 times as fast (#834). A sandbox that already runs keeps the old program until it ends or starts again.
 - On a very busy server, a command in a micro-VM said that it does not answer after 5 seconds, and a new one could fail after 10. Now Norix waits up to 30 seconds, and a micro-VM that ended still says so at once (#834).
 - **A sandbox that was ready has its variables and its secrets from its first command** (#815). For an instant, a command could run without them.
+- **A micro-VM with a full memory does not end when it is paused, copied or saved** (#857): what the hypervisor wrote of its memory counted in its limit, and the kernel ended it. Norix started it again with its files, and without what was in memory. Large templates, such as the one of the browser, were not built for the same reason. A sandbox that already runs has the new limit when it starts again.
 - **A program that writes a lot to the disk does not end its micro-VM** (#812): what it wrote counted as memory of the sandbox, and a slow disk could not free it in time. Norix started it again with its files, and without what was in memory. The limit of memory does not change.
 - **The output of a short command in a micro-VM is not lost when the server is very busy** (#808): the command ended well and with an empty output, because nobody had had time to read it.
 - **A micro-VM that ends by itself is not a secret any more** (#802): the sandbox goes to `creating` while it starts again with its files, and its activity says why. A command in that moment gets a sentence, and not `No such file or directory (os error 2)`.

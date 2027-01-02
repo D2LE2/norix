@@ -87,8 +87,9 @@ func SaveRecordingPart(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO sandbox_recordings (id, organization_id, project_id, sandbox_id, sandbox_name, node_id, terminal, command, started_at)
 				SELECT $1::uuid, organization_id, project_id, id, name, node_id, $4, $5, LEAST($6, NOW()) FROM sandboxes WHERE id::text = $2 AND node_id = $3::uuid AND record
+					AND (SELECT COUNT(*) FROM sandbox_recordings r WHERE r.sandbox_id = sandboxes.id) < $7
 				ON CONFLICT (id) DO NOTHING`,
-				in.ID, in.SandboxID, in.NodeID, in.Terminal, truncateText(strings.ToValidUTF8(strings.ReplaceAll(in.Command, "\x00", ""), ""), 4000), in.StartedAt); err != nil {
+				in.ID, in.SandboxID, in.NodeID, in.Terminal, truncateText(strings.ToValidUTF8(strings.ReplaceAll(in.Command, "\x00", ""), ""), 4000), in.StartedAt, maxSandboxRecordings/leastRecordingBytes); err != nil {
 				return err
 			}
 		}

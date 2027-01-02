@@ -334,6 +334,17 @@ log "the CLI does the same"
 until_is 0 there
 log "the SDKs do the same"
 
+# The agents of other frameworks (#442, #496), with a model of test. NORIX_AGENTS_PYTHON can have them already.
+if [[ -n "${NORIX_SANDBOX_AGENTS:-}${NORIX_AGENTS_PYTHON:-}" ]]; then
+  if [[ -z "${NORIX_AGENTS_PYTHON:-}" ]]; then
+    python3 -m venv "$WORK/agents" && "$WORK/agents/bin/pip" install -q --require-hashes -r "$ROOT/test/agents/requirements.txt" >"$WORK/agents.log" 2>&1 || fail "the frameworks: $(tail -20 "$WORK/agents.log")"
+    NORIX_AGENTS_PYTHON="$WORK/agents/bin/python"
+  fi
+  (cd "$ROOT/test/agents" && NORIX_API="$NORIX_CP_URL" "$NORIX_AGENTS_PYTHON" -m unittest test_examples) >"$WORK/agents.log" 2>&1 || fail "the agents: $(cat "$WORK/agents.log")"
+  until_is 0 there
+  log "the agents of other frameworks work in a sandbox"
+fi
+
 # The Terraform provider (#477), where there is one Terraform.
 if [[ "${NORIX_SANDBOX_TERRAFORM:-}" == 1 ]]; then
   # The test library would download Terraform with a signing key that has expired.
@@ -494,6 +505,14 @@ if [[ -n "${NORIX_SANDBOX_EXAMPLES:-}" ]]; then
       PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
       log "$(basename "$starter") builds its template"
     done
+    # The kits (#439, #493), with what a sandbox reaches while it prepares them.
+    for kit in browser mcp-files; do
+      on_second kit prepare "$kit" --project "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$kit: $(tail -30 "$WORK/starter")"
+      log "the kit $kit is ready"
+    done
+    on_second create --project "$NORIX_SANDBOX_PROJECT" --name shop --template browser --memory-mb 1024 >/dev/null
+    on_second screen --id shop --file "$WORK/shop.png" && [[ "$(head -c 4 "$WORK/shop.png" | tail -c 3)" == PNG ]] || fail "the screen of a browser"
+    on_second kill --id shop >/dev/null
   fi
   until_is 0 there
 fi

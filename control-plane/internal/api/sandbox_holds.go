@@ -104,6 +104,11 @@ func (service SandboxService) ListSandboxHolds(ctx context.Context, request *paa
 	}
 	out := &paasv1.ListSandboxHoldsResponse{}
 	for _, hold := range all {
+		// A command can have a password: who cannot run commands only sees which program it is.
+		if hold.Kind == db.HoldCommand && (identity.ReadOnly || requireMutator(identity) != nil) {
+			program, _, _ := strings.Cut(hold.What, " ")
+			hold.What, hold.Detail = program+" …", ""
+		}
 		out.Holds = append(out.Holds, holdToProto(hold))
 	}
 	return out, nil

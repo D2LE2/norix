@@ -167,6 +167,17 @@ with sync_playwright() as p:
 		if slices.Contains(kits, "desktop") {
 			s.create(object{"template": prepared("desktop"), "memoryMb": 1536, "env": object{"LANG": "C.UTF-8"}})
 			before := screen(s.do("GetSandboxScreen", object{}))
+			times := []time.Duration{}
+			for range 11 {
+				start := time.Now()
+				s.do("GetSandboxScreen", object{})
+				times = append(times, time.Since(start))
+			}
+			slices.Sort(times)
+			s.Logf("how long a screen takes (#496): %d ms, and %d ms the slowest of 11", times[5].Milliseconds(), times[10].Milliseconds())
+			if times[5] > 3*time.Second {
+				s.Errorf("the screen is too slow: %s", times[5])
+			}
 			s.sh("(xterm -geometry 80x20+100+100 >/dev/null 2>&1 &)")
 			until("the terminal opens", "xdotool search --onlyvisible --class xterm")
 			after := screen(s.do("SendSandboxInput", object{"screen": true, "actions": []object{

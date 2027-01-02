@@ -36,9 +36,21 @@ norix sandbox hold deny <id>
 - Owners and administrators can answer. Each question and each answer is in the [audit log](./audit-export.md), with who it was.
 - A yes for an address is only for that name, in that sandbox, on the port of the rule. A yes for a key is for that key in that sandbox.
 - **A yes for a command is for one time**, and only for the same command with the same folder, variables and input.
-- **A command cannot be accepted with an access token**, because it could be the one that asked for it: sign in to the panel. An assistant cannot answer anything.
+- **A command cannot be accepted with an access token**, because it could be the one that asked for it: an owner or an administrator has to sign in. An assistant cannot answer anything.
+- Nor can an access token take away one of these rules: it can only add more. An owner who signed in to the panel can.
+- Members see that something waits, and of a command only which program it is: the rest can have a password.
 - After a no, the same question is a no for 10 minutes, without asking again.
 - At most 20 questions of a sandbox can wait.
+
+The panel does not have a page for this yet. Until then, sign in from the terminal, as the panel does. With 2FA, add `totpCode` with the code:
+
+```bash
+read -r EMAIL; read -rs PASSWORD      # write your email, Enter, your password, Enter
+export NORIX_TOKEN=$(EMAIL="$EMAIL" PASSWORD="$PASSWORD" jq -n '{email: env.EMAIL, password: env.PASSWORD}' |
+  curl -fsS "$NORIX_API/api/v1.AuthService/Login" -H 'Content-Type: application/json' -d @- | jq -r .token)
+norix sandbox hold approve <id>
+unset NORIX_TOKEN PASSWORD
+```
 
 To know about them, choose **A sandbox waits for a person** in [Notifications](./ops.md#project-notifications). The message says what it wants. Of a command it only says the rule, because a command can have a password.
 

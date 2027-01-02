@@ -144,6 +144,25 @@ func TestLiveSandboxPause(t *testing.T) {
 	})
 }
 
+// What the hypervisor writes counts as its memory: one that was full ended in the middle of its copy.
+func TestLiveSandboxFullMemory(t *testing.T) {
+	eachTier(t, func(s *liveSandbox) {
+		if s.tier != "microvm" {
+			return
+		}
+		s.create(object{"memoryMb": 512})
+		s.sh("head -c 210M /dev/urandom >/dev/shm/one; for n in 1 2 3; do head -c 180M /dev/urandom >/root/disk; cat /root/disk >/dev/null; done")
+		before := s.sh("md5sum /dev/shm/one")
+		for range 3 {
+			s.do("PauseSandbox", object{})
+			s.do("StartSandbox", object{})
+			if after := s.sh("md5sum /dev/shm/one"); after != before {
+				t.Fatalf("its memory: %q, and it was %q", after, before)
+			}
+		}
+	})
+}
+
 func (s *liveSandbox) number(script string) (n int64) {
 	s.Helper()
 	text := s.sh(script)
