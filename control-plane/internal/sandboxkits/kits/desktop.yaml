@@ -19,7 +19,7 @@ ready: xdotool search --onlyvisible --class tint2 && maim --version
 start: |
   export DISPLAY=:1
   rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
-  Xvfb :1 -screen 0 "${NORIX_SCREEN:-1280x800}x24" -nolisten tcp >/dev/null 2>&1 &
+  Xvfb :1 -screen 0 "${NORIX_SCREEN:-1280x800}x24" -nolisten tcp -noreset >/dev/null 2>&1 &
   while ! [ -e /tmp/.X11-unix/X1 ]; do sleep 0.1; done
   openbox >/dev/null 2>&1 &
   while true; do tint2 >/dev/null 2>&1; sleep 1; done
