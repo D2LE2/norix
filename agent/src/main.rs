@@ -32,6 +32,7 @@ mod sandbox;
 mod sandbox_broker;
 mod sandbox_channel;
 mod sandbox_net;
+mod sandbox_output;
 mod sandbox_store;
 mod sandbox_terminal;
 mod sandbox_volumes;

@@ -13,7 +13,7 @@ import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
 import { sessionStore } from '../../auth/services/session'
-import { drainReason, drainScope, drainState, failingNodes, waitingBytes, waitingSize } from '../lib/drain'
+import { DATA, drainReason, drainScope, drainState, failingNodes, fromNodes, waitingBytes, waitingSize } from '../lib/drain'
 import { deleteDrain, listDrains, listPlaces, setDrainEnabled, type Place } from '../services/outside-api'
 import { Back } from './parts'
 
@@ -128,11 +128,11 @@ export function DrainPage() {
           </table>
         </LayerCard>
       ) : drain.enabled ? (
-        <LayerCard title={t('drains.nodes')}><p className="max-w-[70ch] text-sm text-fg-dim">{t(drain.logs || drain.metrics ? 'drains.noNodes' : 'drains.tracesOnly')}</p></LayerCard>
+        <LayerCard title={t('drains.nodes')}><p className="max-w-[70ch] text-sm text-fg-dim">{t(fromNodes(drain) ? 'drains.noNodes' : 'drains.tracesOnly')}</p></LayerCard>
       ) : null}
       <LayerCard title={t('drains.sends')}>
         <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-fg-dim">{t('drains.data')}</dt><dd>{(['logs', 'metrics', 'traces'] as const).filter((item) => drain[item]).map((item) => t(`drains.${item}`)).join(', ')}</dd></div>
+          <div><dt className="text-fg-dim">{t('drains.data')}</dt><dd>{DATA.filter((item) => drain[item]).map((item) => t(`drains.${item}`)).join(', ')}</dd></div>
           <div className="min-w-0"><dt className="text-fg-dim">{t('drains.apps')}</dt><dd className="[overflow-wrap:anywhere]">{drainScope(t, drain, data.places)}</dd></div>
         </dl>
         {drain.traces ? <p className="mt-4 max-w-[70ch] text-sm text-fg-dim">{t('drains.tracesHint')}</p> : null}

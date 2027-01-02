@@ -339,7 +339,7 @@ norix sandbox volume rm data
 
 ## Qué ha pasado y cuánto usa
 
-En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que se escribe en la terminal no se guarda nunca.
+En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que se escribe en la terminal no se guarda nunca. Un propietario puede enviar la salida de los comandos [fuera de Norix](./log-drains.md#lo-que-escriben-los-sandboxes).
 
 ```bash
 norix sandbox events --id lab              # sus estados, sus comandos y lo que fue raro

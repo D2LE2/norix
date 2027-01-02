@@ -238,7 +238,7 @@ impl Terminals {
         let (sandboxes, docker, mine) =
             (Arc::clone(sandboxes), docker.clone(), Arc::clone(&terminal));
         tokio::spawn(async move {
-            let output = Sink::Terminal(Arc::clone(&mine));
+            let output = Sink::terminal(Arc::clone(&mine), &operation);
             let done = exec(&sandboxes, &docker, operation, keys, stopped, &output).await;
             let outcome = done.unwrap_or_else(Outcome::failed);
             mine.state.send_modify(|s| s.outcome = Some(outcome));

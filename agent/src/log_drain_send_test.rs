@@ -31,6 +31,7 @@ pub(crate) fn line(time: u64, text: &str) -> Record {
             project_id: "p1".into(),
             project_name: "My \"shop\"]".into(),
             environment_name: "Production".into(),
+            sandbox: false,
         }),
         instance: "r1".into(),
         content: Content::Line {
@@ -192,6 +193,31 @@ async fn never_the_network_of_this_server() {
     assert!(
         format!("{failure:?}").contains("not allowed"),
         "{failure:?}"
+    );
+}
+
+#[test]
+fn a_line_of_a_sandbox_says_it() {
+    let mut record = line(1, "hello");
+    record.app = Arc::new(LogDrainApp {
+        id: "s1".into(),
+        name: "lab".into(),
+        sandbox: true,
+        ..Default::default()
+    });
+    let records = [record];
+    let sent: Value = serde_json::from_str(&json_lines(&target("http", ""), &records)).unwrap();
+    assert_eq!(
+        (&sent["sandbox"], &sent["sandbox_id"]),
+        (&json!("lab"), &json!("s1"))
+    );
+    assert!(sent["app"].is_null() && sent["app_id"].is_null());
+    let text = syslog_line(&target("syslog", ""), &records[0]).unwrap();
+    assert!(text.contains(" sandbox_id=\"s1\"]"), "{text}");
+    let text = otlp(&target("otlp", ""), &records)[0].1.to_string();
+    assert!(
+        text.contains("norix.sandbox.id") && !text.contains("norix.workload.id"),
+        "{text}"
     );
 }
 

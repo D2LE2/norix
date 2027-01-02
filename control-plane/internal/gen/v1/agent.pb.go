@@ -4838,6 +4838,7 @@ type DesiredLogDrain struct {
 	WorkloadId    string                 `protobuf:"bytes,7,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
 	Logs          bool                   `protobuf:"varint,8,opt,name=logs,proto3" json:"logs,omitempty"`
 	Metrics       bool                   `protobuf:"varint,9,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	Sandboxes     bool                   `protobuf:"varint,10,opt,name=sandboxes,proto3" json:"sandboxes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4935,14 +4936,22 @@ func (x *DesiredLogDrain) GetMetrics() bool {
 	return false
 }
 
+func (x *DesiredLogDrain) GetSandboxes() bool {
+	if x != nil {
+		return x.Sandboxes
+	}
+	return false
+}
+
 type LogDrainApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Of the app, or of the Compose app.
+	// Of the app, of the Compose app, or of the sandbox.
 	Id              string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name            string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	ProjectId       string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	ProjectName     string `protobuf:"bytes,4,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	EnvironmentName string `protobuf:"bytes,5,opt,name=environment_name,json=environmentName,proto3" json:"environment_name,omitempty"`
+	Sandbox         bool   `protobuf:"varint,6,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -5010,6 +5019,13 @@ func (x *LogDrainApp) GetEnvironmentName() string {
 		return x.EnvironmentName
 	}
 	return ""
+}
+
+func (x *LogDrainApp) GetSandbox() bool {
+	if x != nil {
+		return x.Sandbox
+	}
+	return false
 }
 
 type ReportLogDrainsRequest struct {
@@ -9384,7 +9400,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x04apps\x18\x02 \x03(\v2\x0f.v1.LogDrainAppR\x04apps\x12\x14\n" +
 	"\x05allow\x18\x03 \x03(\tR\x05allow\x12'\n" +
 	"\x0forganization_id\x18\x04 \x01(\tR\x0eorganizationId\x12\x1b\n" +
-	"\tnode_name\x18\x05 \x01(\tR\bnodeName\"\xdc\x02\n" +
+	"\tnode_name\x18\x05 \x01(\tR\bnodeName\"\xfa\x02\n" +
 	"\x0fDesiredLogDrain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x18\n" +
@@ -9396,17 +9412,20 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\vworkload_id\x18\a \x01(\tR\n" +
 	"workloadId\x12\x12\n" +
 	"\x04logs\x18\b \x01(\bR\x04logs\x12\x18\n" +
-	"\ametrics\x18\t \x01(\bR\ametrics\x1a:\n" +
+	"\ametrics\x18\t \x01(\bR\ametrics\x12\x1c\n" +
+	"\tsandboxes\x18\n" +
+	" \x01(\bR\tsandboxes\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9e\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb8\x01\n" +
 	"\vLogDrainApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x03 \x01(\tR\tprojectId\x12!\n" +
 	"\fproject_name\x18\x04 \x01(\tR\vprojectName\x12)\n" +
-	"\x10environment_name\x18\x05 \x01(\tR\x0fenvironmentName\"F\n" +
+	"\x10environment_name\x18\x05 \x01(\tR\x0fenvironmentName\x12\x18\n" +
+	"\asandbox\x18\x06 \x01(\bR\asandbox\"F\n" +
 	"\x16ReportLogDrainsRequest\x12,\n" +
 	"\x06drains\x18\x01 \x03(\v2\x14.v1.ObservedLogDrainR\x06drains\"\xce\x01\n" +
 	"\x10ObservedLogDrain\x12\x0e\n" +

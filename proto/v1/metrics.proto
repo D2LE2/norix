@@ -109,6 +109,8 @@ message LogDrain {
   bool enabled = 10;
   repeated string header_names = 11;
   repeated LogDrainNode nodes = 12;
+  // What the commands of the sandboxes write, without the terminals. Not with a workload_id.
+  bool sandboxes = 13;
 }
 
 message LogDrainNode {

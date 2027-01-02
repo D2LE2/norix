@@ -124,7 +124,7 @@ func (call assistantCall) runInSandbox(args assistantArgs) (any, error) {
 	if args.Seconds < 1 || args.Seconds > 600 {
 		args.Seconds = 60
 	}
-	outcome, stdout, stderr, err := call.program(args, sandboxOperation{Op: "exec", Command: []string{"/bin/sh", "-c", args.Command}, TimeoutSeconds: args.Seconds})
+	outcome, stdout, stderr, err := call.program(args, sandboxOperation{Op: "exec", Logged: true, Command: []string{"/bin/sh", "-c", args.Command}, TimeoutSeconds: args.Seconds})
 	if err != nil {
 		return nil, assistantError(err)
 	}
