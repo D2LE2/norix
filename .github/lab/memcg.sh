@@ -11,24 +11,17 @@ with open(out,'wb',buffering=0) as f:
     while at<size: at+=f.write(memoryview(m)[at:at+(128<<20)])
 print('wrote in %.1f s'%(time.time()-t),flush=True)
 P
-try() { # try NAME properties…
-  local name=$1 n ok=0; shift
-  for n in 1 2 3 4 5 6; do
+try() { # try SIZE EXTRA
+  local n ok=0
+  for n in 1 2 3 4; do
     sudo rm -f /var/tmp/snap; sync
-    out=$(sudo systemd-run --quiet --wait --collect --pipe --unit=t$RANDOM -p MemoryMax=1152M -p MemorySwapMax=0 "$@" python3 /tmp/w.py 1000 /var/tmp/snap 2>&1) && ok=$((ok+1))
+    out=$(sudo systemd-run --quiet --wait --collect --pipe --unit=t$RANDOM -p MemorySwapMax=0 -p "MemoryMax=$(($1 + $2))M" python3 /tmp/w.py "$1" /var/tmp/snap 2>&1) && ok=$((ok+1))
     printf '%s; ' "$out"
   done
-  echo; echo "== $name: $ok of 6"
+  echo; echo "== $1 MB and $2 more: $ok of 4"
 }
-# A disk as slow as a busy one.
-dev=$(findmnt -no SOURCE /var/tmp 2>/dev/null || findmnt -no SOURCE /); echo "$dev"
-try now
-try io -p IOAccounting=yes
-# With another program that writes to the same disk.
 (while :; do dd if=/dev/zero of=/var/tmp/noise bs=1M count=3000 conv=fsync 2>/dev/null; done) & noise=$!
-try now-busy
-try io-busy -p IOAccounting=yes
-try high-busy -p MemoryMax=1664M -p MemoryHigh=1152M
-try more-busy -p MemoryMax=1664M
+for extra in 256 384 512 640; do try 1000 $extra; done
+for extra in 384 640; do try 5000 $extra; done
+for extra in 256 640; do try 250 $extra; done
 kill $noise
-sudo dmesg | grep -i "killed process" | tail -20
