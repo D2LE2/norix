@@ -1210,9 +1210,9 @@ impl AgentClient {
         Ok(())
     }
 
-    /// Around each request of a sandbox to its model (#486): `StartModelCall` and `EndModelCall`.
-    pub async fn model_call(&self, state: &NodeState, step: &str, body: &Value) -> Result<Value> {
-        let path = format!("/v1.AgentService/{step}ModelCall");
+    /// What a program of a sandbox waits for: sandbox_panel.rs.
+    pub async fn agent_call(&self, state: &NodeState, method: &str, body: &Value) -> Result<Value> {
+        let path = format!("/v1.AgentService/{method}");
         self.post_json(&path, Some(&state.node_token), body).await
     }
 

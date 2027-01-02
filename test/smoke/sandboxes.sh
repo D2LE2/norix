@@ -80,13 +80,13 @@ until_is() {
 until_is 1 sql 'select 1'
 sql "CREATE ROLE norix_app LOGIN PASSWORD 'smoke'" >/dev/null
 
-# The internet of the test: 203.0.113.2 and .3, and 192.168.177.20 as a machine of the private network.
+# The internet of the test: 203.0.113.2, .3 and .4, and 192.168.177.20 as a machine of the private network.
 ip netns add "$LAB"
 ip link add nxlab0 type veth peer name eth0 netns "$LAB"
 ip address add 203.0.113.1/24 dev nxlab0
 ip address add 192.168.177.1/24 dev nxlab0
 ip link set nxlab0 up
-for address in 203.0.113.2/24 203.0.113.3/24 192.168.177.20/24; do ip -n "$LAB" address add "$address" dev eth0; done
+for address in 203.0.113.2/24 203.0.113.3/24 203.0.113.4/24 192.168.177.20/24; do ip -n "$LAB" address add "$address" dev eth0; done
 ip -n "$LAB" link set eth0 up
 ip -n "$LAB" link set lo up
 ip -n "$LAB" route add default via 203.0.113.1

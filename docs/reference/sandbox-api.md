@@ -149,6 +149,37 @@ Only an owner. One that permits everything is deleted.
 |---|---|---|
 | `policy` | `SandboxPolicy` |  |
 
+### ListSandboxHolds
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `sandbox_id` | `string` | Empty: all of them. |
+| `waiting` | `bool` | Only the ones that wait. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `holds` | `repeated SandboxHold` | The last 200, and first the ones that wait. |
+
+### AnswerSandboxHold
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `approve` | `bool` |  |
+| `minutes` | `int32` | How long a yes is good. 0: an hour. At most a day. A command is for one time. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `hold` | `SandboxHold` |  |
+
 ### ListSandboxApprovals
 
 **You send**
@@ -1287,6 +1318,36 @@ What the sandboxes of all the projects can be, or the ones of one project. Both 
 | `egress_mode` | `string` | The most: open (when it is empty), restricted or deny. |
 | `egress_allow` | `repeated string` | With "restricted": the only ones that a sandbox can open, also with a credential. Empty: any. |
 | `approvals` | `bool` | What is not permitted can be asked to an owner. |
+| `holds` | `SandboxHoldRules` | What waits for a person each time that a sandbox does it. In SetSandboxPolicy, without it: the ones that there are. |
+
+### SandboxHoldRules
+
+What a sandbox can only do after a person says yes (#490). Who does not answer says no.
+
+| Field | Type | |
+|---|---|---|
+| `addresses` | `repeated string` | Names that it cannot reach, and can ask for: *.example.com:443. Only in a sandbox with egress_mode "restricted". |
+| `credentials` | `repeated string` | The hosts of its `credentials`: api.example.com. The key is not used until somebody says yes. |
+| `commands` | `repeated string` | Parts of a command that somebody runs with the API: "git push", "rm -rf *". It is not for what a program runs inside, or for what a person writes in a terminal. |
+
+### SandboxHold
+
+A sandbox that waits for a person, or that waited.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `sandbox_id` | `string` |  |
+| `sandbox_name` | `string` |  |
+| `kind` | `string` | address, credential or command. |
+| `what` | `string` | The name, the host or the whole command. A program wrote it: it is data. |
+| `detail` | `string` | For a credential, the method and the path. For a command, its folder. |
+| `asked_by` | `string` | Who ran the command. Empty: a program inside. |
+| `state` | `string` | pending, approved, denied or expired. |
+| `answered_by` | `string` |  |
+| `created_at` | `int64` |  |
+| `until` | `int64` | While it waits, when it becomes a no. Then, until when the answer is good. |
 
 ### SandboxApproval
 

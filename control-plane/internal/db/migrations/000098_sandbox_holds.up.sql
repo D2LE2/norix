@@ -30,3 +30,6 @@ CREATE POLICY sandbox_holds_tenant_policy ON sandbox_holds
     WITH CHECK (organization_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
 GRANT SELECT, INSERT, UPDATE, DELETE ON sandbox_holds TO norix_app;
 ALTER TABLE nodes ADD COLUMN sandbox_holds BOOLEAN NOT NULL DEFAULT FALSE;
+-- The destinations that hear about everything hear about this too.
+UPDATE notification_channels SET events = events || '["sandbox.waits"]'::jsonb
+WHERE events ?& ARRAY['deploy.failed', 'deploy.succeeded', 'node.down', 'backup.failed', 'job.failed', 'node.disk_low', 'export.late', 'replica.late', 'wake.failed'] AND NOT events ? 'sandbox.waits';

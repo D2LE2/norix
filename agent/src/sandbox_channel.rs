@@ -267,7 +267,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
         Err(error) => return warn!(%error, "the sandboxes cannot use Docker"),
     };
     let node_id = state.lock().await.node_id.clone();
-    crate::sandbox_models::start(client.clone(), Arc::clone(&state));
+    crate::sandbox_panel::start(client.clone(), Arc::clone(&state));
     let (reports, mut news) = mpsc::channel(256);
     let sandboxes = Sandboxes::new(node_id, workdir, client.api_base(), reports).await;
     let terminals = Arc::new(Terminals::default());

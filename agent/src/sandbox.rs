@@ -65,6 +65,8 @@ pub(crate) struct Wanted {
     #[serde(default)]
     pub credentials: Vec<Credential>,
     pub model: bool,
+    /// Names that wait for a person the first time.
+    pub hold_addresses: Vec<String>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
     /// It has a token of its own (#491).
@@ -393,7 +395,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.
@@ -606,7 +608,14 @@ impl Sandboxes {
         match self.network().await {
             Some(network) => drop(
                 network
-                    .allow(id, mode, allow, &credentials, item.model)
+                    .allow(
+                        id,
+                        mode,
+                        allow,
+                        &credentials,
+                        item.model,
+                        &item.hold_addresses,
+                    )
                     .await?,
             ),
             None if self.vms.exists(id) => {
@@ -800,6 +809,7 @@ impl Sandboxes {
                         &item.egress_allow,
                         &item.credentials,
                         item.model,
+                        &item.hold_addresses,
                     )
                     .await;
                 match allowed {
@@ -891,6 +901,7 @@ impl Sandboxes {
                     &item.egress_allow,
                     &item.credentials,
                     item.model,
+                    &item.hold_addresses,
                 )
                 .await;
             match allowed {

@@ -9,6 +9,7 @@ NAMES = {
     b"allowed.test": "203.0.113.2",
     b"a.wild.test": "203.0.113.3",
     b"other.test": "203.0.113.3",
+    b"alone.wild.test": "203.0.113.4",
     b"rebind.test": "192.168.177.20",  # A public name with an address of the private network.
 }
 

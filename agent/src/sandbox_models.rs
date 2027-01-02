@@ -7,7 +7,6 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::net::Ipv4Addr;
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -20,12 +19,12 @@ use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{json, Value};
-use tokio::sync::{mpsc, oneshot, Mutex, Semaphore, SemaphorePermit};
+use tokio::sync::{mpsc, oneshot, Semaphore, SemaphorePermit};
 use tracing::{debug, warn};
 
-use crate::client::{AgentClient, NodeState};
-use crate::sandbox_broker::{clean, client, Answer, Failure};
+use crate::sandbox_broker::{clean, client, Failure, Reply};
 use crate::sandbox_net::{is_private_place, Watching};
+use crate::sandbox_panel;
 
 const NAME: &str = "model.norix";
 /// Of one request, and of all of them at the same time.
@@ -44,24 +43,7 @@ const KEYS: [&str; 5] = [
 /// As in the panel: a request with pictures has many bytes and few tokens.
 const MOST_INPUT: i64 = 200_000;
 
-struct Place {
-    client: AgentClient,
-    state: Arc<Mutex<NodeState>>,
-}
-
-static PLACE: OnceLock<Place> = OnceLock::new();
 static ROOM: Semaphore = Semaphore::const_new(MOST_REQUESTS);
-
-pub(crate) fn start(client: AgentClient, state: Arc<Mutex<NodeState>>) {
-    PLACE.get_or_init(|| Place { client, state });
-}
-
-impl Place {
-    async fn tell(&self, step: &str, body: &Value) -> Result<Value> {
-        let state = self.state.lock().await.clone();
-        self.client.model_call(&state, step, body).await
-    }
-}
 
 /// If this is the name of the model, for the DNS and for the calls.
 pub(crate) fn is(name: &str) -> bool {
@@ -69,7 +51,7 @@ pub(crate) fn is(name: &str) -> bool {
 }
 
 /// In the form of the errors of Anthropic, which is also the one of OpenAI for the libraries.
-fn refuse(status: StatusCode, code: &str, text: &str, retry: i32) -> Answer {
+fn refuse(status: StatusCode, code: &str, text: &str, retry: i32) -> Reply {
     let kind = match status {
         StatusCode::TOO_MANY_REQUESTS => "rate_limit_error",
         StatusCode::BAD_REQUEST => "invalid_request_error",
@@ -459,11 +441,8 @@ async fn read_body(
     Ok((out, room))
 }
 
-pub(crate) async fn pass(request: Request<Incoming>, id: String, watch: Watching) -> Answer {
+pub(crate) async fn pass(request: Request<Incoming>, id: String, watch: Watching) -> Reply {
     const NO_PANEL: &str = "the panel does not answer, so nobody can say if the budget has something left. Try again soon";
-    let Some(place) = PLACE.get() else {
-        return refuse(StatusCode::SERVICE_UNAVAILABLE, "no_panel", NO_PANEL, 5);
-    };
     let (parts, body) = request.into_parts();
     let size = parts.headers.get(CONTENT_LENGTH);
     let size = size
@@ -497,7 +476,7 @@ pub(crate) async fn pass(request: Request<Incoming>, id: String, watch: Watching
         "sandboxId": id, "method": parts.method.as_str(), "path": path, "requestBytes": asked,
         "model": ask.as_ref().map_or("", |ask| &ask.model), "maxOutput": ask.as_ref().map_or(0, |ask| ask.most),
     });
-    let permit = match place.tell("Start", &question).await {
+    let permit = match sandbox_panel::call("StartModelCall", &question).await {
         Ok(answer) => serde_json::from_value::<Permit>(answer).unwrap_or_default(),
         Err(error) => {
             warn!(error = %format!("{error:#}"), id, "a request to a model");
@@ -521,7 +500,6 @@ pub(crate) async fn pass(request: Request<Incoming>, id: String, watch: Watching
         .query()
         .map_or(String::new(), |query| format!("?{query}"));
     let call = Call {
-        place,
         permit,
         asked,
         added: ask.as_ref().is_some_and(|ask| ask.added),
@@ -564,7 +542,6 @@ struct Permit {
 }
 
 struct Call {
-    place: &'static Place,
     permit: Permit,
     asked: usize,
     added: bool,
@@ -577,7 +554,7 @@ impl Call {
         query: &str,
         headers: HeaderMap,
         body: Option<Bytes>,
-        mut answered: oneshot::Sender<Answer>,
+        mut answered: oneshot::Sender<Reply>,
         (id, watch, room): (String, Watching, SemaphorePermit<'static>),
     ) {
         let ask = match self
@@ -679,7 +656,7 @@ impl Call {
         let size = body.as_ref().map_or(0, Bytes::len) as u64;
         watch.lock().await.called(id, host, port, size);
         let private = match host.parse::<Ipv4Addr>() {
-            Ok(ip) if is_private_place(ip, port, self.place.client.api_base()).await? => Some(ip),
+            Ok(ip) if is_private_place(ip, port, sandbox_panel::address()).await? => Some(ip),
             _ => None,
         };
         let client = client(host, port, private).await?;
@@ -707,7 +684,7 @@ impl Call {
             "input": count.input, "cached": count.cached, "output": count.output,
         });
         for wait in [1, 5, 15, 60, 300, 900, 1800] {
-            match self.place.tell("End", &body).await {
+            match sandbox_panel::call("EndModelCall", &body).await {
                 Ok(_) => return,
                 Err(error) => {
                     debug!(error = %format!("{error:#}"), "the end of a request to a model")

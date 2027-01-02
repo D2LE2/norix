@@ -25,6 +25,7 @@ use tracing::debug;
 
 use crate::sandbox_models;
 use crate::sandbox_net::{Members, Watching};
+use crate::sandbox_panel::{self, Answer};
 
 pub(crate) const PORT: u16 = 4180;
 /// What goes after the name of the API.
@@ -34,7 +35,7 @@ const MOST: usize = 1024;
 const MOST_OF_ONE: usize = 64;
 
 pub(crate) type Failure = Box<dyn std::error::Error + Send + Sync>;
-pub(crate) type Answer = Response<BoxBody<Bytes, Failure>>;
+pub(crate) type Reply = Response<BoxBody<Bytes, Failure>>;
 
 #[derive(Clone, PartialEq, Deserialize, Default)]
 #[serde(default)]
@@ -45,6 +46,8 @@ pub(crate) struct Credential {
     pub value: String,
     /// `GET /v1/models`, `POST /v1/chat/*`, `* /v1/*`. Empty: everything.
     pub allow: Vec<String>,
+    /// A person has to say yes, and the panel knows if somebody did (#490).
+    pub hold: bool,
 }
 
 /// Without its value: it is a secret.
@@ -100,7 +103,7 @@ impl Credential {
     }
 }
 
-fn say(status: StatusCode, text: &str) -> Answer {
+fn say(status: StatusCode, text: &str) -> Reply {
     let body = Full::new(Bytes::from(format!("norix: {text}\n")));
     let mut answer = Response::new(body.map_err(|never| match never {}).boxed());
     *answer.status_mut() = status;
@@ -184,7 +187,7 @@ async fn pass(
     from: IpAddr,
     members: Members,
     watch: Watching,
-) -> Answer {
+) -> Reply {
     let host = request
         .headers()
         .get(HOST)
@@ -234,6 +237,18 @@ async fn pass(
             "the credential of this sandbox is not for this method and path",
         );
     }
+    if credential.hold {
+        let detail = format!("{} {}", request.method(), request.uri().path());
+        let text = match sandbox_panel::ask(&id, "credential", target, &detail).await {
+            Answer::Yes => "",
+            Answer::No => "APPROVAL_DENIED: a person said no to this key",
+            Answer::Late => "APPROVAL_EXPIRED: nobody accepted the use of this key",
+        };
+        if !text.is_empty() {
+            watch.lock().await.refused(&id, target);
+            return say(StatusCode::FORBIDDEN, text);
+        }
+    }
     let size = request.body().size_hint().lower();
     watch.lock().await.called(&id, target, port, size);
     let url = format!("{scheme}://{target}:{port}{path}");
@@ -280,7 +295,7 @@ pub(crate) async fn client(
         .build()?)
 }
 
-async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Answer> {
+async fn call(request: Request<Incoming>, credential: &Credential, url: &str) -> Result<Reply> {
     let (_, target, port) = credential.target();
     let client = client(target, port, None).await?;
     let (parts, body) = request.into_parts();

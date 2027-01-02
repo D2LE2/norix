@@ -390,6 +390,7 @@ norix sandbox policy approve <request>
 - With `--approvals`, what is not permitted becomes a request for the owners. A yes is for that person and that same thing, for a day; then the person asks for the sandbox again. If one of the rules has no `--approvals`, nobody can ask.
 - They are looked at when somebody creates a sandbox, a template or a pool, or changes the internet. What is running stays as it is. To close its internet, or to open less, is always possible.
 - Every change, request and answer is in the [audit log](./audit-export.md).
+- Other rules [ask a person](./sandbox-approvals.md) while the sandbox works: before it reaches a new site, uses a key or runs a command.
 
 ## Coding agents
 

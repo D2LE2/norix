@@ -51,6 +51,7 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 - **La cuota, con muchas peticiones a la vez.** Se mira antes de guardar el sandbox, así que varias peticiones de la misma organización en el mismo momento pueden pasarla un poco. Quien puede hacerlo también puede cambiar la cuota.
 - **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. La clave de una API no tiene que estar dentro: puede ponerla el nodo (#435). Lo que hay dentro sigue pudiendo usarla, para los métodos y rutas que permitiste.
 - **El modelo de un sandbox (#486).** Quien está dentro puede gastar su presupuesto, y no puede leer su clave: la clave está en la memoria del nodo solo mientras se contesta una petición. Solo pasan las peticiones cuyo uso se puede contar. Lo que se usó lo dice el nodo, así que quien controla un nodo puede mentir sobre sus propios sandboxes, y tiene las claves de los modelos que usan.
+- **Un comando que espera a una persona (#490).** La regla mira el texto que llega por la API, así que un programa de dentro puede hacer lo mismo sin preguntar. Una dirección y una clave sí esperan siempre: están fuera, en el nodo.
 - **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **Todavía no lo ha revisado nadie de fuera** (#476).
 

@@ -390,6 +390,7 @@ norix sandbox policy approve <petición>
 - Con `--approvals`, lo que no se permite se convierte en una petición para los propietarios. Un sí es para esa persona y esa misma cosa, durante un día; después la persona pide el sandbox otra vez. Si una de las reglas no tiene `--approvals`, nadie puede pedirlo.
 - Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está. Cerrar su internet, o abrir menos, siempre se puede.
 - Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
+- Otras reglas [preguntan a una persona](./sandbox-approvals.md) mientras el sandbox trabaja: antes de llegar a un sitio nuevo, usar una clave o ejecutar un comando.
 
 ## Agentes de programación
 

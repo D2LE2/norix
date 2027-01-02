@@ -282,6 +282,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// What waits for a person while a sandbox works, and your answer
+    #[command(subcommand)]
+    Hold(HoldCmd),
     /// The models that the sandboxes use without their key, and how much they can use
     #[command(subcommand)]
     Model(ModelCmd),
@@ -475,6 +478,28 @@ pub enum TemplateCmd {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum HoldCmd {
+    /// The ones that wait. With --all, also the last ones that had an answer
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Say yes. A command cannot be accepted with an access token: sign in to the panel
+    Approve {
+        /// The id of the question
+        hold: String,
+        /// How long an address or a key is open: 60 if you do not say it, and at most 1440
+        #[arg(long, default_value_t = 0)]
+        minutes: i32,
+    },
+    /// Say no. The same question is a no for 10 minutes
+    Deny { hold: String },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum PolicyCmd {
     /// Write the rules again. Without options, there are none. Only an owner
     Set {
@@ -496,6 +521,15 @@ pub enum PolicyCmd {
         /// What is not permitted can be asked to an owner
         #[arg(long)]
         approvals: bool,
+        /// A name that they cannot reach, and that waits for a person when a program looks for it: *.example.com:443
+        #[arg(long)]
+        hold_address: Vec<String>,
+        /// The host of a --credential that waits for a person: api.example.com
+        #[arg(long)]
+        hold_credential: Vec<String>,
+        /// Part of a command of the API that waits for a person: "git push", "rm -rf *"
+        #[arg(long)]
+        hold_command: Vec<String>,
     },
     #[command(visible_alias = "ls")]
     List,
@@ -1172,11 +1206,39 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             egress,
             allow,
             approvals,
+            hold_address,
+            hold_credential,
+            hold_command,
         }) => {
             let body = json!({"policy": {
                 "projectId": project, "isolation": isolation, "templates": templates, "egressMode": egress, "egressAllow": allow, "approvals": approvals,
+                "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command},
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Hold(HoldCmd::List { id, all }) => {
+            let id = id.map(|text| find(client, &text)).transpose()?;
+            let body = json!({"sandboxId": id.unwrap_or_default(), "waiting": !all});
+            let answer = call(client, "ListSandboxHolds", &body, START)?;
+            let columns = [
+                "id",
+                "state",
+                "sandboxName",
+                "kind",
+                "what",
+                "detail",
+                "askedBy",
+                "answeredBy",
+            ];
+            table(output, &answer, "holds", &columns)
+        }
+        SandboxCmd::Hold(HoldCmd::Approve { hold, minutes }) => {
+            let body = json!({"id": hold, "approve": true, "minutes": minutes});
+            print_value(output, &call(client, "AnswerSandboxHold", &body, START)?)
+        }
+        SandboxCmd::Hold(HoldCmd::Deny { hold }) => {
+            let body = json!({"id": hold, "approve": false});
+            print_value(output, &call(client, "AnswerSandboxHold", &body, START)?)
         }
         SandboxCmd::Model(command) => crate::sandbox_models::run(client, output, command),
         SandboxCmd::Policy(PolicyCmd::List) => {
