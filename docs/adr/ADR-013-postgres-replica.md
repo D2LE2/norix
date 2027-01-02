@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-12-31) · Issue [#738](https://github.com/D2LE2/norix/issues/738) · Related [ADR-004](./ADR-004-agent-auth.md)
+**Accepted** (2027-01-02, by the owner; proposed 2026-12-31) · Issue [#738](https://github.com/D2LE2/norix/issues/738) · Related [ADR-004](./ADR-004-agent-auth.md)
 
 ## Context
 
@@ -35,7 +35,7 @@ The data of a database is on one node. If that node is lost, only the last backu
 
 ## Not chosen
 
-- **Change by itself.** It needs a third vote and a way to cut the old node.
+- **Change by itself.** It needs a third vote and a way to cut the old node. The owner left it as an idea for after 1.0.0: an option, with three servers.
 - **Stop the main one when it sees neither the panel nor the replica.** It would guarantee one main database also with a cut network. But with two servers, one of them with the panel, losing the server of the replica would also stop the database.
 - **Wait for the replica at each write.** Nothing would be lost, but the replica could stop the apps.
 - **`pg_rewind` for the old one.** A new copy is slower but has no special cases.

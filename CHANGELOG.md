@@ -130,6 +130,7 @@
 
 ### Fixed
 
+- A sandbox that tries thousands of addresses does not take the place of the others in the list of destinations of its node (#795). Norix writes down 600 new ones of each sandbox at once and then 50 in a minute, and says that the rest look like a scan.
 - In **New resource**, Enter did nothing while the page was loading, and the environment could be lost (#841).
 - An app, or a Compose app, could take the name of a port of a sandbox, or the address of the panel, without a warning. Now Norix refuses it and says which sandbox has the name. The domains that you have stay (#828).
 - A micro-VM that did nothing woke up the processor of the server about 100 times a second. Now it lets it sleep, and with 50 at once on a slow server the new ones start up to 15 times as fast (#834). A sandbox that already runs keeps the old program until it ends or starts again.
@@ -236,6 +237,7 @@
 
 ### Documentation
 
+- The owner accepted ADR 008, 009, 010, 011 and 013 (#475).
 - The guide explains the three kinds of backup: the panel, a database and a volume (#349).
 - The security policy, sign-in with 2FA, OIDC and SAML, and the documentation map are in Spanish too, and the Spanish README and contributing guide have all the sections (#564). CI fails when one of these pages is missing.
 

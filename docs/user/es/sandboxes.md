@@ -351,7 +351,7 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # dónde arra
 
 - El nodo cuenta desde fuera, cada 15 segundos, así que nada dentro de un sandbox puede cambiarlo. Ve nombres, direcciones, puertos y tamaños. **No ve lo que dicen**, y los eventos tienen el nombre de cada programa, nunca sus argumentos: puede haber un secreto ahí.
 - Un destino es un nombre cuando el sandbox lo preguntó al DNS de Norix, y una dirección cuando no. Como mucho 2000 por sandbox; muchos a la vez son una línea.
-- Los eventos y los destinos se quedan 30 días (`NORIX_SANDBOX_HISTORY_DAYS`), también después del sandbox, que sale de la lista en el mismo tiempo. El uso se queda 400 días. En diez minutos un nodo apunta 16.384 destinos distintos de todos sus sandboxes, y no los nuevos que vengan después.
+- Los eventos y los destinos se quedan 30 días (`NORIX_SANDBOX_HISTORY_DAYS`), también después del sandbox, que sale de la lista en el mismo tiempo. El uso se queda 400 días. De cada sandbox, un nodo apunta 600 destinos nuevos de golpe y después 50 por minuto. Lo que pase de ahí no sale en la lista, y cuenta como `scan`.
 - `/metrics` tiene los sandboxes por estado y aislamiento, y lo que usa cada uno de los que están en marcha, con su id y sin su nombre.
 - Para saber lo que usa un sandbox, el nodo necesita cgroup v2, como tiene cualquier Linux actual. Sin él, solo se cuentan los destinos.
 
@@ -364,7 +364,7 @@ Un sandbox que ataca a otros desde tu servidor es un problema tuyo. Norix avisa 
 | Señal | Cuándo |
 |---|---|
 | `connections` | Más de 1000 conexiones a la vez |
-| `scan` | Más de 300 destinos distintos en un minuto |
+| `scan` | Más de 300 destinos distintos en un minuto, o más de los que apunta el nodo |
 | `mining` | Una conexión a un puerto que usa la minería de monedas, con los procesadores llenos durante 10 minutos |
 | `bandwidth` | Más megabits de los que elijas. Si no eliges, no hay límite |
 

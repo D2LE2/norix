@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-11-27) · Deciders: maintainers · Anchor epic [#338](https://github.com/D2LE2/norix/issues/338) · Related [#340](https://github.com/D2LE2/norix/issues/340), [#342](https://github.com/D2LE2/norix/issues/342)
+**Accepted** (2027-01-02, by the owner; proposed 2026-11-27) · Deciders: maintainers · Anchor epic [#338](https://github.com/D2LE2/norix/issues/338) · Related [#340](https://github.com/D2LE2/norix/issues/340), [#342](https://github.com/D2LE2/norix/issues/342)
 
 Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [ADR-011](./ADR-011-sandbox-control-plane-guest-snapshots.md) (channel, guest agent, snapshots, network)
 

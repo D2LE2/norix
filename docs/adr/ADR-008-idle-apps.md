@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2027-01-01) · Issue [#356](https://github.com/D2LE2/norix/issues/356) · Epic [#355](https://github.com/D2LE2/norix/issues/355)
+**Accepted** (2027-01-02, by the owner; proposed 2027-01-01) · Issue [#356](https://github.com/D2LE2/norix/issues/356) · Epic [#355](https://github.com/D2LE2/norix/issues/355)
 
 ## Context
 

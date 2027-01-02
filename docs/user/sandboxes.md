@@ -351,7 +351,7 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # where it wo
 
 - The node counts from outside, every 15 seconds, so nothing inside a sandbox can change it. It sees names, addresses, ports and sizes. **It does not see what they say**, and the events have the name of each program, never its arguments: a secret can be there.
 - A destination is a name when the sandbox asked for it to the DNS of Norix, and an address when it did not. At most 2000 for each sandbox; many at once are one line.
-- Events and destinations stay 30 days (`NORIX_SANDBOX_HISTORY_DAYS`), also after the sandbox, which leaves the list after the same time. The usage stays 400 days. In ten minutes a node writes down 16,384 different destinations of all of its sandboxes, and not the new ones after that.
+- Events and destinations stay 30 days (`NORIX_SANDBOX_HISTORY_DAYS`), also after the sandbox, which leaves the list after the same time. The usage stays 400 days. Of each sandbox, a node writes down 600 new destinations at once and then 50 in a minute. What goes over it is not in the list, and counts as a `scan`.
 - `/metrics` has the sandboxes by state and isolation, and what each running one uses, with its id and without its name.
 - What a sandbox uses needs a node with cgroup v2, as any current Linux has. Without it, only the destinations are counted.
 
@@ -364,7 +364,7 @@ A sandbox that attacks others from your server is your problem. Norix says when 
 | Signal | When |
 |---|---|
 | `connections` | More than 1000 connections at the same time |
-| `scan` | More than 300 different destinations in a minute |
+| `scan` | More than 300 different destinations in a minute, or more than the node writes down |
 | `mining` | A connection to a port that the mining of coins uses, with the processors full for 10 minutes |
 | `bandwidth` | More than the megabits that you choose. Without it, there is no limit |
 
