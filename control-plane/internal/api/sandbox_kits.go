@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/D2LE2/norix/control-plane/internal/auth"
 	"github.com/D2LE2/norix/control-plane/internal/db"
@@ -355,6 +356,17 @@ const screenScript = hasScreen + "maim --format png"
 
 var goodKeys = regexp.MustCompile(`^[A-Za-z0-9_]{1,40}(\+[A-Za-z0-9_]{1,40}){0,4}$`)
 
+// typingDelay is in milliseconds, for each letter. One that the keyboard does not have becomes a new key, and a slow
+// program needs time to learn it. A long text has less: it has to end before the command does.
+func typingDelay(text string) int {
+	for _, letter := range text {
+		if letter > 126 {
+			return max(8, min(50, 60000/utf8.RuneCountInString(text)))
+		}
+	}
+	return 8
+}
+
 // inputScript is a program for the shell. Nothing that a person wrote is in it: the texts are its arguments.
 func inputScript(actions []*paasv1.SandboxInput) (script string, args []string, err error) {
 	if len(actions) == 0 || len(actions) > mostInputs {
@@ -402,7 +414,7 @@ func inputScript(actions []*paasv1.SandboxInput) (script string, args []string, 
 			if action.GetText() == "" || len(action.GetText()) > mostTyped || strings.ContainsRune(action.GetText(), 0) {
 				return "", nil, wrong(fmt.Sprintf("the text is missing, or has more than %d letters", mostTyped))
 			}
-			fmt.Fprintf(&out, "printf %%s %s | xdotool type --clearmodifiers --delay 8 --file -\n", argument(action.GetText()))
+			fmt.Fprintf(&out, "printf %%s %s | xdotool type --clearmodifiers --delay %d --file -\n", argument(action.GetText()), typingDelay(action.GetText()))
 		case "key":
 			if !goodKeys.MatchString(action.GetText()) {
 				return "", nil, wrong("a key is written like Return, Escape or ctrl+l")
