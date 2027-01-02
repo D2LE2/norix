@@ -10,25 +10,26 @@ test.describe('Metrics (#308)', () => {
   })
 
   const points = Array.from({ length: 50 }, (_, i) => ({ at: minute(55 - i), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 }))
-  const node = { id: 'n1', name: 'main', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, points }
+  const node = { id: 'n1', name: 'main', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, last_seen: minute(0), points, cpu_peak: { at: minute(35), value: 81 }, memory_peak: { at: minute(6), value: 2538 } }
   const failure = { id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'w1', project_id: 'p1', name: 'shop', at: new Date().toISOString() }
   const open = async (page: Page, answer: object) => {
-    await page.route('**/api/metrics', (route) => route.fulfill({ json: answer }))
+    await page.route('**/api/metrics?*', (route) => route.fulfill({ json: { period: 'hour', step: 60, apps: [], ...answer } }))
     await signedIn(page)
     await page.goto('/observability')
   }
 
   test('each node shows its last hour, and the arrow keys show each minute', async ({ page }) => {
-    await open(page, { nodes: [node, { ...node, id: 'n2', name: 'old', status: 'offline', points: [] }], failures: [failure, { ...failure, id: 2, kind: 'node.down', resource_type: 'node', name: '' }] })
+    await open(page, { nodes: [node, { ...node, id: 'n2', name: 'old', status: 'offline', last_seen: minute(95), points: [], cpu_peak: null, memory_peak: null }], failures: [failure, { ...failure, id: 2, kind: 'node.down', resource_type: 'node', name: '' }] })
     const cpu = page.getByRole('img', { name: /Processor\. The last hour\. Now: 23 %\. Highest 81 %/ })
     await expect(cpu).toBeVisible()
-    await expect(page.getByText('2.5 GB of 4.0 GB')).toBeVisible()
+    await expect(page.getByText('2.5 GB of 4 GB')).toBeVisible()
     await cpu.focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByText('32 %')).toBeVisible()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByText('29 %')).toBeVisible()
-    await expect(page.getByText('It is off. Norix has no data from its last hour.')).toBeVisible()
+    await expect(page.getByText('It does not answer. The last time was 1 h ago.')).toBeVisible()
+    await expect(page.getByText('It is off. Norix has no data from that time.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'shop' })).toHaveAttribute('href', '/projects/p1/workloads/w1/deployments')
     await expect(page.getByText('A node stopped answering: it no longer exists')).toBeVisible()
   })
@@ -59,8 +60,8 @@ test.describe('Metrics (#308)', () => {
   test('without nodes it says the next step, and an error is not an empty page', async ({ page }) => {
     await open(page, { nodes: [], failures: [] })
     await expect(page.getByRole('link', { name: 'Connect a node' }).last()).toHaveAttribute('href', '/nodes/new')
-    await page.unroute('**/api/metrics')
-    await page.route('**/api/metrics', (route) => route.fulfill({ status: 500, body: 'broken' }))
+    await page.unroute('**/api/metrics?*')
+    await page.route('**/api/metrics?*', (route) => route.fulfill({ status: 500, body: 'broken' }))
     await page.reload()
     await expect(page.getByRole('alert').getByRole('button')).toBeVisible()
     await expect(page.getByText('No data yet')).toHaveCount(0)
