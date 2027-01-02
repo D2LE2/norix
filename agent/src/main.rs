@@ -797,6 +797,10 @@ async fn apply_desired(
         log_plan("applying edge plan", &plan.generation.to_string(), source);
         let observed = edge::apply_edge(plan, &config.workdir).await;
         proxy_ready = observed.status == "active";
+        if !proxy_ready {
+            // The panel has it in the domain. Here it is for who looks at the node.
+            warn!(status = %observed.status, message = %observed.message, "the proxy did not take the domains");
+        }
         if let Err(error) = retry_operation(
             "report_edge",
             || client.report_edge(state, &observed),

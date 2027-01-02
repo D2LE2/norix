@@ -21,6 +21,10 @@ fail() {
   echo "error: $*" >&2
   sql "select name, status, idle_seconds, idle, last_error from workloads" >&2 || true
   docker ps -a --filter label=norix.workload_id >&2
+  sql "select hostname, status, last_error from domain_routes" >&2 || true
+  docker logs "$CADDY" 2>&1 | tail -40 >&2 || true
+  curl -skv -m 5 --resolve "$HOST:443:127.0.0.1" "https://$HOST/" 2>&1 | tail -15 >&2 || true
+  ss -ltnp 2>/dev/null | grep -E ':(80|443|2019) ' >&2 || true
   for name in cp agent; do echo "--- $name log" >&2; tail -60 "$WORK/$name.log" >&2 || true; done
   exit 1
 }
