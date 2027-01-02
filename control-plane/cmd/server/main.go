@@ -77,6 +77,7 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("DELETE /api/webhooks/workloads/{workloadID}/{webhookID}", webhookTokens)
 		mux.HandleFunc("GET /api/home", api.HomeHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/projects/{projectID}", api.ProjectPageHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/projects/{projectID}/connections", api.ProjectConnectionsHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/apps/{workloadID}/deployments", api.AppDeploymentsHandler(appPool, systemPool))
 		mux.HandleFunc("/api/apps/{id}/deploy-key", api.DeployKeyHandler(appPool, systemPool, norixdb.AppDeployKey))
 		mux.HandleFunc("/api/compose/{id}/deploy-key", api.DeployKeyHandler(appPool, systemPool, norixdb.ComposeDeployKey))
