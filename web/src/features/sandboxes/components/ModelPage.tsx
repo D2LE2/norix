@@ -14,7 +14,7 @@ import { useRefresh } from '../../../shared/lib/useRefresh'
 import { ConfirmDestructiveDialog } from '../../../shared/ui/ConfirmDestructiveDialog'
 import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
-import { LayerCard } from '../../../shared/ui/LayerCard'
+import { CardToolbar, LayerCard } from '../../../shared/ui/LayerCard'
 import { paginate, Pagination } from '../../../shared/ui/Pagination'
 import { PasswordInput } from '../../../shared/ui/PasswordInput'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
@@ -251,34 +251,34 @@ function WhoSpends({ model, project }: { model: SandboxModel; project: (id: stri
   const name = (item: SandboxModelUsage) => (by === 'sandbox' ? item.sandboxName : by === 'project' ? project(item.projectId) : item.model === 'others' ? t('models.others') : item.model)
   const columns = [t(`models.by.${by}`), t('models.sent'), t('models.cached'), t('models.received'), ...(priced ? [t('models.cost')] : [])]
   return (
-    <LayerCard title={t('models.who')} description={t('models.whoHint')}>
-      <div className="flex flex-col gap-6">
+    <LayerCard flush title={t('models.who')} description={t('models.whoHint')}>
+      <CardToolbar>
         <Options name="who" title={t('usage.by')} value={by} onChange={(next) => { setBy(next as By); setPage(0) }} options={[{ value: 'sandbox', label: t('usage.bySandbox') }, { value: 'project', label: t('usage.byProject') }, { value: 'model', label: t('models.byModel') }]} />
-        {error ? <ErrorState what={t('models.who')} message={error} onRetry={() => void refresh()} /> : null}
-        {!shown ? (error ? null : <LoadingRows rows={3} columns={4} />) : shown.length ? (
-          <div>
-            <table className="nx-table nx-table--stack">
-              <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
-              <tbody>
-                {paginate(shown, page, pageSize).map((item) => (
-                  <tr key={item.sandboxId || item.projectId || item.model}>
-                    <td className="nx-cell-primary">
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        {name(item)}
-                        {by === 'sandbox' ? <span className="block text-xs font-normal text-fg-dim">{project(item.projectId)}</span> : null}
-                        {item.tokens?.unknownRequests ? <span className="block text-xs font-normal text-warn-text">{t(item.tokens.unknownRequests === 1n ? 'models.unknownShort1' : 'models.unknownShort', { n: String(item.tokens.unknownRequests) })}</span> : null}
-                      </div>
-                    </td>
-                    {[item.tokens?.input, item.tokens?.cached, item.tokens?.output].map((n, index) => <td key={index} data-label={columns[index + 1]} className="tabular-nums">{Number(n ?? 0n).toLocaleString(locale)}</td>)}
-                    {priced ? <td data-label={t('models.cost')} className="tabular-nums">{dollars(locale, item.tokens?.usd ?? 0)}</td> : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <Pagination page={page} pageSize={pageSize} total={shown.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0) }} />
-          </div>
-        ) : <p className="text-sm text-fg-dim">{t('models.spentNone')}</p>}
-      </div>
+      </CardToolbar>
+      {error ? <ErrorState what={t('models.who')} message={error} onRetry={() => void refresh()} /> : null}
+      {!shown ? (error ? null : <LoadingRows rows={3} columns={4} />) : shown.length ? (
+        <>
+          <table className="nx-table nx-table--stack">
+            <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <tbody>
+              {paginate(shown, page, pageSize).map((item) => (
+                <tr key={item.sandboxId || item.projectId || item.model}>
+                  <td className="nx-cell-primary">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      {name(item)}
+                      {by === 'sandbox' ? <span className="block text-xs font-normal text-fg-dim">{project(item.projectId)}</span> : null}
+                      {item.tokens?.unknownRequests ? <span className="block text-xs font-normal text-warn-text">{t(item.tokens.unknownRequests === 1n ? 'models.unknownShort1' : 'models.unknownShort', { n: String(item.tokens.unknownRequests) })}</span> : null}
+                    </div>
+                  </td>
+                  {[item.tokens?.input, item.tokens?.cached, item.tokens?.output].map((n, index) => <td key={index} data-label={columns[index + 1]} className="tabular-nums">{Number(n ?? 0n).toLocaleString(locale)}</td>)}
+                  {priced ? <td data-label={t('models.cost')} className="tabular-nums">{dollars(locale, item.tokens?.usd ?? 0)}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pagination page={page} pageSize={pageSize} total={shown.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0) }} />
+        </>
+      ) : <p className="px-(--nx-pad) py-4 text-sm text-fg-dim">{t('models.spentNone')}</p>}
     </LayerCard>
   )
 }
@@ -295,7 +295,7 @@ function KeyForm({ model, onClose, onDone }: { model: SandboxModel; onClose: () 
       const now = await changeModelKey(model.id, key.trim())
       if (now?.state === 'key_refused') {
         setRefused(true)
-        throw new Error('the provider refused the key')
+        throw new Error(t('error.model.refused'))
       }
       toast.success(t('models.keyChanged'))
       onDone()

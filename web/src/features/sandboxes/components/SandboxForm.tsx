@@ -171,7 +171,7 @@ export function SandboxForm({ projects, from, onClose }: { projects: Project[]; 
         setModels([...(models ?? []), added])
         setModelId(added.id)
         using = added.id
-        if (added.state === 'key_refused') throw new Error('the provider refused the key')
+        if (added.state === 'key_refused') throw new Error(t('error.model.refused'))
       }
       const made = await createSandbox({
         projectId, name: name.trim(), ttlSeconds: Number(time), memoryMb: fixedSize ? 0 : Number(memory), cpu: fixedSize ? 0 : Number(cpu) || (saved ? 0 : 1), idleTimeoutSeconds: Number(idle), doNotAsk,

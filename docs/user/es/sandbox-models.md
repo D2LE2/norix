@@ -6,11 +6,15 @@ Un agente en un [sandbox](./sandboxes.md) necesita un modelo, y un modelo cuesta
 
 Un token es un trozo de palabra. Es lo que cuentan los proveedores.
 
-Está apagado hasta que conectas un modelo. Por ahora está en la CLI y en la API; su página del panel llega después.
+Está apagado hasta que conectas un modelo.
 
 ## Conectar un modelo
 
-Solo puede hacerlo un propietario o un administrador.
+Solo puede hacerlo un propietario o un administrador. Toda la organización puede ver lo que gastan los modelos.
+
+En el panel: **Sandboxes → Modelos → Conectar un modelo**. Elige de quién es, pega la clave y deja el límite de cada día, o escribe otro. Después, la página del modelo dice si el proveedor aceptó la clave.
+
+Con la CLI:
 
 ```bash
 export ANTHROPIC_API_KEY=…                # en tu terminal: no está en el comando
@@ -40,6 +44,8 @@ norix sandbox model connect --provider compatible --address https://openrouter.a
 
 ## Usarlo
 
+En el panel: **Nuevo sandbox → Un agente de programación**, y elige el modelo. Si no hay ninguno, se conecta en ese mismo formulario y se queda en **Modelos**. Para un sandbox sin agente, usa la CLI:
+
 ```bash
 norix sandbox create --project <project-id> --name helper --agent aider --model Anthropic --ttl 86400
 norix sandbox shell --id helper
@@ -62,6 +68,8 @@ Funciona con cualquier regla de internet, también `deny`: el sandbox no necesit
 
 ## Presupuestos
 
+En el panel, en la página del modelo: **Nuevo presupuesto**, para todo el equipo, un proyecto o cada sandbox. Cuando se acaba uno, también lo dice la página del sandbox, con **Subir el presupuesto**. Con la CLI:
+
 ```bash
 norix sandbox model budget --model Anthropic --tokens 5000000                      # todo el equipo, cada día
 norix sandbox model budget --model Anthropic --for sandbox --tokens 500000         # cada sandbox, cada día
@@ -77,7 +85,7 @@ norix sandbox model budget --model Anthropic --for sandbox --remove
 
 ### En dólares
 
-Norix no tiene ninguna lista de precios: escribe lo que pagas, por cada millón de tokens, en el orden enviado / repetido / recibido.
+Norix no tiene ninguna lista de precios: escribe lo que pagas, por cada millón de tokens: en **Precios → Nuevo precio**, o con la CLI, en el orden enviado / repetido / recibido.
 
 ```bash
 norix sandbox model prices --model Anthropic --set my-model=3/0.3/15
@@ -89,6 +97,8 @@ norix sandbox model budget --model Anthropic --usd 50 --period month
 - Es una estimación, y lo que vale es la factura del proveedor. Lo que un proveedor cobra de otra forma no está aquí: escribir en su caché, las búsquedas en la web o un servicio más rápido.
 
 ## Qué se usó
+
+La página del modelo tiene los tokens de los últimos 14 días, también en una tabla, y quién los gastó: por sandbox, proyecto o modelo. Con la CLI:
 
 ```bash
 norix sandbox model usage --days 14                          # por día

@@ -395,7 +395,7 @@ norix sandbox policy approve <request>
 
 A coding agent runs commands without asking. In a sandbox it cannot touch your server, and it only reaches its model and what you allow:
 
-In the panel: **New sandbox → A coding agent**, with the key of your model. The terminal opens and shows the installation, a few minutes the first time. If it fails, it says why, with **Try again**. With the CLI:
+In the panel: **New sandbox → A coding agent**, with [your model](./sandbox-models.md). The terminal opens and shows the installation, a few minutes the first time. If it fails, it says why, with **Try again**. With the CLI:
 
 ```bash
 norix sandbox agents                      # The ones that there are, and the key that each one needs

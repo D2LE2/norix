@@ -75,8 +75,10 @@ export function ModelsPage() {
                     </td>
                     <td data-label={columns[1]}><StatusBadge tone={state.tone} label={t(state.label)} /></td>
                     <td data-label={columns[2]} className="tabular-nums">
-                      {t('models.tokens', { n: short(locale, allTokens(model.month)) })}
-                      {model.prices.length ? <span className="block text-fg-dim">{dollars(locale, model.month?.usd ?? 0)}</span> : null}
+                      <div>
+                        {t('models.tokens', { n: short(locale, allTokens(model.month)) })}
+                        {model.prices.length ? <span className="block text-fg-dim">{dollars(locale, model.month?.usd ?? 0)}</span> : null}
+                      </div>
                     </td>
                     <td data-label={columns[3]}>{budget ? <BudgetBar budget={budget} project={project} /> : <span className="text-fg-dim">{t('models.free')}</span>}</td>
                     <td data-label={columns[4]}>{model.sandboxes === 1 ? t('models.sandboxes1') : t('models.sandboxes', { n: model.sandboxes })}</td>

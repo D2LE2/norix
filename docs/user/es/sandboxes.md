@@ -395,7 +395,7 @@ norix sandbox policy approve <petición>
 
 Un agente de programación ejecuta comandos sin preguntar. En un sandbox no puede tocar tu servidor, y solo alcanza su modelo y lo que permitas:
 
-En el panel: **Nuevo sandbox → Un agente de programación**, con la clave de tu modelo. Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
+En el panel: **Nuevo sandbox → Un agente de programación**, con [tu modelo](./sandbox-models.md). Se abre la terminal y enseña la instalación, unos minutos la primera vez. Si falla, dice por qué, con **Probar otra vez**. Con la CLI:
 
 ```bash
 norix sandbox agents                      # Los que hay, y la clave que necesita cada uno

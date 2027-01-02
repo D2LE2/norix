@@ -27,7 +27,7 @@ export function ModelFields({ value, onChange, disabled, only }: { value: NewMod
   const { t } = useLocale()
   const set = (change: Partial<NewModel>) => onChange({ ...value, ...change })
   const compatible = value.provider === 'compatible'
-  const providers = [{ value: 'anthropic', label: 'Anthropic' }, { value: 'openai', label: 'OpenAI' }, { value: 'compatible', label: t('models.compatible') }]
+  const providers = [{ value: 'anthropic', label: t('models.of.anthropic') }, { value: 'openai', label: t('models.of.openai') }, { value: 'compatible', label: t('models.compatible') }]
   return (
     <>
       <Options name="provider" title={t('models.provider')} value={value.provider} onChange={(provider) => set({ provider })} disabled={disabled} options={providers.filter((item) => !only || only.includes(item.value))} />

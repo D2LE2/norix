@@ -141,6 +141,23 @@ const TEMPLATES = [
 const LOGS: Record<string, string> = {
   t3: '$ pip install pandas\nCollecting pandas\n', t5: '$ npm install -g serve\nadded 84 packages in 6s\n$ serve --version --wrong\nerror: unknown option --wrong\n', t2: '$ pip install pandas\nSuccessfully installed pandas\n$ mkdir /root/work\n',
 }
+const tokens = (input: number, cached: number, output: number, more = {}) => ({ requests: '12', input: String(input), cached: String(cached), output: String(output), ...more })
+const budget = (id: string, scope: string, period: string, limit: number, used: number, more = {}) => ({ id, scope, period, unit: 'tokens', limit, used, resetsAt: String(seconds(600)), ...more })
+/** One that works, one with little left, one without a budget left and one whose key was refused. */
+export const MODELS = [
+  { id: 'm1', name: 'Anthropic', provider: 'anthropic', address: 'https://api.anthropic.com/v1', state: 'works', sandboxes: 2, month: tokens(1_240_000, 8_100_000, 312_000, { usd: 14.2, unknownRequests: '2', unknownTokens: '9000' }), nearestBudgetId: 'b2',
+    budgets: [budget('b1', 'organization', 'day', 2_000_000, 640_000), budget('b2', 'sandbox', 'day', 500_000, 310_000), budget('b3', 'project', 'month', 50, 14.2, { projectId: 'p1', unit: 'usd' })],
+    prices: [{ model: 'large-model', input: 3, cached: 0.3, output: 15 }] },
+  { id: 'm2', name: 'office', provider: 'compatible', address: 'http://192.168.1.20:11434/v1', state: 'low', sandboxes: 1, requestsPerMinute: 60, month: tokens(900_000, 0, 840_000), nearestBudgetId: 'b4', budgets: [budget('b4', 'organization', 'day', 2_000_000, 1_740_000)] },
+  { id: 'm3', name: 'OpenAI', provider: 'openai', address: 'https://api.openai.com/v1', state: 'used_up', month: tokens(1_900_000, 50_000, 100_000), nearestBudgetId: 'b5', budgets: [budget('b5', 'organization', 'day', 2_000_000, 2_050_000)] },
+  { id: 'm4', name: 'old', provider: 'openai', address: 'https://api.openai.com/v1', state: 'key_refused' },
+]
+const MODEL_USAGE: Record<string, object[]> = {
+  day: [3, 2, 1, 0].map((days) => ({ day: new Date(NOW.getTime() - days * 86_400_000).toISOString().slice(0, 10), tokens: tokens(200_000 + days * 40_000, 900_000 - days * 200_000, 60_000, { usd: 1.77, unknownRequests: days ? '0' : '2' }) })),
+  sandbox: [{ sandboxId: 'sb2', sandboxName: 'helper', projectId: 'p1', tokens: tokens(900_000, 7_000_000, 250_000, { usd: 8.5, unknownRequests: '2' }) }, { sandboxId: 'gone', sandboxName: 'last-week', projectId: 'p9', tokens: tokens(340_000, 1_100_000, 62_000, { usd: 2.28 }) }],
+  project: [{ projectId: 'p1', tokens: tokens(1_240_000, 8_100_000, 312_000, { usd: 14.2 }) }],
+  model: [{ model: 'large-model', tokens: tokens(1_240_000, 8_100_000, 312_000, { usd: 14.2 }) }],
+}
 const snapshot = (id: string, name: string, more = {}) => ({ id, projectId: 'p1', name, sandboxId: 'sb1', nodeName: 'fra-1', nodeNames: ['fra-1'], state: 'ready', tier: 'microvm', cpu: 1, memoryMb: 1024, diskMb: 5120, sizeBytes: String(1200 * 1048576), expiresAt: String(seconds(29 * 1440)), ...more })
 const volume = (id: string, name: string, more = {}) => ({ id, projectId: 'p1', name, nodeName: 'fra-1', tier: 'container', sizeMb: 1024, state: 'ready', ...more })
 const RPC: Record<string, unknown> = {
@@ -192,6 +209,8 @@ const RPC: Record<string, unknown> = {
   ] },
   'SandboxService/ListSandboxVolumes': { volumes: [volume('v1', 'data', { usedBy: 'try-script' }), volume('v2', 'old'), volume('v3', 'models', { tier: 'microvm', sizeMb: 20480 })] },
   'SandboxService/ListSandboxPolicies': {},
+  'SandboxService/ListSandboxModels': { models: MODELS },
+  'SandboxService/ListSandboxModelUsage': ({ by }: { by?: string }) => ({ usage: MODEL_USAGE[by || 'day'] }),
   'SandboxService/ListSandboxApprovals': { approvals: [
     { id: 'ap1', projectId: 'p1', email: 'luis@example.com', wants: 'python, require-gvisor, internet open', state: 'pending', createdAt: String(seconds(-5)) },
     { id: 'ap2', projectId: 'p2', email: 'eva@example.com', wants: 'tools@2, best-available, internet restricted a-long-name-of-a-server.example.com:443 pypi.org:443', state: 'approved', createdAt: String(seconds(-90)) },
@@ -236,7 +255,7 @@ export const PAGES = {
   'project-map': '/projects/p1?view=map', databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
-  sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
+  sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-models': '/sandboxes/models', 'sandbox-model': '/sandboxes/models/m1', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',
 }
 
 /** Opens the panel with that data. It needs no control plane. `missing` has the calls without an answer here. */
