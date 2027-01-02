@@ -1,0 +1,49 @@
+export type UsagePeak = { at: number; value: number }
+
+/** The last hour of an app or of a database (internal/db/app_usage.go). The memory is in bytes. */
+export type Usage = {
+  /** null: nobody measured it in the last minutes. */
+  now: {
+    cpu: number
+    cpu_node: string
+    memory: number
+    /** 0: without a limit. */
+    memory_limit: number
+    memory_node: string
+    node_memory: number
+  } | null
+  /** One for each minute with measures, the oldest first. */
+  points: { at: number; cpu: number; memory: number }[]
+  cpu_peak: UsagePeak | null
+  memory_peak: UsagePeak | null
+  /** A node whose agent does not measure yet. */
+  old_node: { id: string; name: string } | null
+  /** The node of the app with less memory that nobody reserved. */
+  room: { node: string; free_mb: number } | null
+}
+
+const MB = 1024 * 1024
+
+export function megabytes(mb: number, locale: string) {
+  const [value, unit] = mb >= 1024 ? [mb / 1024, 'GB'] : [mb, 'MB']
+  return `${value.toLocaleString(locale, { maximumFractionDigits: unit === 'GB' ? 1 : 0 })} ${unit}`
+}
+
+export const bytes = (value: number, locale: string) => megabytes(value / MB, locale)
+
+/** An app at rest uses less than 1 %, and that is not a zero. */
+export const percent = (value: number, locale: string) => `${value.toLocaleString(locale, { maximumFractionDigits: value < 10 ? 1 : 0 })} %`
+
+/** The top of the graph of the processor: the first one where the line fits. */
+export const cpuScale = (highest: number) => [5, 10, 25, 50].find((top) => highest <= top) ?? 100
+
+/** From here it can reach the limit at any moment. An app without a limit has none to reach. */
+export const memoryLow = (used: number, limit: number) => limit > 0 && used >= limit * 0.9
+
+const SIZES = [128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768, 49152, 65536]
+
+/** The sizes after the one that it has, in MB. The first one is the proposal. */
+export function nextSizes(mb: number) {
+  const larger = SIZES.filter((size) => size > mb).slice(0, 6)
+  return larger.length ? larger : [mb * 2]
+}

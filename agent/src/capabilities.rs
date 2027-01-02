@@ -15,6 +15,8 @@ pub struct Capabilities {
     pub agent_version: String,
     /// It can stop an app without visits, and wake it up (#357).
     pub idle_apps: bool,
+    /// It measures the apps and the databases (#820).
+    pub app_usage: bool,
 }
 
 pub fn detect(agent_version: &str) -> Capabilities {
@@ -32,6 +34,7 @@ pub fn detect(agent_version: &str) -> Capabilities {
             .unwrap_or_else(|| "unknown".into()),
         agent_version: agent_version.to_string(),
         idle_apps: false,
+        app_usage: false,
     }
 }
 

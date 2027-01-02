@@ -31,6 +31,7 @@ test.describe('Apps that stop without visits (#360)', () => {
     }
     for (const [name, json] of Object.entries(answers)) await page.route(`**/v1.${name}`, (route) => route.fulfill({ json: json() }))
     await page.route('**/api/apps/a1/deployments', (route) => route.fulfill({ json: { deployments: [] } }))
+    await page.route('**/api/apps/*/usage', (route) => route.fulfill({ json: { now: null, points: [], cpu_peak: null, memory_peak: null, old_node: null, room: null } }))
     await page.route('**/api/apps/a1/git', (route) => route.fulfill({ json: { link: null } }))
     const token = await ensureSessionToken(page.request)
     await page.addInitScript(([token, role, theme, locale]) => {
