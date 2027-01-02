@@ -16,7 +16,7 @@ import { at, IDLE_TIMES, idleTime } from '../../lib/idle'
 import { setWorkloadIdle, wakeWorkload } from '../../services/projects-api'
 import { Part } from './parts'
 
-function useMayChange() {
+export function useMayChange() {
   const role = sessionStore.getUser()?.role
   return role === Role.OWNER || role === Role.ADMIN
 }

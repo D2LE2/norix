@@ -655,9 +655,9 @@ func FollowPromotedDatabases(ctx context.Context, pool *pgxpool.Pool, tenantID s
 }
 
 type appOfDatabase struct {
-	id, name       string
-	port           int32
-	fixed, running bool
+	id, name, environmentID string
+	port                    int32
+	fixed, running          bool
 }
 
 // ManagedDatabaseApp is an app that uses a database. Stays: it cannot follow it to another node.
@@ -682,45 +682,53 @@ func ListManagedDatabaseApps(ctx context.Context, pool *pgxpool.Pool, tenantID s
 func appsWithDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID, environmentID, databaseID string) (out []appOfDatabase, err error) {
 	host := ManagedDBContainerName(databaseID)
 	return out, withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			SELECT w.id::text, w.name, w.container_port, w.env_vars::text, COALESCE(p.team_id::text, ''),
-			       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0 OR COALESCE(w.compose_service, '') <> '',
-			       w.status NOT IN ('stopped', 'pending', 'building')
-			FROM workloads w JOIN projects p ON p.id = w.project_id
-			WHERE w.project_id = $1::uuid AND w.environment_id = $2::uuid AND w.status <> 'deleting' ORDER BY w.created_at`, projectID, environmentID)
-		if err != nil {
-			return err
-		}
-		type found struct {
-			app       appOfDatabase
-			env, team string
-		}
-		apps, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f found, err error) {
-			return f, row.Scan(&f.app.id, &f.app.name, &f.app.port, &f.env, &f.team, &f.app.fixed, &f.app.running)
-		})
-		if err != nil {
-			return err
-		}
-		for _, f := range apps {
-			own, err := decodeEnvironmentJSON(f.env)
-			if err != nil {
-				return err
-			}
-			all, err := ResolveWorkloadEnv(ctx, tx, ResolveWorkloadEnvInput{
-				OrganizationID: tenantID, TeamID: f.team, ProjectID: projectID, EnvironmentID: environmentID, WorkloadID: f.app.id, WorkloadEnv: own,
-			})
-			if err != nil {
-				all = own // its own problem, which its page already says
-			}
-			for _, value := range all {
+		return eachAppVariables(ctx, tx, tenantID, projectID, environmentID, func(app appOfDatabase, variables map[string]string) {
+			for _, value := range variables {
 				if strings.Contains(value, host) {
-					out = append(out, f.app)
-					break
+					out = append(out, app)
+					return
 				}
 			}
-		}
-		return nil
+		})
 	})
+}
+
+// eachAppVariables calls see with each app of a project and the variables that it gets, also the shared ones. An empty
+// environmentID is for all of them.
+func eachAppVariables(ctx context.Context, tx pgx.Tx, tenantID, projectID, environmentID string, see func(appOfDatabase, map[string]string)) error {
+	rows, err := tx.Query(ctx, `
+		SELECT w.id::text, w.name, w.container_port, w.env_vars::text, COALESCE(p.team_id::text, ''),
+		       jsonb_array_length(COALESCE(w.volume_mounts, '[]'::jsonb)) > 0 OR COALESCE(w.compose_service, '') <> '',
+		       w.status NOT IN ('stopped', 'pending', 'building'), COALESCE(w.environment_id::text, '')
+		FROM workloads w JOIN projects p ON p.id = w.project_id
+		WHERE w.project_id = $1::uuid AND ($2 = '' OR w.environment_id::text = $2) AND w.status <> 'deleting' ORDER BY w.created_at`, projectID, environmentID)
+	if err != nil {
+		return err
+	}
+	type found struct {
+		app       appOfDatabase
+		env, team string
+	}
+	apps, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f found, err error) {
+		return f, row.Scan(&f.app.id, &f.app.name, &f.app.port, &f.env, &f.team, &f.app.fixed, &f.app.running, &f.app.environmentID)
+	})
+	if err != nil {
+		return err
+	}
+	for _, f := range apps {
+		own, err := decodeEnvironmentJSON(f.env)
+		if err != nil {
+			return err
+		}
+		all, err := ResolveWorkloadEnv(ctx, tx, ResolveWorkloadEnvInput{
+			OrganizationID: tenantID, TeamID: f.team, ProjectID: projectID, EnvironmentID: f.app.environmentID, WorkloadID: f.app.id, WorkloadEnv: own,
+		})
+		if err != nil {
+			all = own // its own problem, which its page already says
+		}
+		see(f.app, all)
+	}
+	return nil
 }
 
 // AlertLateReplicas tells people once when a replica stops receiving data.

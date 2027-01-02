@@ -174,6 +174,8 @@ struct HeartbeatRequest<'a> {
     /// None = the scan failed: unknown, not empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     inventory: Option<&'a NodeInventory>,
+    #[serde(skip_serializing_if = "slice_is_empty")]
+    app_usage: &'a [crate::usage::AppUsage],
 }
 
 fn slice_is_empty<T>(value: &&[T]) -> bool {
@@ -685,6 +687,7 @@ pub struct DesiredLogDrain {
     pub workload_id: String,
     pub logs: bool,
     pub metrics: bool,
+    pub sandboxes: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -695,6 +698,7 @@ pub struct LogDrainApp {
     pub project_id: String,
     pub project_name: String,
     pub environment_name: String,
+    pub sandbox: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -951,6 +955,7 @@ impl AgentClient {
             })
             .unwrap_or_default();
         let disk = crate::images::disk().await.unwrap_or_default();
+        let app_usage = crate::usage::take();
         let body = HeartbeatRequest {
             node_id: &state.node_id,
             cpu_usage_percent,
@@ -963,10 +968,15 @@ impl AgentClient {
             running_workload_ids,
             observed_managed_databases,
             inventory,
+            app_usage: &app_usage,
         };
         let response = self
             .post_json("/v1.AgentService/Heartbeat", Some(&state.node_token), &body)
-            .await?;
+            .await;
+        if response.is_err() {
+            crate::usage::give_back(app_usage);
+        }
+        let response = response?;
         Ok(decode_desired(&response))
     }
 

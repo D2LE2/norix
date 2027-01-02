@@ -11,6 +11,7 @@ import { FormSelect } from '../../../shared/ui/FormSelect'
 import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { SecretText } from '../../../shared/ui/SecretText'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
+import { Requests } from './Requests'
 import { createPersonalAccessToken, isAssistant, listPersonalAccessTokens, revokePersonalAccessToken, type TokenScope } from '../../auth/services/auth-api'
 
 /** AI assistants that use the panel through /mcp. Each one has its own token, and nothing else opens /mcp (#603). */
@@ -74,6 +75,8 @@ export function AssistantsPage() {
       ) : (
         <ResourceEmpty framed icon={<Bot />} title={t('assistants.empty')} description={t('assistants.emptyHint')} actionLabel={t('assistants.connect')} onAction={() => setConnecting(true)} />
       )}
+
+      {items ? <Requests canChange={items.some((item) => item.scopes.includes('*'))} /> : null}
 
       <Dialog open={connecting} onOpenChange={setConnecting}>
         <DialogContent>

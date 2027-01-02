@@ -156,6 +156,7 @@ query() {
 save() { [[ $1 == redis ]] && echo "SET note $2" || echo "INSERT INTO notes VALUES ('$2')"; }
 read_all() { [[ $1 == redis ]] && echo "GET note" || echo "SELECT text FROM notes"; }
 
+uses() { curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/databases/$1/usage" | jq ".now | .memory > 1000000 and .memory_limit == 0"; }
 for engine in $ENGINES; do
   DB[$engine]="$(rpc DatabaseService/CreateManagedDatabase \
     "{\"projectId\":\"$PROJECT\",\"name\":\"smoke-$engine\",\"engine\":\"MANAGED_DATABASE_ENGINE_${engine^^}\"}" | jq -r .database.id)"
@@ -168,6 +169,8 @@ for engine in $ENGINES; do
     redis) until_is PONG query redis PING ;;
     *) until_is 1 query "$engine" "SELECT 1"; query "$engine" "CREATE TABLE notes (text VARCHAR(50))" ;;
   esac
+  # What it uses arrives in a minute, without a limit (#820).
+  until_is true uses "$id"
   query "$engine" "$(save "$engine" before)" >/dev/null
   rpc DatabaseService/BackupManagedDatabase "{\"id\":\"$id\"}" >/dev/null
   until_is "done " last_operation "$id"

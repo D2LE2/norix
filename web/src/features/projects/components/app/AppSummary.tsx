@@ -8,13 +8,14 @@ import type { DomainRoute } from '../../../../gen/v1/workload_pb'
 import { useLocale } from '../../../../shared/i18n'
 import { appUrl } from '../../../../shared/lib/app-url'
 import { StatusBadge } from '../../../../shared/ui/StatusBadge'
+import { UsageSection } from '../../../usage/UsageSection'
 import { listDomains } from '../../../domains/services/domains-api'
 import { stripAutoscaleKeys } from '../../lib/autoscale-env'
 import { notWaking, shownStatus } from '../../lib/idle'
 import { fromGit } from '../../services/app-page-api'
 import { DeployProgressSteps } from '../DeployProgressSteps'
 import { DeploymentTable } from './AppDeployments'
-import { IdleState, IdleSummary } from './AppIdle'
+import { IdleState, IdleSummary, useMayChange } from './AppIdle'
 import { Part, type AppSectionProps } from './parts'
 
 const BUSY = ['pending', 'building', 'deploying']
@@ -33,6 +34,7 @@ function hiddenApps(): string[] {
 export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & { onRetry: () => void; onChanged: () => void }) {
   const { t } = useLocale()
   const { app, base, canDeploy } = props
+  const mayChange = useMayChange()
   const [domains, setDomains] = useState<DomainRoute[] | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -85,6 +87,15 @@ export function AppSummary({ onRetry, onChanged, ...props }: AppSectionProps & {
       </Part>
 
       <IdleSummary app={app} base={base} />
+
+      <UsageSection
+        path={`/apps/${app.id}/usage`}
+        replicas={app.replicaCount}
+        quiet={app.status === 'asleep' ? 'usage.asleep' : app.status === 'stopped' ? 'usage.stopped' : undefined}
+        app={app}
+        mayChange={mayChange}
+        canDeploy={canDeploy}
+      />
 
       {domains ? <NextSteps key={app.id} app={app} base={base} hasDomain={domains.length > 0} /> : null}
 

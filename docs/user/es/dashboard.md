@@ -11,7 +11,7 @@ Al iniciar sesión llegas a **Inicio**. El menú de la izquierda cambia según l
 | **Infraestructura** | **Nodos** | Tus servidores: conectar un nodo, ver qué ejecuta, vaciarlo y actualizarlo |
 | | **Backups** | Copias de la base de datos del propio Norix |
 | | **Redes** | A qué puede llegar cada app en internet, y la conexión entre servidores |
-| | **Métricas** | La última hora de cada nodo, lo que ha fallado y una búsqueda en los registros |
+| | **Métricas** | Lo que gastan los nodos y las apps en una hora, un día o 7 días, lo que ha fallado y una búsqueda en los registros |
 | **Organización** | **Equipo y acceso** | Personas, equipos, SSO y tokens de acceso |
 | | **Avisos** | Dónde escribe Norix cuando algo falla |
 | **Herramientas** | **Servicios** | Apps ya preparadas: [plantillas](./app-templates.md) |
@@ -44,12 +44,20 @@ Un programa puede leer la misma lista con `GET /api/tasks` y un token de acceso.
 
 ## Métricas
 
-**Métricas** tiene una tarjeta por nodo, con su procesador y su memoria de la última hora. Pasa el puntero por la línea, o usa las flechas del teclado, para leer cada minuto. Un hueco en la línea significa que el nodo no informó.
+Elige **1 hora**, **1 día** o **7 días**. El periodo va en la dirección, así que puedes enviarla a otra persona. Las horas son las de tu navegador.
+
+**Métricas** tiene una tarjeta por nodo, con su procesador y su memoria: lo que usa ahora, y el máximo con su momento. Pasa el puntero por la línea, o usa las flechas del teclado, para leer cada punto: un minuto, un cuarto de hora o una hora. Si el nodo no respondió, la línea tiene un hueco y una frase dice entre qué horas. Un nodo apagado conserva su línea.
+
+- **Apps que más memoria usan** tiene cinco apps como mucho, con el máximo de cada una. **Poca memoria** significa que llegó al 90 % de su límite o más. Para ver una y subirle la memoria, ábrela: [Lo que gasta](projects-workloads.md#lo-que-gasta).
 
 - **Lo que ha fallado** reúne los últimos despliegues, nodos y copias automáticas que fallaron en 7 días.
 - **Buscar en los registros** busca un texto en todas las apps a la vez. Norix guarda las últimas líneas de cada app.
 
-El panel guarda las muestras dos horas. Para más tiempo, lee `GET /metrics` con Prometheus.
+Después de actualizar a esta versión, la página dice desde cuándo hay datos: antes, Norix no los guardaba.
+
+El panel guarda todas las muestras dos horas, y un resumen por cada cuarto de hora, con su media y su máximo real, 7 días. Con 10 nodos y 100 apps son unos 25 MB en PostgreSQL. Para más tiempo, lee `GET /metrics` con Prometheus, o [envía las métricas fuera](log-drains.md).
+
+Desde un programa: `GET /api/metrics?period=hour`, `day` o `week`.
 
 ## Dentro de una app
 

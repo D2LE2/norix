@@ -130,6 +130,20 @@ serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/" || fail "th
 https "$PANEL" /healthz >/dev/null || fail "removing a domain closed the panel"
 log "after removing a domain: only that one is closed"
 
+# An app that stops without visits (#742). Here the agent is in a container, with its own limit of open files.
+idle() {
+  rpc WorkloadService/SetWorkloadIdle "{\"workloadId\":\"$WORKLOAD\",\"seconds\":$1}" >/dev/null
+  eventually 90 settled
+  eventually 30 serves curl -fsSk --resolve "$LOCAL:443:127.0.0.1" "https://$LOCAL/"
+}
+asleep() { [[ "$(state)" == asleep* && -z "$(docker ps -q --filter "label=norix.workload_id=$WORKLOAD")" ]]; }
+idle 60
+eventually 300 asleep
+seq 100 | xargs -P 100 -I{} curl -fsSk -m 70 --resolve "$LOCAL:443:127.0.0.1" -o "$WORK/visit-{}" "https://$LOCAL/" || fail "a visit to an app that slept was lost"
+[[ "$(cat "$WORK"/visit-* | grep -c 'Welcome to nginx!</h1>')" == 100 ]] || fail "not all the visits got the page"
+idle 0
+log "an app sleeps without visits, and 100 at once wake it up"
+
 # A name of a person for a port of a sandbox (#437): the proxy asks the panel, and gets its certificate in the
 # first visit. The sandbox itself is in test/smoke/sandboxes.sh.
 SANDBOX=demo.norix-smoke.dev

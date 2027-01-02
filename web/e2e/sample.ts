@@ -5,6 +5,8 @@ export const NOW = new Date('2026-12-20T10:00:00Z')
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString()
 const seconds = (minutes: number) => Math.floor(NOW.getTime() / 1000) + minutes * 60
 
+const MB = 1048576
+
 const PROJECTS = [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Internal tools' }]
 const ENVIRONMENTS = [{ id: 'e1', projectId: 'p1', name: 'Production', slug: 'production', isolated: false }, { id: 'e2', projectId: 'p1', name: 'Staging', slug: 'staging', isolated: true }]
 const NODES = [
@@ -41,7 +43,14 @@ const STACK = {
 }
 const resource = (kind: string, id: string, name: string, more: object) => ({ kind, id, name, environment_id: 'e1', source: '', from_git: false, status: 'running', domain: '', address: '', nodes: 'fra-1', changed_at: ago(60), ...more })
 const deployment = (version: number, status: string, more = {}) => ({ id: `v${version}`, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: ago(3000 - version * 60), ...more })
-const point = (i: number) => ({ at: seconds(i - 55), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 })
+const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 81 : 20 + (i % 5) * 3, memory_free_mb: 2048 - i * 10 }))
+const usage = (memory: number, limit: number, free = 1638) => {
+  const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 31 : 12 + (i % 5) * 2, memory: (memory - 50 + i) * MB }))
+  return {
+    now: { cpu: 19, cpu_node: 'fra-1', memory: memory * MB, memory_limit: limit * MB, memory_node: 'fra-1', node_memory: 4000 * MB }, points,
+    cpu_peak: { at: points[20].at, value: 34 }, memory_peak: { at: points[40].at, value: (memory + 3) * MB }, old_node: null, room: limit ? { node: 'fra-1', free_mb: free } : null,
+  }
+}
 const TEAM = { id: 't1', name: 'Default', slug: 'default', isDefault: true }
 
 const REST: Record<string, unknown> = {
@@ -58,7 +67,11 @@ const REST: Record<string, unknown> = {
       resource('database', 'd1', 'orders', { source: 'postgres', status: 'ready' }), resource('compose', 's1', 'todo', { source: 'https://github.com/acme/todo.git', changed_at: null }), resource('job', 'j1', 'nightly-report', { source: 'web', status: 'failed', changed_at: ago(420) }),
     ],
   },
+  'projects/p1/connections': { connections: [{ app_id: 'a1', database_id: 'd1' }] },
   'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },
+  'assistants/examples': { apps: [{ name: 'web', status: 'running', replicas: 2, scale: true, sleep: false, previous: true }, { name: 'mailer', status: 'failed', replicas: 1, scale: true, sleep: false, previous: false }, { name: 'docs', status: 'running', replicas: 1, scale: true, sleep: true, previous: false }] },
+  'apps/a1/usage': usage(236, 256),
+  'databases/d1/usage': usage(310, 0),
   domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
   'domains/dom1': DOMAIN,
   'nodes/n1/resources': { resources: [{ kind: 'app', id: 'a1', project_id: 'p1', name: 'web', status: 'running', replicas: 2, memory_mb: 256, stays: true }] },
@@ -67,7 +80,15 @@ const REST: Record<string, unknown> = {
     invitations: [{ id: 'i1', email: 'eva@example.com', role: 'member', expires_at: ago(-4000), expired: false }],
   },
   metrics: {
-    nodes: [{ id: 'n1', name: 'fra-1', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, points: Array.from({ length: 50 }, (_, i) => point(i)) }, { id: 'n2', name: NODES[1].name, status: 'offline', cpu: 0, memory_total_mb: 2048, memory_free_mb: 900, disk_free_mb: 1000, points: [] }],
+    period: 'hour', step: 60,
+    nodes: [
+      { id: 'n1', name: 'fra-1', status: 'online', cpu: 23, memory_total_mb: 4096, memory_free_mb: 1536, disk_free_mb: 20480, last_seen: seconds(0), points: points.filter((_, i) => i < 25 || i > 31), cpu_peak: { at: seconds(-30), value: 84 }, memory_peak: { at: seconds(-1), value: 2540 } },
+      { id: 'n2', name: NODES[1].name, status: 'offline', cpu: 0, memory_total_mb: 2048, memory_free_mb: 900, disk_free_mb: 1000, last_seen: seconds(-42), points: points.slice(0, 8), cpu_peak: { at: seconds(-46), value: 32 }, memory_peak: { at: seconds(-43), value: 70 } },
+    ],
+    apps: [
+      { id: 'a1', name: 'web', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 31, memory: 239 * MB, memory_limit: 256 * MB },
+      { id: 'a2', name: 'mailer', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 0.4, memory: 88 * MB, memory_limit: 256 * MB },
+    ],
     failures: [{ id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'a2', project_id: 'p1', name: 'mailer', at: ago(30) }],
   },
   'ops/backups': { backups: [
@@ -207,7 +228,7 @@ export const PAGES = {
   app: '/projects/p1/workloads/a1', 'app-deployments': '/projects/p1/workloads/a1/deployments', 'app-logs': '/projects/p1/workloads/a1/logs', 'app-variables': '/projects/p1/workloads/a1/environment-variables',
   'app-domains': '/projects/p1/workloads/a1/domains', 'app-volumes': '/projects/p1/workloads/a1/volumes', 'app-backups': '/projects/p1/workloads/a1/backups', 'app-settings': '/projects/p1/workloads/a1/configuration', compose: '/projects/p1/compose/s1',
   job: '/projects/p1/jobs/j1', 'job-runs': '/projects/p1/jobs/j1/runs', 'job-variables': '/projects/p1/jobs/j1/variables', 'job-settings': '/projects/p1/jobs/j1/settings',
-  databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
+  'project-map': '/projects/p1?view=map', databases: '/databases', database: '/databases/d1', 'database-backups': '/databases/d1/backups', 'database-replica': '/databases/d1/replica', 'database-settings': '/databases/d1/settings',
   domains: '/domains', domain: '/domains/dom1', 'new-domain': '/domains/new', nodes: '/nodes', node: '/nodes/n1', 'node-clean': '/nodes/n1/clean', 'node-settings': '/nodes/n1/settings', 'new-node': '/nodes/new',
   network: '/network', metrics: '/observability', drains: '/observability/outside', drain: '/observability/outside/dr2', audit: '/audit', 'audit-outside': '/audit/outside', backups: '/ops', repositories: '/repositories', notifications: '/settings/notifications', people: '/access', account: '/access/account', organization: '/access/organization', 'outside-secrets': '/access/secrets', 'outside-secret': '/access/secrets/vault', 'identity-keys': '/access/identity', team: '/teams/t1',
   sandboxes: '/sandboxes', 'sandboxes-saved': '/sandboxes/saved', 'sandbox-template': '/sandboxes/templates/p1/web', 'sandboxes-usage': '/sandboxes/usage', 'sandboxes-rules': '/sandboxes/rules', sandbox: '/sandboxes/sb1', 'sandbox-files': '/sandboxes/sb1/files', 'sandbox-internet': '/sandboxes/sb1/internet', 'sandbox-ports': '/sandboxes/sb1/ports', 'sandbox-activity': '/sandboxes/sb1/activity', 'sandbox-summary': '/sandboxes/sb1/summary', previews: '/previews', functions: '/wasm', assistants: '/assistants',

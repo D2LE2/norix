@@ -62,5 +62,6 @@ if sys.argv[1:]:
 else:
     if os.environ.get("ONLY_ONCE"):
         os.mkdir("/ran")  # The second time it fails.
+    eaten = b"x" * (int(os.environ.get("EAT_MB", "0")) << 20)
     time.sleep(float(os.environ.get("SLOW", "0")))
     Server(("", 80), App).serve_forever()

@@ -24,6 +24,7 @@ use tracing::{debug, info, warn};
 
 use crate::client::{AgentClient, NodeState};
 use crate::sandbox::{container_name, end_programs, News, Sandboxes, Wanted, MARK, MICROVM};
+use crate::sandbox_output::Lines;
 use crate::sandbox_store;
 use crate::sandbox_terminal::{Terminal, Terminals};
 use crate::sandbox_watch::Limits;
@@ -88,6 +89,8 @@ pub(crate) struct Operation {
     pub(crate) session: String,
     /// The session is a program without a terminal, and its result stays (#394).
     pub(crate) background: bool,
+    /// A person runs it: what it writes can go outside of Norix (#481).
+    pub(crate) logged: bool,
     pub(crate) signal: i32,
     /// Inside the agent: the mark of a session, and that its program runs already.
     #[serde(skip)]
@@ -202,16 +205,42 @@ impl Output {
 }
 
 /// Where the output of a program goes.
-pub(crate) enum Sink<'a> {
+pub(crate) struct Sink<'a> {
+    to: To<'a>,
+    /// And outside of Norix.
+    lines: Option<Lines>,
+}
+
+enum To<'a> {
     Panel(&'a Output),
     Terminal(Arc<Terminal>),
 }
 
-impl Sink<'_> {
+impl<'a> Sink<'a> {
+    fn panel(output: &'a Output, operation: &Operation) -> Self {
+        Self {
+            to: To::Panel(output),
+            lines: Lines::of(
+                operation,
+                &format!("{:x}-{}", std::process::id(), next_mark()),
+            ),
+        }
+    }
+
+    pub(crate) fn terminal(terminal: Arc<Terminal>, operation: &Operation) -> Self {
+        Self {
+            to: To::Terminal(terminal),
+            lines: Lines::of(operation, &operation.session),
+        }
+    }
+
     pub(crate) async fn data(&self, channel: u8, data: &[u8]) -> Result<()> {
-        match self {
-            Self::Panel(output) => output.data(channel, data).await,
-            Self::Terminal(terminal) => {
+        if let Some(lines) = &self.lines {
+            lines.wrote(channel, data);
+        }
+        match &self.to {
+            To::Panel(output) => output.data(channel, data).await,
+            To::Terminal(terminal) => {
                 terminal.wrote(data).await;
                 Ok(())
             }
@@ -219,9 +248,9 @@ impl Sink<'_> {
     }
 
     pub(crate) async fn took(&self, count: usize) {
-        match self {
-            Self::Panel(output) => output.took(count).await,
-            Self::Terminal(terminal) => terminal.took(count),
+        match &self.to {
+            To::Panel(output) => output.took(count).await,
+            To::Terminal(terminal) => terminal.took(count),
         }
     }
 }
@@ -498,7 +527,7 @@ async fn run_operation(
             }
         }
         "exec" => {
-            let output = Sink::Panel(output);
+            let output = Sink::panel(output, &operation);
             exec(sandboxes, docker, operation, keys, closed, &output).await
         }
         "port" => {
@@ -514,7 +543,7 @@ async fn run_operation(
                 format!("nothing answers on port {} of the sandbox", operation.port)
             })?;
             let (mut read, write) = program.into_split();
-            let sink = Sink::Panel(output);
+            let sink = Sink::panel(output, &operation);
             let mut buffer = vec![0; PART];
             let copy = async {
                 while let Ok(count @ 1..) = read.read(&mut buffer).await {

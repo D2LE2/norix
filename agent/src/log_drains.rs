@@ -1,11 +1,12 @@
-//! Sends the logs and the metrics of the apps to places outside of Norix (#481).
+//! Sends the logs and the metrics of the apps, and what the commands of the sandboxes write, to places outside
+//! of Norix (#481).
 //!
 //! The rules: an app never waits for it; what cannot be sent waits on the disk, up to a limit, and then the
 //! oldest goes and is counted; a destination never is the network of this server, unless the panel allows it;
 //! and while nobody uses it, nothing runs. Reading goes through the socket of Docker, because one process
 //! `docker logs` for each app would cost more than the rest of the agent.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex as StdMutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -24,6 +25,8 @@ use crate::client::{
 };
 use crate::fsutil::{private_dir, write_private};
 use crate::log_drain_send::{send, Failure, Target};
+use crate::sandbox_output::{self, Written};
+use crate::usage;
 
 const EVERY: Duration = Duration::from_secs(5);
 const PLAN_EVERY: Duration = Duration::from_secs(60);
@@ -43,13 +46,17 @@ pub(crate) fn wanted(yes: bool) {
     WANTED.send_if_modified(|now| now.replace(yes) != Some(yes));
 }
 
-/// A line of an app, or a measure of it.
+pub(crate) fn somebody_wants() -> bool {
+    *WANTED.borrow() == Some(true)
+}
+
+/// A line of an app or of a sandbox, or a measure of an app.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Record {
     /// Nanoseconds since 1970.
     pub time: u64,
     pub app: Arc<LogDrainApp>,
-    /// Which copy of the app, or which service of the Compose app.
+    /// Which copy of the app, which service of the Compose app, or which command of the sandbox.
     pub instance: String,
     pub content: Content,
 }
@@ -211,11 +218,10 @@ impl Spool {
         }
     }
 
-    fn lost_a_line(&self) {
+    fn lost(&self, lines: i64, problem: &str) {
         let mut state = self.lock();
-        state.report.dropped += 1;
-        state.report.last_error =
-            "an app wrote a line of more than 2 MB, and its end did not go".into();
+        state.report.dropped += lines;
+        state.report.last_error = problem.into();
     }
 
     fn failed(&self, problem: String) {
@@ -320,7 +326,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
         if now == Some(true) {
             info!("the logs of the apps also go outside");
             let mut exporter = Exporter::new(dir.clone(), socket.clone());
-            while *wanted.borrow() == Some(true) {
+            while somebody_wants() {
                 exporter.turn(&client, &state).await;
                 sleep(EVERY).await;
             }
@@ -328,6 +334,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
         if dir.exists() {
             let _ = std::fs::remove_dir_all(&dir); // nobody waits for them any more
         }
+        sandbox_output::take();
         if wanted.wait_for(|now| *now == Some(true)).await.is_err() {
             return;
         }
@@ -360,6 +367,11 @@ impl Exporter {
     }
 
     async fn turn(&mut self, client: &AgentClient, state: &Mutex<NodeState>) {
+        // A sandbox can live less than the time between two plans.
+        let new = sandbox_output::has_new(|id| self.apps.contains_key(id));
+        if new {
+            self.asked = None;
+        }
         if self.asked.is_none_or(|at| at.elapsed() >= PLAN_EVERY) {
             let node = state.lock().await.clone();
             self.report(client, &node).await;
@@ -374,6 +386,10 @@ impl Exporter {
                     warn!(error = %format!("{error:#}"), "could not ask for the log drains")
                 }
             }
+        }
+        // Without a plan they wait: nobody knows whose they are.
+        if self.asked.is_some() {
+            self.collect_sandboxes(sandbox_output::take());
         }
         if self.drains.is_empty() {
             return;
@@ -476,6 +492,34 @@ impl Exporter {
             .collect()
     }
 
+    fn collect_sandboxes(&self, written: BTreeMap<String, Written>) {
+        for (id, written) in written {
+            let Some(app) = self.apps.get(&id).filter(|app| app.sandbox) else {
+                continue;
+            };
+            let takers = self.takers(app, |plan| plan.sandboxes);
+            if takers.is_empty() {
+                continue;
+            }
+            let records = written.lines.into_iter().map(|line| Record {
+                time: line.time,
+                app: Arc::clone(app),
+                instance: line.command,
+                content: Content::Line {
+                    stderr: line.stderr,
+                    text: line.text,
+                },
+            });
+            for batch in batches(records) {
+                takers.iter().for_each(|spool| spool.push(&batch));
+            }
+            if written.lost > 0 {
+                let problem = "the sandboxes wrote more than the node can send";
+                (takers.iter()).for_each(|spool| spool.lost(written.lost, problem));
+            }
+        }
+    }
+
     async fn collect(&mut self) -> Result<()> {
         let containers = containers(&self.socket).await?;
         // The first time there is no file. What the apps wrote before does not go, but the last minute does:
@@ -503,7 +547,9 @@ impl Exporter {
                     }
                     Ok((lines, reached)) => {
                         if lines.is_empty() && reached > cursor {
-                            takers.iter().for_each(|spool| spool.lost_a_line());
+                            let problem =
+                                "an app wrote a line of more than 2 MB, and its end did not go";
+                            takers.iter().for_each(|spool| spool.lost(1, problem));
                         }
                         let records = lines.into_iter().map(|(time, stderr, text)| Record {
                             time,
@@ -526,13 +572,18 @@ impl Exporter {
                 if takers.is_empty() {
                     continue;
                 }
-                match usage(&self.socket, &container.id).await {
-                    Ok(content) => {
+                match usage::read(&self.socket, &container.id).await {
+                    Ok(reading) => {
                         let record = Record {
                             time: now(),
                             app,
                             instance: container.instance.clone(),
-                            content,
+                            content: Content::Usage {
+                                cpu_nanos: reading.cpu_nanos,
+                                memory_bytes: reading.memory_bytes,
+                                received_bytes: reading.received_bytes,
+                                sent_bytes: reading.sent_bytes,
+                            },
                         };
                         let records = [record];
                         takers.iter().for_each(|spool| spool.push(&records));
@@ -716,29 +767,6 @@ fn parse_time(text: &str) -> Option<u64> {
     let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
     let seconds = u64::try_from(days).ok()? * 86_400 + hour * 3600 + minute * 60 + second;
     seconds.checked_mul(1_000_000_000)?.checked_add(nanos)
-}
-
-async fn usage(socket: &Client, id: &str) -> Result<Content> {
-    let path = format!("/containers/{id}/stats?stream=false&one-shot=true");
-    let stats: Value = serde_json::from_slice(&docker(socket, &path, 1 << 20).await?)?;
-    Ok(parse_usage(&stats))
-}
-
-fn parse_usage(stats: &Value) -> Content {
-    let number = |value: &Value| value.as_u64().unwrap_or_default();
-    let memory = &stats["memory_stats"];
-    let network = |field: &str| {
-        let list = stats["networks"].as_object().into_iter().flatten();
-        list.map(|(_, card)| number(&card[field])).sum()
-    };
-    Content::Usage {
-        cpu_nanos: number(&stats["cpu_stats"]["cpu_usage"]["total_usage"]),
-        // As `docker stats`: the files that the system can forget do not count.
-        memory_bytes: number(&memory["usage"])
-            .saturating_sub(number(&memory["stats"]["inactive_file"])),
-        received_bytes: network("rx_bytes"),
-        sent_bytes: network("tx_bytes"),
-    }
 }
 
 #[cfg(test)]

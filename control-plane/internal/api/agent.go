@@ -155,6 +155,19 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		}
 		return nil, internalError("heartbeat", err)
 	}
+	if sent := request.GetAppUsage(); len(sent) > 0 {
+		usage := make([]db.ObservedUsage, 0, len(sent))
+		for _, item := range sent {
+			usage = append(usage, db.ObservedUsage{
+				ReplicaID: item.GetReplicaId(), DatabaseID: item.GetDatabaseId(), CPUPercent: item.GetCpuPercent(),
+				MemoryBytes: item.GetMemoryBytes(), MemoryLimitBytes: item.GetMemoryLimitBytes(),
+			})
+		}
+		// A graph with a gap must not stop the apps of the node.
+		if err := db.RecordAppUsage(ctx, service.pool, node.OrganizationID, node.ID, usage); err != nil {
+			agentLogger.Warn("the use of the apps was not saved", "node_id", node.ID, "error", err)
+		}
+	}
 	// Adopt what already runs before computing desired state, so a control plane that just
 	// restarted answers from the real view of the node (#315).
 	if inventory := request.GetInventory(); inventory != nil {
@@ -778,6 +791,7 @@ func capabilitiesFromProto(input *paasv1.NodeCapabilities) db.NodeCapabilities {
 		Hostname:         strings.TrimSpace(input.GetHostname()),
 		AgentVersion:     strings.TrimSpace(input.GetAgentVersion()),
 		IdleApps:         input.GetIdleApps(),
+		AppUsage:         input.GetAppUsage(),
 	}
 }
 

@@ -21,6 +21,17 @@ Each project has at least one **environment** (default slug `production`). Use e
 
 Each environment has its own [shared variables](./environments-variables.md), and each app its own private ones.
 
+### List and map
+
+Under the environments, choose **List** or **Map**. The map joins the domains, the apps and the databases of the environment, with the state of each one, and each box goes to its page. On a phone, each app is a chain with its domain over it and its database under it.
+
+- A line joins an app and a database when the app keeps the address of the database in a variable, also a shared one. Norix compares the whole name of the server. The values never leave the panel.
+- A dashed red line is a domain that does not open, and its box says why.
+- A database that no app uses says so. Compose apps and scheduled jobs are there too, without lines to a database.
+- The map only shows. To join an app and a database, use [Connect to an app](databases.md#connect-an-app).
+
+From a program: `GET /api/projects/<id>/connections` returns the pairs of ids.
+
 ## Apps (apps)
 
 A **app** is a deployable unit: container image, Git-built image, Compose service, or other runtime.
@@ -50,6 +61,20 @@ Values are stored encrypted at rest; the API merge treats `********` as “uncha
 **Import `.env`** — **Import .env** merges keys into the editor (then Save).
 
 **Show the values** — owner/admin only; shows the values in the editor and writes `workload.env_revealed` to the audit log. Confirm before revealing.
+
+### What it uses
+
+The summary of an app and of a database has **Use**: the processor, as a part of its server, and the memory, during the last hour. Put the pointer on a graph, or use the arrow keys, to see each minute. The same numbers are in a table.
+
+- With several replicas, you see the one that uses most.
+- The memory is the one of `docker stats`: the files that the system can forget do not count.
+- A minute without data is a gap in the line, and not a zero. An app that is stopped or asleep has no graph.
+- With 90 % of its memory or more, the page says **It has little memory left**. An owner or an administrator can press **Give it more memory**: the app is deployed with the new limit. The window says how much memory of the server nobody reserved.
+- An app without a limit, like the databases that Norix manages, is compared with the memory of its server and has no warning.
+
+The data arrives about a minute after the app starts, and stays for two hours. If the page says that a server does not send it yet, [update its agent](nodes-agents.md#update-agents). The services of a Compose file are not measured.
+
+From a program, with a token: `GET /api/apps/<id>/usage` and `GET /api/databases/<id>/usage`. The memory is in bytes.
 
 ## Lifecycle tips
 

@@ -125,9 +125,37 @@ func TestAssistants(t *testing.T) {
 	has(use(admin, "norix_scale", `{"app":"web","replicas":1}`), "started")
 	has(use(admin, "norix_idle", `{"app":"web","minutes":15}`), `"minutes":15`)
 
+	// What it uses is in the answers, and what nobody measured is missing (#822).
+	if got := use(looks, "norix_list", `{}`); strings.Contains(got, "memory_mb") || strings.Contains(got, "cpu_percent") {
+		t.Errorf("without a measure: %s", got)
+	}
+	_, err := f.system.Exec(f.ctx, `
+		WITH n AS (INSERT INTO nodes (organization_id, name, token_hash, status) VALUES ($1::uuid, 'n1', decode(md5(random()::text), 'hex'), 'online') RETURNING id)
+		INSERT INTO usage_samples (organization_id, node_id, workload_id, replica_index, cpu_percent, memory_bytes, memory_limit_bytes)
+		SELECT $1::uuid, n.id, w.id, i, 7.5, i * 50 * 1048576, 134217728 FROM n, workloads w, generate_series(1, 2) i WHERE w.project_id = $2::uuid`, f.org, project)
+	f.must(err)
+	has(use(looks, "norix_status", `{"app":"web"}`), `"cpu_percent":7.5`, `"memory_mb":100`, `"memory_limit_mb":128`)
+
+	// The page names only an app that an assistant can find by its name.
+	examples := func(token string) (int, string) {
+		request := httptest.NewRequest(http.MethodGet, "/api/assistants/examples", nil)
+		request.Header.Set("Authorization", "Bearer "+token)
+		answer := httptest.NewRecorder()
+		AssistantExamplesHandler(f.app, f.system)(answer, request)
+		return answer.Code, answer.Body.String()
+	}
+	_, person := f.login(f.org, "member")
+	_, page := examples(person)
+	has(page, `{"name":"web","status":"failed","replicas":1,"scale":false,"sleep":false,"previous":false}`)
+	if code, _ := examples(""); code != http.StatusUnauthorized {
+		t.Errorf("the examples without a session: %d", code)
+	}
+	_, page = examples(session)
+	has(page, `{"apps":[]}`)
+
 	// Two with the same name: it does nothing.
 	other, _ := f.project("blog")
-	_, err := db.CreateWorkload(f.ctx, f.app, f.org, db.Workload{ProjectID: other, Name: "web", Runtime: "container", ImageOrSource: "nginx:alpine"}, db.AuditActor{})
+	_, err = db.CreateWorkload(f.ctx, f.app, f.org, db.Workload{ProjectID: other, Name: "web", Runtime: "container", ImageOrSource: "nginx:alpine"}, db.AuditActor{})
 	f.must(err)
 	has(use(admin, "norix_scale", `{"app":"web","replicas":5}`), "ERROR", "several places", "blog", "shop")
 	var changed int
@@ -136,6 +164,8 @@ func TestAssistants(t *testing.T) {
 		t.Error("it acted on one of the two")
 	}
 	has(use(admin, "norix_status", `{"app":"web","project":"blog"}`), `"project":"blog"`)
+	_, page = examples(person)
+	has(page, `{"apps":[]}`)
 
 	// Another organization sees nothing of this one.
 	stranger := connect(f.newOrg("other"), "owner", db.ScopeAll, db.ScopeAssistant)

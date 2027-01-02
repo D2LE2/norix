@@ -5,6 +5,9 @@ import { es } from '../src/shared/i18n/es'
 import '../src/shared/i18n/idle'
 import '../src/shared/i18n/outside'
 import '../src/shared/i18n/sandboxes'
+import '../src/shared/i18n/usage'
+import '../src/shared/i18n/map'
+import '../src/shared/i18n/requests'
 import { loadMessages, localizeApiError, messages } from '../src/shared/i18n/messages'
 
 // The words of the panel are listed in web/design/NORIX_UI.md. These are the ones that it stopped using.
