@@ -162,6 +162,20 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await expect(page.locator('#workload-replicas')).toBeVisible()
   })
 
+  test('Enter waits for a slow page, and the environment stays (#841)', async ({ page }) => {
+    await withNode(page)
+    await signedIn(page)
+    await page.route('**/v1.ProjectService/ListProjects', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await route.continue()
+    })
+    await page.goto(`/projects/${projectId}/new?env=production`)
+    await page.getByPlaceholder(/Paste a GitHub link/).fill('https://github.com/acme/web')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#git-url')).toHaveValue('https://github.com/acme/web.git')
+    await expect(page).toHaveURL(/env=production/)
+  })
+
   test('search a database and create it with its backups', async ({ page }) => {
     await withNode(page)
     const sent = await answer(page, 'v1.DatabaseService/CreateManagedDatabase', { database: { id: 'd1', name: 'shop' } })
@@ -173,7 +187,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await page.locator('#db-name').fill('shop')
     await page.getByRole('button', { name: 'Create the database' }).click()
     await expect(page).toHaveURL(/\/databases\/d1$/)
-    expect(sent[0]).toMatchObject({ projectId, environmentId: expect.any(String), name: 'shop', backupSchedule: '0 3 * * *' })
+    expect(sent[0]).toMatchObject({ projectId, environmentId: expect.any(String), name: 'shop', backupSchedule: '0 3 * * *', memoryLimitMb: '512' })
   })
 
   test('the services page only has services, and each one opens its form', async ({ page }) => {

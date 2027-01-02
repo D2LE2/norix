@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Check, Copy, ExternalLink, Loader2Icon, Minus, Settings2, X } from 'lucide-react'
+import { Check, ExternalLink, Loader2Icon, Minus, Settings2, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,8 @@ import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { normalizeDomainStatus } from '../lib/domain-display'
 import { domainState } from '../lib/domain-state'
+import { ProofAnswer, ProofRecord } from './DomainProof'
+import { Copyable, CopyButton, Fact } from './parts'
 import { getDomainPage, type DomainPage } from '../services/domain-page-api'
 import { assignDomain, unassignDomain } from '../services/domains-api'
 
@@ -35,6 +37,7 @@ function DomainView({ domainId }: { domainId: string }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [asked, setAsked] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -86,6 +89,13 @@ function DomainView({ domainId }: { domainId: string }) {
     }
   }
 
+  async function onProof() {
+    setBusy(true)
+    await refresh()
+    setAsked(true)
+    setBusy(false)
+  }
+
   const status = normalizeDomainStatus(domain.status)
   const state = domainState(domain)
   const needsDns = domain.dns === 'missing' || (domain.dns === 'other' && domain.certificate !== 'ok')
@@ -119,22 +129,48 @@ function DomainView({ domainId }: { domainId: string }) {
     menu: { groups: [{ items: [{ to: `/domains/${domain.id}`, label: t('infra.domain.kind'), icon: Settings2, end: true }] }] },
   }
 
+  const { proof } = domain
+  const record = (
+    <dl className="grid w-full gap-4 text-sm sm:grid-cols-3">
+      <Fact name={t('domains.record.type')}>{domain.address.includes(':') ? 'AAAA' : 'A'}</Fact>
+      <Fact name={t('ui.name')}><Copyable text={domain.hostname} label={t('domains.record.copyName')} /></Fact>
+      <Fact name={t('domains.record.value')}>
+        {!domain.address ? (domain.node ? t('domains.record.ofNode', { node: domain.node }) : t('domains.record.noNode')) : proof ? <code className="nx-mono">{domain.address}</code> : <Copyable text={domain.address} label={t('domains.record.copyValue')} />}
+      </Fact>
+    </dl>
+  )
+
   return (
     <ResourceWorkspace chrome={chrome} summary={<>{t('domains.opens')} <Link to={appPath} className="underline underline-offset-4">{domain.app_name}</Link></>}>
       {failure}
-      {domain.no_proxy ? (
+      {proof ? (
+        <LayerCard title={t(needsDns ? 'proof.two' : 'domains.record')}>
+          <ol className="flex flex-col gap-8">
+            {needsDns ? (
+              <li className="flex flex-col items-start gap-4">
+                <h3 className="font-[650]">{t('proof.visits')}</h3>
+                {record}
+                {domain.address ? <CopyButton text={domain.address} label={t('domains.record.copyValue')} /> : null}
+              </li>
+            ) : null}
+            <li className="flex flex-col gap-4">
+              {needsDns ? <h3 className="font-[650]">{t('proof.yours')}</h3> : null}
+              <ProofRecord name={proof.name} value={proof.value} />
+            </li>
+          </ol>
+          <div className="mt-6 flex flex-col items-start gap-4">
+            {asked || !needsDns ? <ProofAnswer unknown={proof.state === 'unknown'} /> : null}
+            <Button type="button" size="lg" disabled={busy} onClick={() => void onProof()}>{t(asked || !needsDns ? 'proof.again' : 'proof.done')}</Button>
+          </div>
+        </LayerCard>
+      ) : domain.no_proxy ? (
         <LayerCard title={t('domains.noProxyTitle', { node: domain.node })} description={t('domains.noProxyBody')}>
-          <Copyable text={PROXY} label={t('nodes.new.copy')} block />
+          <pre className="nx-mono mb-4 overflow-x-auto rounded-lg bg-hover p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{PROXY}</pre>
+          <CopyButton main text={PROXY} label={t('nodes.new.copy')} />
         </LayerCard>
       ) : needsDns && !(domain.dns === 'other' && status === 'failed') ? (
         <LayerCard title={t('domains.record')} description={t('domains.recordHint')}>
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
-            <Fact name={t('domains.record.type')}>{domain.address.includes(':') ? 'AAAA' : 'A'}</Fact>
-            <Fact name={t('ui.name')}><Copyable text={domain.hostname} label={t('domains.record.copyName')} /></Fact>
-            <Fact name={t('domains.record.value')}>
-              {domain.address ? <Copyable text={domain.address} label={t('domains.record.copyValue')} /> : domain.node ? t('domains.record.ofNode', { node: domain.node }) : t('domains.record.noNode')}
-            </Fact>
-          </dl>
+          {record}
           {domain.dns === 'other' ? <p className="mt-4 text-sm text-fg-dim [overflow-wrap:anywhere]">{t(domain.found.length ? 'domains.record.other' : 'domains.record.otherHidden', { found: domain.found.join(', ') })}</p> : null}
         </LayerCard>
       ) : status === 'failed' ? (
@@ -147,7 +183,8 @@ function DomainView({ domainId }: { domainId: string }) {
       <LayerCard title={t('domains.steps')}>
         <ol className="flex flex-col gap-4">
           <Step state={dnsStep} title={t(domain.dns === 'local' ? 'domains.step.local' : 'domains.step.dns')} />
-          <Step state={proxyStep} title={t('domains.step.proxy')} />
+          {proof ? <Step state="bad" title={t('proof.yours')} /> : null}
+          <Step state={proof ? 'off' : proxyStep} title={t('domains.step.proxy')} />
           <Step state={certificateStep} title={t(domain.certificate === 'internal' ? 'domains.step.internal' : 'domains.step.certificate')} />
           <Step state={appStep} title={t('domains.step.app', { app: domain.app_name })} />
         </ol>
@@ -185,40 +222,5 @@ function Step({ state, title }: { state: StepState; title: string }) {
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
       <span className={tone}>{t(label)}</span>
     </li>
-  )
-}
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-fg-dim">{name}</dt>
-      <dd className="mt-1 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  )
-}
-
-function Copyable({ text, label, block }: { text: string; label: string; block?: boolean }) {
-  const { t } = useLocale()
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success(t('common.copied'))
-    } catch {
-      toast.error(t('nodes.new.copyFailed'))
-    }
-  }
-  if (block) {
-    return (
-      <>
-        <pre className="nx-mono overflow-x-auto rounded-lg bg-hover p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
-        <Button type="button" className="mt-4" onClick={() => void copy()}><Copy data-icon="inline-start" aria-hidden />{label}</Button>
-      </>
-    )
-  }
-  return (
-    <span className="flex items-center gap-1">
-      <code className="nx-mono min-w-0">{text}</code>
-      <Button type="button" size="icon-sm" variant="ghost" aria-label={label} onClick={() => void copy()}><Copy aria-hidden /></Button>
-    </span>
   )
 }

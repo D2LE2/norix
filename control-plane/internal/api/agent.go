@@ -159,7 +159,7 @@ func (service AgentService) Heartbeat(ctx context.Context, request *paasv1.Heart
 		usage := make([]db.ObservedUsage, 0, len(sent))
 		for _, item := range sent {
 			usage = append(usage, db.ObservedUsage{
-				ReplicaID: item.GetReplicaId(), DatabaseID: item.GetDatabaseId(), CPUPercent: item.GetCpuPercent(),
+				ReplicaID: item.GetReplicaId(), DatabaseID: item.GetDatabaseId(), StackID: item.GetStackId(), Service: item.GetService(), CPUPercent: item.GetCpuPercent(),
 				MemoryBytes: item.GetMemoryBytes(), MemoryLimitBytes: item.GetMemoryLimitBytes(),
 			})
 		}

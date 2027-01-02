@@ -143,6 +143,9 @@ message SandboxPort {
   string token = 4;
   // A name of yours that also opens it, or empty. Then `url` has it.
   string domain = 5;
+  // The TXT record that the name still needs: the port does not open until it is there (#829). Empty: none.
+  string proof_name = 6;
+  string proof_value = 7;
 }
 
 // SandboxError goes with the errors of this service, for a program that has to decide what to do.
@@ -504,6 +507,19 @@ message ExposeSandboxPortRequest {
 
 message ExposeSandboxPortResponse {
   SandboxPort port = 1;
+}
+
+// For a port whose name waits for a TXT record (#829): it looks at the DNS again.
+message CheckSandboxPortRequest {
+  string id = 1;
+  int32 port = 2;
+}
+
+message CheckSandboxPortResponse {
+  // Without proof_name when it opens. Then an access by token has a new token.
+  SandboxPort port = 1;
+  // The DNS did not answer, so nobody knows if the record is there.
+  bool dns_failed = 2;
 }
 
 message CloseSandboxPortRequest {
@@ -953,6 +969,7 @@ service SandboxService {
   rpc MakeSandboxDir(MakeSandboxDirRequest) returns (MakeSandboxDirResponse);
   rpc DeleteSandboxFile(DeleteSandboxFileRequest) returns (DeleteSandboxFileResponse);
   rpc ExposeSandboxPort(ExposeSandboxPortRequest) returns (ExposeSandboxPortResponse);
+  rpc CheckSandboxPort(CheckSandboxPortRequest) returns (CheckSandboxPortResponse);
   rpc CloseSandboxPort(CloseSandboxPortRequest) returns (CloseSandboxPortResponse);
   rpc ListSandboxAgents(ListSandboxAgentsRequest) returns (ListSandboxAgentsResponse);
   rpc SnapshotSandbox(SnapshotSandboxRequest) returns (SnapshotSandboxResponse);

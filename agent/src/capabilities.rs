@@ -44,7 +44,7 @@ fn detect_cpu_cores() -> i32 {
         .unwrap_or(1)
 }
 
-fn detect_memory_total_mb() -> i64 {
+pub(crate) fn detect_memory_total_mb() -> i64 {
     let Ok(contents) = fs::read_to_string("/proc/meminfo") else {
         return 0;
     };

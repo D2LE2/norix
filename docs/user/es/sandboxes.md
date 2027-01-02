@@ -423,7 +423,9 @@ Un programa del sandbox puede tener una dirección: `https://8080-<id>.<tu domin
 
 El proxy que instala Norix consigue un certificado para cada dirección en su primera visita, así que esa tarda unos segundos. La autoridad pública da 50 nuevos por semana para cada dominio: si necesitas más, usa un proxy tuyo con un certificado para `*.sandbox.example.com`.
 
-**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. Al cerrar el puerto, el nombre queda libre. Cuando el sandbox termina, se queda 30 días con tu organización: mientras no quites el DNS, lo que responda ahí parecería tuyo. Quítalo cuando dejes de usar el nombre. En el panel, **Abrir un puerto → Usar un nombre tuyo**.
+**Con un nombre tuyo**: apunta el DNS de `demo.example.com` al servidor del panel, y `norix sandbox ports --id lab --open 8080 --domain demo.example.com`. No necesita el dominio con el comodín, y tiene el mismo acceso que la otra dirección. Al cerrar el puerto, el nombre queda libre. Cuando el sandbox termina, se queda 30 días con tu organización: mientras no quites el DNS, lo que responda ahí parecería tuyo. Quítalo cuando dejes de usar el nombre. En el panel, **Abrir un puerto → Usar un nombre tuyo**. Sin `NORIX_SANDBOX_DOMAIN`, el panel pide siempre el nombre.
+
+Si tu organización [pide un código](./domains.md#demostrar-que-un-dominio-es-tuyo), el puerto no abre hasta que esté su registro `TXT`. La lista dice **Falta el código**; en la terminal, `norix sandbox ports --id lab --check 8080`. Un acceso con token recibe entonces su token.
 
 Si el proxy es tuyo, envía todos esos nombres al panel con su `Host`. Con Caddy, `on_demand_tls` puede preguntar a `http://<panel>/api/sandbox-domains/ask` antes de hacer un certificado: el panel dice que sí solo para un puerto que está abierto.
 

@@ -12,7 +12,7 @@ import (
 // quarterRetention is how long the page of the metrics can look back.
 const quarterRetention = 7 * 24 * time.Hour
 
-// binnedSamplesSQL groups the samples of the nodes and the apps from $1 to $2 in steps of $3. The peak is the
+// binnedSamplesSQL groups the samples of the nodes, the apps and the databases from $1 to $2 in steps of $3. The peak is the
 // real one, and not the highest average. A step without samples has no row.
 const binnedSamplesSQL = `
 	SELECT organization_id, kind, resource_id, replica_index, date_bin($3::interval, ts, 'epoch'::timestamptz) AS at,
@@ -22,9 +22,12 @@ const binnedSamplesSQL = `
 	       (array_agg(ts ORDER BY memory DESC, ts DESC) FILTER (WHERE memory IS NOT NULL))[1] AS memory_max_at,
 	       (array_agg(memory_limit ORDER BY ts DESC))[1] AS memory_limit
 	FROM (
-		SELECT organization_id, 'app' AS kind, workload_id AS resource_id, replica_index, cpu_percent AS cpu,
+		SELECT organization_id, CASE WHEN workload_id IS NULL THEN 'database' ELSE 'app' END AS kind, COALESCE(workload_id, database_id) AS resource_id, replica_index, cpu_percent AS cpu,
 		       memory_bytes AS memory, memory_limit_bytes AS memory_limit, ts
-		FROM usage_samples WHERE workload_id IS NOT NULL AND ts >= $1 AND ts < $2
+		FROM usage_samples WHERE stack_id IS NULL AND ts >= $1 AND ts < $2
+		UNION ALL
+		SELECT organization_id, 'compose', stack_id, 0, LEAST(SUM(cpu_percent), 100)::real, LEAST(SUM(memory_bytes), 1::bigint << 60)::bigint, 0, ts
+		FROM usage_samples WHERE stack_id IS NOT NULL AND ts >= $1 AND ts < $2 GROUP BY organization_id, stack_id, ts
 		UNION ALL
 		-- A node sends each thing in its own row, and the memory that is free. A number that does not fit would stop
 		-- the summary of every organization.

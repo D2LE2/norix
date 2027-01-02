@@ -20,7 +20,7 @@ const EVERY: Duration = Duration::from_secs(30);
 
 static LAST: Mutex<Vec<AppUsage>> = Mutex::new(Vec::new());
 
-/// Of one container. The panel checks that it is of this node.
+/// Of one container, or of all the ones of a service of a Compose app. The panel checks that it is of this node.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AppUsage {
@@ -28,11 +28,32 @@ pub(crate) struct AppUsage {
     replica_id: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     database_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    stack_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    service: String,
     /// Of the whole node.
     cpu_percent: f64,
     memory_bytes: u64,
     /// 0: without a limit.
     memory_limit_bytes: u64,
+}
+
+impl AppUsage {
+    fn same_service(&self, other: &Self) -> bool {
+        !self.stack_id.is_empty()
+            && (&self.stack_id, &self.service) == (&other.stack_id, &other.service)
+    }
+
+    /// Another container of the same service. If one of them has no limit, the service has none.
+    fn add(&mut self, other: &Self) {
+        self.cpu_percent = (self.cpu_percent + other.cpu_percent).min(100.0);
+        self.memory_bytes += other.memory_bytes;
+        self.memory_limit_bytes = match (self.memory_limit_bytes, other.memory_limit_bytes) {
+            (0, _) | (_, 0) => 0,
+            (one, another) => one + another,
+        };
+    }
 }
 
 /// What the counters of a container say at one moment.
@@ -92,11 +113,18 @@ async fn measure(
     node_memory: u64,
 ) -> Result<Vec<AppUsage>> {
     let mut now = HashMap::new();
-    let mut out = Vec::new();
-    for label in ["norix.workload_id", "norix.managed_database_id"] {
+    let mut out: Vec<AppUsage> = Vec::new();
+    for label in [
+        "norix.workload_id",
+        "norix.managed_database_id",
+        "norix.stack_id",
+    ] {
         let path = format!("/containers/json?filters=%7B%22label%22%3A%5B%22{label}%22%5D%7D");
         let list: Vec<Value> = serde_json::from_slice(&docker(socket, &path, 32 << 20).await?)?;
         for (id, owner) in list.iter().filter_map(container) {
+            if now.contains_key(&id) {
+                continue; // it has two of the labels
+            }
             let reading = match read(socket, &id).await {
                 Ok(reading) => reading,
                 Err(error) => {
@@ -106,13 +134,17 @@ async fn measure(
             };
             if let Some(cpu_percent) = before.get(&id).and_then(|old| cpu(old, &reading)) {
                 let limit = reading.memory_limit_bytes;
-                out.push(AppUsage {
+                let one = AppUsage {
                     cpu_percent,
                     memory_bytes: reading.memory_bytes,
                     // Docker says the memory of the node when there is no limit.
                     memory_limit_bytes: if limit >= node_memory { 0 } else { limit },
                     ..owner
-                });
+                };
+                match out.iter_mut().find(|other| other.same_service(&one)) {
+                    Some(service) => service.add(&one),
+                    None => out.push(one),
+                }
             }
             now.insert(id, reading);
         }
@@ -122,7 +154,8 @@ async fn measure(
 }
 
 /// Its id, and whose it is. An image can have these labels too, so what Norix puts itself decides: a replica
-/// always has both labels, and a database has the name that Norix gives it.
+/// always has both labels, and a database has the name that Norix gives it. A container of a Compose app cannot
+/// have a name of Norix that is not the one of its app (compose_guard.rs).
 fn container(item: &Value) -> Option<(String, AppUsage)> {
     let label = |name: &str| {
         item["Labels"][name]
@@ -133,17 +166,25 @@ fn container(item: &Value) -> Option<(String, AppUsage)> {
     let id = item["Id"]
         .as_str()
         .filter(|id| id.chars().all(|c| c.is_ascii_hexdigit()))?;
-    if !label("norix.stack_id").is_empty() {
-        return None;
-    }
     let (mut replica_id, mut database_id) = (String::new(), String::new());
-    if label("norix.workload_id").is_empty() {
-        let name = item["Names"][0].as_str().unwrap_or_default();
+    let (mut stack_id, mut service) = (label("norix.stack_id"), String::new());
+    let name = item["Names"][0].as_str().unwrap_or_default();
+    let project: String = stack_id.replace('-', "").chars().take(12).collect();
+    if !stack_id.is_empty()
+        && (!name.starts_with("/norix-") || name.starts_with(&format!("/norix-{project}-")))
+    {
+        service = label("com.docker.compose.service");
+        if service.is_empty() {
+            return None;
+        }
+    } else if label("norix.workload_id").is_empty() {
+        stack_id.clear();
         database_id = label("norix.managed_database_id");
         if !name.starts_with("/norix-mdb-") || database_id.is_empty() {
             return None;
         }
     } else {
+        stack_id.clear();
         replica_id = label("norix.replica_id");
         if replica_id.is_empty() {
             return None;
@@ -152,6 +193,8 @@ fn container(item: &Value) -> Option<(String, AppUsage)> {
     let owner = AppUsage {
         replica_id,
         database_id,
+        stack_id,
+        service,
         cpu_percent: 0.0,
         memory_bytes: 0,
         memory_limit_bytes: 0,

@@ -161,13 +161,17 @@ func (service WorkloadService) CreateComposeStack(ctx context.Context, request *
 	if err := requireNodeInHostedMode(ctx, service.pool, identity.OrganizationID); err != nil {
 		return nil, err
 	}
+	if err := proveStackDomains(ctx, service.pool, identity.OrganizationID, domains); err != nil {
+		return nil, err
+	}
 	stack, err := db.CreateComposeStack(ctx, service.pool, identity.OrganizationID, db.CreateComposeStackInput{
 		ProjectID: projectID, EnvironmentID: request.GetEnvironmentId(), Name: name, GitURL: gitURL, GitRef: gitRef, ComposePath: composePath,
 		PublicServices: public, Domains: domains, Variables: variables,
 	}, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		msg := err.Error()
-		if errors.Is(err, db.ErrEnvironmentInvalid) || strings.Contains(msg, "already exists") || strings.Contains(msg, "project not found") {
+		var refused db.DomainProblem
+		if errors.As(err, &refused) || errors.Is(err, db.ErrEnvironmentInvalid) || strings.Contains(msg, "already exists") || strings.Contains(msg, "project not found") {
 			return nil, invalidArgument(msg)
 		}
 		return nil, internalError("create compose stack", err)
@@ -264,10 +268,17 @@ func (service WorkloadService) UpdateComposeStack(ctx context.Context, request *
 	if err != nil {
 		return nil, invalidArgument(err.Error())
 	}
+	if err := proveStackDomains(ctx, service.pool, identity.OrganizationID, domains); err != nil {
+		return nil, err
+	}
 	stack, err := db.UpdateComposeStackSpec(ctx, service.pool, identity.OrganizationID, stackID, public, domains, variables,
 		db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if errors.Is(err, db.ErrComposeStackNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, "compose stack not found")
+	}
+	var refused db.DomainProblem
+	if errors.As(err, &refused) {
+		return nil, invalidArgument(err.Error())
 	}
 	if err != nil {
 		return nil, internalError("update compose stack", err)

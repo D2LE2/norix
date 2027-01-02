@@ -60,6 +60,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Prints the last runtime log lines; `--follow` (`-f`) keeps polling every `--interval` seconds. |
 | `norix env --workload-id <id>` | Reveals plaintext environment variables (owner/admin; audited). |
 | `norix domains --project <id>` | Lists the domains of a project. |
+| `norix domain-proof [on\|off]` | Whether a new domain needs a code in its DNS before it opens. Only the owner changes it. See [Prove that a domain is yours](./domains.md#prove-that-a-domain-is-yours). |
 | `norix nodes` | Lists the nodes, and says which ones are paused (`cordoned`) or being emptied (`draining`). |
 | `norix nodes cordon <node>` / `uncordon <node>` | Pauses the node: it takes no new apps. Or uses it again. `<node>` is its name or its id. |
 | `norix nodes drain <node>` / `undrain <node>` | Empties the node: its apps move to other nodes. Or stops doing it. It says what stays because it keeps data there. Sandboxes stay until their time ends; `--destroy-sandboxes` destroys them now, with their files. |
@@ -67,7 +68,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix nodes delete <node> --yes` | Removes an empty node (owner/admin). While the node still has something, it refuses and says what. |
 | `norix cron ls\|run\|history\|logs` | Lists the scheduled jobs, runs one now, and shows how its runs ended and what they wrote. See [Scheduled jobs](./cron-jobs.md). |
 | `norix drains ls\|add\|on\|off\|delete` | Sends the logs, the metrics and the traces of the apps, and the output of the sandboxes, to another place, and says what arrived. See [Logs outside of Norix](./log-drains.md). |
-| `norix databases ls\|show`, `norix databases replica add\|rm\|promote` | The databases, and a live copy of a PostgreSQL one on another server. See [A live replica](./databases.md#a-live-replica-on-another-server). |
+| `norix databases ls\|show\|memory`, `norix databases replica add\|rm\|promote` | The databases, and a live copy of a PostgreSQL one on another server. See [A live replica](./databases.md#a-live-replica-on-another-server). |
 | `norix secrets ls\|vault\|aws\|check\|redeploy\|delete` | Connects Vault, OpenBao or AWS Secrets Manager, so a variable says where a secret is. See [Secrets from Vault or AWS](./external-secrets.md). |
 | `norix audit ls\|add\|on\|off\|delete` | Sends the audit log to a SIEM or a bucket as it is written, and says what waits. See [Send the audit log to another system](./audit-export.md). |
 | `norix identity show\|on\|off\|rotate` | Gives an app a token to enter AWS, Google Cloud or Vault without a saved key. See [Enter a cloud without saved keys](./workload-identity.md). |

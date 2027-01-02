@@ -114,6 +114,86 @@ func TestSandboxReview(t *testing.T) {
 		must(db.DestroySandbox(ctx, pools.app, org, again.ID))
 	})
 
+	t.Run("an app does not take the name of a port", func(t *testing.T) {
+		name := "port." + strings.ReplaceAll(stamp, ".", "-") + ".example.com"
+		parent := name[len("port."):]
+		app := func(org, project string) string {
+			environment := one(`INSERT INTO environments (organization_id, project_id, name, slug) VALUES ($1::uuid, $2::uuid, 'apps', 'apps') RETURNING id::text`, org, project)
+			return one(`INSERT INTO workloads (organization_id, project_id, environment_id, name, runtime, image_or_source) VALUES ($1::uuid, $2::uuid, $3::uuid, 'shop', 'container', 'nginx') RETURNING id::text`, org, project, environment)
+		}
+		shop, stranger := app(org, project), app(other, otherProject)
+		assign := func(org, workload, name string) (db.DomainRoute, error) {
+			return db.AssignDomain(ctx, pools.app, org, workload, name, "", db.AuditActor{})
+		}
+		refused := func(what, says string, err error) {
+			t.Helper()
+			var problem db.DomainProblem
+			if !errors.As(err, &problem) || !strings.Contains(err.Error(), says) {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+		box := create(org, project, node, "box", 64)
+		must(open(org, box, name))
+		for _, taken := range []string{name, "*." + parent} {
+			_, err := assign(org, shop, taken)
+			refused(taken, `of the sandbox "box"`, err)
+			_, err = assign(other, stranger, taken)
+			refused(taken+" in another organization", "another organization", err)
+			if err != nil && strings.Contains(err.Error(), `"box"`) {
+				t.Error("another organization sees the name of the sandbox")
+			}
+		}
+		_, err := assign(org, shop, "*.port."+parent)
+		must(err)
+
+		must(db.DestroySandbox(ctx, pools.app, org, box.ID))
+		_, err = assign(other, stranger, name)
+		refused("a name that waits for its organization", "another organization", err)
+		route, err := assign(org, shop, name)
+		must(err)
+		again := create(org, project, node, "box2", 64)
+		if err := open(org, again, name); err == nil || !strings.Contains(err.Error(), `the app "shop"`) {
+			t.Errorf("a port with the name of an app: %v", err)
+		}
+		must(db.UnassignDomain(ctx, pools.app, org, route.ID, db.AuditActor{}))
+		exec(`DELETE FROM domain_routes WHERE id = $1::uuid`, route.ID)
+
+		// One of before the update stays.
+		exec(`INSERT INTO domain_routes (organization_id, workload_id, hostname, status, tls_mode, edge_generation) VALUES ($1::uuid, $2::uuid, $3, 'active', 'internal', 1)`, org, shop, "old."+parent)
+		exec(`INSERT INTO sandbox_domains (hostname, organization_id, sandbox_id, port) VALUES ($1, $2::uuid, $3::uuid, 90)`, "old."+parent, org, again.ID)
+		if _, err := assign(org, shop, "old."+parent); err != nil {
+			t.Errorf("one that the app had: %v", err)
+		}
+		exec(`DELETE FROM sandbox_domains WHERE hostname = $1`, "old."+parent)
+
+		// The names of a Compose app are other ones.
+		stack, err := db.CreateComposeStack(ctx, pools.app, org, db.CreateComposeStackInput{ProjectID: project, EnvironmentID: one(`SELECT id::text FROM environments WHERE project_id = $1::uuid LIMIT 1`, project), Name: "todo", GitURL: "https://git.example.com/a.git", GitRef: "main", ComposePath: "compose.yml", Domains: map[string]string{"web": "stack." + parent}}, db.AuditActor{})
+		must(err)
+		if err := open(org, again, "stack."+parent); err == nil || !strings.Contains(err.Error(), `the app "todo"`) {
+			t.Errorf("a port with the name of a Compose app: %v", err)
+		}
+		must(open(org, again, "taken."+parent))
+		save := func(name string) error {
+			_, err := db.UpdateComposeStackSpec(ctx, pools.app, org, stack.ID, nil, map[string]string{"web": name}, nil, db.AuditActor{})
+			return err
+		}
+		refused("a Compose app with the name of a port", `of the sandbox "box2"`, save("taken."+parent))
+		must(save("stack." + parent))
+
+		for i := range 20 {
+			race := fmt.Sprintf("race%d.%s", i, parent)
+			var both sync.WaitGroup
+			var inApp, inPort error
+			both.Go(func() { _, inApp = assign(org, shop, race) })
+			both.Go(func() { inPort = open(org, again, race) })
+			both.Wait()
+			if (inApp == nil) == (inPort == nil) {
+				t.Fatalf("both at once: %v, %v", inApp, inPort)
+			}
+		}
+		must(db.DestroySandbox(ctx, pools.app, org, again.ID))
+	})
+
 	t.Run("many that ask for ready ones do not stop the panel", func(t *testing.T) {
 		like, err := db.NormalizeSandbox(db.Sandbox{ProjectID: project, Name: "x", Template: "python", Isolation: "allow-container", MemoryMB: 64})
 		must(err)
@@ -181,6 +261,11 @@ func TestTheAddressesOfThePanelAreReserved(t *testing.T) {
 			t.Setenv(name, value)
 			if db.CheckSandboxDomain("panel.example.com") == nil {
 				t.Error("a sandbox can have the address of the panel")
+			}
+			f := newAdoptFixture(t)
+			var refused db.DomainProblem
+			if _, err := db.AssignDomain(f.ctx, f.app, f.org, f.workload, "panel.example.com", "", db.AuditActor{}); !errors.As(err, &refused) {
+				t.Errorf("an app can have the address of the panel: %v", err)
 			}
 			if err := db.CheckSandboxDomain("demo.example.com"); err != nil {
 				t.Error(err)

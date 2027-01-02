@@ -21,6 +21,7 @@ import {
   ListSandboxTemplatesRequestSchema,
   ListSandboxVolumesRequestSchema,
   SetSandboxPoolRequestSchema,
+  CheckSandboxPortRequestSchema,
   CloseSandboxPortRequestSchema,
   CreateSandboxRequestSchema,
   DeleteSandboxFileRequestSchema,
@@ -84,6 +85,8 @@ export const destroySandbox = (id: string) => sandboxClient.destroySandbox(creat
 /** It answers when the node has the new rules. */
 export const setEgress = (id: string, egressMode: string, egressAllow: string[]) => sandboxClient.setSandboxEgress(create(SetSandboxEgressRequestSchema, { id, egressMode, egressAllow }))
 export const openPort = async (id: string, port: number, access: string, domain: string) => (await sandboxClient.exposeSandboxPort(create(ExposeSandboxPortRequestSchema, { id, port, access, domain }))).port
+/** Looks at the DNS for the code of its name (#829). */
+export const checkPort = (id: string, port: number) => sandboxClient.checkSandboxPort(create(CheckSandboxPortRequestSchema, { id, port }))
 export const closePort = (id: string, port: number) => sandboxClient.closeSandboxPort(create(CloseSandboxPortRequestSchema, { id, port }))
 export const listFiles = (id: string, path: string) => sandboxClient.listSandboxFiles(create(ListSandboxFilesRequestSchema, { id, path }))
 export const deleteFile = (id: string, path: string, recursive: boolean) => sandboxClient.deleteSandboxFile(create(DeleteSandboxFileRequestSchema, { id, path, recursive }))

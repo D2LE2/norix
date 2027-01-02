@@ -31,6 +31,7 @@ test.describe('App (#300)', () => {
     }
     for (const [name, json] of Object.entries(answers)) await page.route(`**/v1.${name}`, (route) => route.fulfill({ json }))
     await page.route('**/api/apps/a1/deployments', (route) => route.fulfill({ json: { deployments: DEPLOYMENTS } }))
+    await page.route('**/api/apps/*/usage', (route) => route.fulfill({ json: { now: null, points: [], cpu_peak: null, memory_peak: null, old_node: null, room: null } }))
     await page.route('**/v1.WorkloadService/UpdateWorkload', (route) => route.fulfill({ json: { workload: route.request().postDataJSON().workload } }))
     await page.route('**/v1.WorkloadService/Deploy', (route) => route.fulfill({ json: {} }))
     await signedIn(page)

@@ -1,5 +1,5 @@
 use anyhow::{bail, Result};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::Mutex;
@@ -139,9 +139,16 @@ impl Runtime {
                     warn!(container = %name, %network, error = %out.trim(), "database is not in the project network");
                 }
             }
+            let status = self.database_status(&name, &cid).await;
+            if status == "ready" {
+                if let Err(error) = self.fit_memory(desired, &name, &cid).await {
+                    warn!(container = %name, %error, "could not change the memory of a database");
+                    message = format!("its memory could not be changed: {error:#}");
+                }
+            }
             return Ok(ObservedManagedDatabase {
                 id: desired.id.clone(),
-                status: self.database_status(&name, &cid).await,
+                status,
                 container_id: cid,
                 message,
                 host_port: desired.host_port,
@@ -199,6 +206,79 @@ impl Runtime {
         known(true);
         "ready".into()
     }
+}
+
+impl Runtime {
+    /// Gives a container that runs its limit of memory, without a restart (#832).
+    pub(crate) async fn fit_memory(
+        &self,
+        desired: &DesiredManagedDatabase,
+        name: &str,
+        id: &str,
+    ) -> Result<()> {
+        static FITTED: Mutex<Option<HashMap<String, (String, i64)>>> = Mutex::new(None);
+        let limit = desired.memory_limit_mb;
+        // Docker keeps its limit when it starts again, and Redis does not keep its own.
+        let redis = desired.engine == "redis";
+        let mut now = (id.to_string(), limit);
+        let known = |now: &(String, i64)| {
+            let fitted = FITTED.lock().unwrap_or_else(|error| error.into_inner());
+            fitted.as_ref().and_then(|all| all.get(name)) == Some(now)
+        };
+        if !(redis && limit > 0) && known(&now) {
+            return Ok(());
+        }
+        let format = "{{.HostConfig.Memory}} {{.State.StartedAt}}";
+        let args = ["inspect", "-f", format, name].map(String::from);
+        let (ok, seen) = self.engine_capture(&args, None).await?;
+        let (memory, started) = seen.trim().split_once(' ').unwrap_or_default();
+        if !ok {
+            bail!("{}", seen.trim());
+        }
+        let node = crate::capabilities::detect_memory_total_mb() << 20;
+        let change = memory_update(memory.parse()?, limit, node);
+        if redis && limit > 0 {
+            now.0 = started.into();
+        }
+        if redis && (change.is_some() || limit > 0 && !known(&now)) {
+            // With a part free, it refuses new data before Linux stops it. 0: without a limit.
+            let most = (limit << 20) / 10 * 8;
+            let set = format!("redis-cli config set maxmemory {most} | grep -q OK");
+            let args = ["exec", name, "sh", "-c", &set].map(String::from);
+            let (ok, out) = self.engine_capture(&args, None).await?;
+            if !ok {
+                bail!("Redis did not take it: {}", out.trim());
+            }
+        }
+        if let Some(memory) = change {
+            let args = [
+                "update",
+                "--memory",
+                &memory.to_string(),
+                "--memory-swap",
+                &(memory * 2).to_string(), // the two together, as Docker does for a new container
+                name,
+            ]
+            .map(String::from);
+            let (ok, out) = self.engine_capture(&args, None).await?;
+            if !ok {
+                bail!("{}", out.trim());
+            }
+        }
+        let mut fitted = FITTED.lock().unwrap_or_else(|error| error.into_inner());
+        fitted.get_or_insert_default().insert(name.into(), now);
+        Ok(())
+    }
+}
+
+/// The new memory of a container, in bytes. None: it is right. `docker update --memory 0` changes nothing, so
+/// without a limit it gets all the memory of the node.
+fn memory_update(now: i64, limit_mb: i64, node: i64) -> Option<i64> {
+    let wanted = limit_mb << 20;
+    if wanted > 0 {
+        return (now != wanted).then_some(wanted);
+    }
+    (now != 0 && now < node).then_some(node)
 }
 
 /// By TCP: while they prepare their data, these images run a server that only listens on a socket.
@@ -282,6 +362,11 @@ pub(crate) fn build_run_argv(
         "-p".into(),
         format!("{host}:{}", desired.container_port),
     ];
+    if desired.memory_limit_mb > 0 {
+        let bytes = desired.memory_limit_mb << 20;
+        args.extend(["--memory".into(), bytes.to_string()]);
+        args.extend(["--memory-swap".into(), (bytes * 2).to_string()]);
+    }
     for (k, v) in &desired.env_vars {
         args.push("-e".into());
         args.push(format!("{k}={v}"));
@@ -301,6 +386,27 @@ pub(crate) fn build_run_argv(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_memory_changes_only_when_it_is_another() {
+        let (mb, node) = (1 << 20, 8 << 30);
+        assert_eq!(memory_update(0, 0, node), None);
+        assert_eq!(memory_update(0, 512, node), Some(512 * mb));
+        assert_eq!(memory_update(512 * mb, 512, node), None);
+        assert_eq!(memory_update(512 * mb, 0, node), Some(node));
+        assert_eq!(memory_update(node, 0, node), None);
+        // Nobody knows how much the node has.
+        assert_eq!(memory_update(512 * mb, 0, 0), None);
+        let mut desired: DesiredManagedDatabase =
+            serde_json::from_value(serde_json::json!({"id": "db", "memoryLimitMb": "512"}))
+                .unwrap();
+        let args = |desired: &_| build_run_argv(desired, "x", parse_bind("").unwrap(), "n");
+        assert!(args(&desired)
+            .windows(2)
+            .any(|w| w == ["--memory", "536870912"]));
+        desired.memory_limit_mb = 0;
+        assert!(!args(&desired).iter().any(|arg| arg.starts_with("--memory")));
+    }
 
     #[test]
     fn publishes_only_where_asked() {

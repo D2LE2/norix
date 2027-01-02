@@ -24,7 +24,8 @@ type DomainPage struct {
 	Node      string `json:"node"`     // empty until the app has a node
 	NoProxy   bool   `json:"no_proxy"` // that node has nothing that receives the visits
 
-	NodeAddress string `json:"-"`
+	NodeAddress string       `json:"-"`
+	Proof       *DomainProof `json:"-"` // nil: it does not wait for a code
 }
 
 // ListDomainPages gives every domain, or only the one with this id.
@@ -35,8 +36,8 @@ func ListDomainPages(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID
 		rows, err := tx.Query(ctx, `
 			SELECT d.id::text, d.hostname, d.status, d.last_error, d.tls_mode,
 			       w.id::text, w.name, w.status, w.project_id::text,
-			       COALESCE(n.name, ''), COALESCE(n.edge_state = 'missing', FALSE), COALESCE(n.address, '')
-			FROM domain_routes d JOIN workloads w ON w.id = d.workload_id
+			       COALESCE(n.name, ''), COALESCE(n.edge_state = 'missing', FALSE), COALESCE(n.address, ''), p.domain, p.code
+			FROM domain_routes d JOIN workloads w ON w.id = d.workload_id `+waitingProofSQL+`
 			LEFT JOIN nodes n ON n.id = `+edgeNode+`
 			WHERE $1 = '' OR d.id::text = $1
 			ORDER BY d.hostname`, domainID)
@@ -44,8 +45,10 @@ func ListDomainPages(ctx context.Context, pool *pgxpool.Pool, tenantID, domainID
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d DomainPage, err error) {
+			var domain, code *string
 			err = row.Scan(&d.ID, &d.Hostname, &d.Status, &d.LastError, &d.TLSMode,
-				&d.AppID, &d.AppName, &d.AppStatus, &d.ProjectID, &d.Node, &d.NoProxy, &d.NodeAddress)
+				&d.AppID, &d.AppName, &d.AppStatus, &d.ProjectID, &d.Node, &d.NoProxy, &d.NodeAddress, &domain, &code)
+			d.Proof = waitingProof(domain, code)
 			d.URL = DomainPublicURL(d.Hostname)
 			d.NoProxy = d.NoProxy || strings.HasPrefix(d.LastError, NoProxyError)
 			return d, err

@@ -26,3 +26,20 @@ test('each moment has the day that it needs', () => {
   assert.equal(say(at(5, 10), 'week'), 'martes, 10:00')
   assert.equal(say(at(6, 10), 'week'), '10:00')
 })
+
+test('the hours are right also when the clock changes', () => {
+  const zone = process.env.TZ
+  process.env.TZ = 'Europe/Madrid'
+  try {
+    // On 25 October 2026, at 03:00, it is 02:00 again there.
+    const now = Date.UTC(2026, 9, 25, 9) / 1000
+    const say = (seconds: number, period: 'day' | 'week') => moment(seconds, now, period, 'es', (time) => `ayer, ${time}`)
+    assert.equal(say(now, 'day'), '10:00')
+    assert.equal(say(now - 86_400, 'day'), 'ayer, 11:00')
+    assert.equal(say(Date.UTC(2026, 9, 25, 0, 30) / 1000, 'day'), '02:30')
+    assert.equal(say(Date.UTC(2026, 9, 25, 1, 30) / 1000, 'day'), '02:30')
+  } finally {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  }
+})

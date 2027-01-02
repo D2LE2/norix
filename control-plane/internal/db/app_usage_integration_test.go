@@ -111,7 +111,7 @@ func TestUsageOfADatabase(t *testing.T) {
 	f.must(db.RecordAppUsage(f.ctx, f.app, f.org, f.node, usage))
 	got, err := db.GetDatabaseUsage(f.ctx, f.app, f.org, database)
 	f.must(err)
-	if len(got.Points) != 1 || got.Now == nil || got.Now.Memory != 90*mb || got.Now.MemoryLimit != 0 || got.Now.MemoryNode != "node-1" || got.Room != nil {
+	if len(got.Points) != 1 || got.Now == nil || got.Now.Memory != 90*mb || got.Now.MemoryLimit != 0 || got.Now.MemoryNode != "node-1" || got.Room == nil || got.Room.Node != "node-1" {
 		t.Fatalf("a database: %+v, now %+v", got, got.Now)
 	}
 	if _, err := db.GetDatabaseUsage(f.ctx, f.app, f.org, f.workload); !errors.Is(err, db.ErrUsageNotFound) {

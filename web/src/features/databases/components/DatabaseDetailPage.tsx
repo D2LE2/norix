@@ -20,6 +20,7 @@ import { hasData, isLost, liveReplica } from '../lib/replica'
 import { deleteManagedDatabase, getManagedDatabase, revealManagedDatabaseUri } from '../services/databases-api'
 import { UsageSection } from '../../usage/UsageSection'
 import { ConnectApp } from './ConnectApp'
+import { DatabaseMemory } from './DatabaseMemory'
 import { DatabaseBackups } from './DatabaseBackups'
 import { DatabaseReplica, PromoteReplica } from './DatabaseReplica'
 
@@ -205,6 +206,9 @@ function DatabaseView({ databaseId, section }: { databaseId: string; section: st
               ))}
             </dl>
           </LayerCard>
+          <LayerCard title={t('usage.memory')} description={t('usage.limitLive')}>
+            <DatabaseMemory key={String(database.memoryLimitMb)} database={database} mayChange={canChange && status !== 'deleting'} onDone={() => void refresh()} />
+          </LayerCard>
           <LayerCard title={t('databases.delete')} description={t('databases.deleteHint')}>
             <Button type="button" variant="destructive" disabled={!canChange || status === 'deleting'} onClick={() => setRemoving(true)}>{t('databases.delete')}</Button>
           </LayerCard>
@@ -230,7 +234,7 @@ function DatabaseView({ databaseId, section }: { databaseId: string; section: st
               <p className="text-sm text-fg-dim">{t('databases.addressLater')}</p>
             )}
           </LayerCard>
-          <UsageSection path={`/databases/${database.id}/usage`} />
+          <UsageSection path={`/databases/${database.id}/usage`} database={database} mayChange={canChange} onChanged={refresh} />
           <LayerCard title={t('databases.backupsTitle')}>
             <p className={`text-sm ${lastBackup?.status === 'failed' ? 'text-err' : 'text-fg-dim'}`}>
               {t(lastBackup?.status === 'failed' ? 'databases.backupFailed' : database.backupSchedule ? 'databases.backupsOn' : 'databases.plan.offText')}{' '}

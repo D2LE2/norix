@@ -64,6 +64,7 @@ test.describe('Project (#299)', () => {
       actions.push(route.request().postDataJSON() as Record<string, unknown>)
       return route.fulfill({ json: { stack: { ...STACK, status: 'removing', desiredAction: 'down' } } })
     })
+    await page.route('**/api/compose/s1/usage', (route) => route.fulfill({ json: { now: null, points: [], cpu_peak: null, memory_peak: null, old_node: null, room: null } }))
     await open(page, '/projects/p1/compose/s1')
     await expect(page.getByRole('heading', { name: 'todo', level: 1 })).toBeVisible()
     await expect(page.getByRole('row', { name: /migrate/ })).toContainText('Finished')

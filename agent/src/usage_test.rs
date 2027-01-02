@@ -55,6 +55,10 @@ fn only_the_containers_of_norix_count() {
         container(&json!({ "Id": "ab12", "Names": [name], "Labels": labels }))
             .map(|(_, owner)| (owner.replica_id, owner.database_id))
     };
+    let service = |name: &str, labels: Value| {
+        container(&json!({ "Id": "ab12", "Names": [name], "Labels": labels }))
+            .map(|(_, owner)| (owner.stack_id, owner.service))
+    };
     let app = json!({ "norix.workload_id": "w", "norix.replica_id": "r" });
     assert_eq!(of("/norix-r", app), Some(("r".into(), "".into())));
     let database = json!({ "norix.managed_database_id": "d" });
@@ -66,21 +70,70 @@ fn only_the_containers_of_norix_count() {
     assert_eq!(of("/other", database), None);
     let app = json!({ "norix.workload_id": "w", "norix.replica_id": "r", "norix.managed_database_id": "d" });
     assert_eq!(of("/norix-mdb-d", app), Some(("r".into(), "".into())));
-    let stack = json!({ "norix.workload_id": "w", "norix.replica_id": "r", "norix.stack_id": "s" });
-    assert_eq!(of("/stack-web-1", stack), None);
+
+    let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
+    let web = json!({ "norix.stack_id": id, "com.docker.compose.service": "web" });
+    let want = Some((id.into(), "web".into()));
+    assert_eq!(service("/norix-3f2504e04f89-web-1", web.clone()), want);
+    assert_eq!(service("/a-name-of-the-file", web), want);
+    // An image cannot say that an app is a Compose app, nor the other way round.
+    let both = json!({ "norix.workload_id": "w", "norix.replica_id": "r", "norix.managed_database_id": "d",
+        "norix.stack_id": id, "com.docker.compose.service": "web" });
+    assert_eq!(service("/norix-3f2504e04f89-web-1", both.clone()), want);
+    assert_eq!(
+        of("/norix-aaaaaaaaaaaa", both.clone()),
+        Some(("r".into(), "".into()))
+    );
+    assert_eq!(
+        service("/norix-aaaaaaaaaaaa", both),
+        Some(("".into(), "".into()))
+    );
+}
+
+#[test]
+fn a_service_is_all_its_containers() {
+    let one = |memory_bytes, memory_limit_bytes| AppUsage {
+        stack_id: "s".into(),
+        service: "web".into(),
+        ..usage_of("", 60.0, memory_bytes, memory_limit_bytes)
+    };
+    let mut web = one(10, 100);
+    web.add(&one(5, 100));
+    assert_eq!(
+        web,
+        AppUsage {
+            cpu_percent: 100.0,
+            ..one(15, 200)
+        }
+    );
+    web.add(&one(1, 0));
+    assert_eq!(web.memory_limit_bytes, 0);
+    assert!(
+        web.same_service(&one(0, 0))
+            && !usage_of("r", 0.0, 0, 0).same_service(&usage_of("r", 0.0, 0, 0))
+    );
+}
+
+fn usage_of(
+    replica: &str,
+    cpu_percent: f64,
+    memory_bytes: u64,
+    memory_limit_bytes: u64,
+) -> AppUsage {
+    AppUsage {
+        replica_id: replica.into(),
+        database_id: String::new(),
+        stack_id: String::new(),
+        service: String::new(),
+        cpu_percent,
+        memory_bytes,
+        memory_limit_bytes,
+    }
 }
 
 #[test]
 fn a_heartbeat_takes_the_measure_once() {
-    let usage = |memory_bytes| {
-        vec![AppUsage {
-            replica_id: "r".into(),
-            database_id: String::new(),
-            cpu_percent: 1.5,
-            memory_bytes,
-            memory_limit_bytes: 0,
-        }]
-    };
+    let usage = |memory_bytes| vec![usage_of("r", 1.5, memory_bytes, 0)];
     give_back(usage(1));
     assert_eq!(take(), usage(1));
     assert!(take().is_empty());

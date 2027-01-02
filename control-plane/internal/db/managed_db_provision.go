@@ -43,6 +43,7 @@ type DesiredManagedDatabase struct {
 	// Files of old backups (#522).
 	DeleteBackupFiles []string
 	Replication       *DesiredReplication // nil: it has no replica (#738)
+	MemoryLimitMB     int64
 }
 
 // ObservedManagedDatabase is reported by the agent after reconcile.
@@ -215,6 +216,7 @@ type managedDBRow struct {
 	Generation                                               int64
 	ID, ProjectID, Engine, Name, Status, NetworkName, Volume string
 	HostPort                                                 int32
+	MemoryLimitMB                                            int64
 	Enc, Nonce                                               []byte
 }
 
@@ -235,7 +237,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, project_id::text, engine, name, status, COALESCE(host_port, 0),
 		       connection_secret_enc, connection_secret_nonce,
-		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id), volume_name, role_generation
+		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = environment_id), volume_name, role_generation, memory_limit_mb
 		FROM managed_databases
 		WHERE organization_id = $1::uuid
 		  -- One without a node runs nowhere yet, so any node can confirm that it is deleted.
@@ -249,7 +251,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 	var pending []managedDBRow
 	for rows.Next() {
 		var row managedDBRow
-		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName, &row.Volume, &row.Generation); err != nil {
+		if err := rows.Scan(&row.ID, &row.ProjectID, &row.Engine, &row.Name, &row.Status, &row.HostPort, &row.Enc, &row.Nonce, &row.NetworkName, &row.Volume, &row.Generation, &row.MemoryLimitMB); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -335,6 +337,7 @@ func ListDesiredManagedDatabasesForNode(ctx context.Context, pool *pgxpool.Pool,
 		item.ProjectID, item.Name, item.Engine, item.Image = row.ProjectID, row.Name, row.Engine, image
 		item.EnvVars, item.Command, item.HostPort, item.ContainerPort = env, cmd, hostPort, cport
 		item.VolumeName, item.VolumeMountPath, item.Action = ManagedDBVolumeName(row.ID), mount, "run"
+		item.MemoryLimitMB = row.MemoryLimitMB
 		if row.Volume != "" {
 			item.VolumeName = row.Volume
 		}

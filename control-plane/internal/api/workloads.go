@@ -641,7 +641,8 @@ func (service WorkloadService) AssignDomain(ctx context.Context, request *paasv1
 		db.AuditActor{UserID: identity.UserID, Email: identity.Email},
 	)
 	if err != nil {
-		if errors.Is(err, db.ErrInvalidHostname) || strings.Contains(err.Error(), "required") {
+		var refused db.DomainProblem
+		if errors.As(err, &refused) || errors.Is(err, db.ErrInvalidHostname) || strings.Contains(err.Error(), "required") {
 			return nil, invalidArgument(err.Error())
 		}
 		if strings.Contains(err.Error(), "workload not found") {
@@ -666,6 +667,15 @@ func (service WorkloadService) ListDomains(ctx context.Context, request *paasv1.
 	}
 	result := make([]*paasv1.DomainRoute, 0, len(routes))
 	for _, route := range routes {
+		if route.Proof != nil { // as the page of the domains: whoever asks may have just created the record
+			check, err := proveDomain(ctx, service.pool, identity.OrganizationID, route.Hostname, *route.Proof)
+			if err != nil {
+				return nil, internalError("look for the code of a domain", err)
+			}
+			if check == nil {
+				route.Proof = nil
+			}
+		}
 		result = append(result, domainToProto(route))
 	}
 	return &paasv1.ListDomainsResponse{Routes: result}, nil
@@ -788,7 +798,12 @@ func releaseToProto(rel db.WorkloadRelease) *paasv1.WorkloadRelease {
 }
 
 func domainToProto(route db.DomainRoute) *paasv1.DomainRoute {
+	proof := db.DomainProof{}
+	if route.Proof != nil {
+		proof = *route.Proof
+	}
 	return &paasv1.DomainRoute{
+		ProofName: proof.Name, ProofValue: proof.Value,
 		Id: route.ID, WorkloadId: route.WorkloadID, Hostname: route.Hostname,
 		Status: route.Status, TlsMode: route.TLSMode, LastError: route.LastError,
 		HttpsUrl: db.DomainPublicURL(route.Hostname), EdgeGeneration: route.EdgeGeneration,

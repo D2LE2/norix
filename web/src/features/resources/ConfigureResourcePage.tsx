@@ -8,10 +8,13 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import type { AppTemplate, Workload } from '../../gen/v1/workload_pb'
 import { useLocale } from '../../shared/i18n'
+import '../../shared/i18n/domain-proof'
 import { nodeCanRunContainers } from '../../shared/lib/format'
+import { FormField } from '../../shared/ui/Form'
 import { FormSelect } from '../../shared/ui/FormSelect'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { LoadingRows } from '../../shared/ui/States'
+import { DatabaseMemorySelect } from '../databases/components/DatabaseMemory'
 import { DB_CATALOG } from '../databases/lib/database-display'
 import { createManagedDatabase } from '../databases/services/databases-api'
 import { listNodes } from '../nodes/services/nodes-api'
@@ -473,13 +476,14 @@ function DatabaseForm({ target, back, engine }: FormProps & { engine: string }) 
   const { busy, error, run } = useCreate()
   const [name, setName] = useState(`${engine}-1`)
   const [plan, setPlan] = useState<keyof typeof PLANS>('day')
+  const [memory, setMemory] = useState(512)
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     const item = DB_CATALOG.find((entry) => entry.key === engine)
     if (!item) return
     void run(async () => {
-      const made = await createManagedDatabase({ projectId: target.projectId, environmentId: target.environmentId, name: name.trim(), engine: item.engine, backupSchedule: PLANS[plan] })
+      const made = await createManagedDatabase({ projectId: target.projectId, environmentId: target.environmentId, name: name.trim(), engine: item.engine, backupSchedule: PLANS[plan], memoryLimitMb: memory })
       navigate(`/databases/${made.id}`)
     })
   }
@@ -509,6 +513,11 @@ function DatabaseForm({ target, back, engine }: FormProps & { engine: string }) 
           <p className="text-sm text-fg-dim">{t('create.backupsHint')}</p>
         </Field>
       </FieldGroup>
+      <MoreOptions>
+        <FormField label={t('usage.raiseField')} help={t('usage.limitWhy')}>
+          {(field) => <DatabaseMemorySelect {...field} value={memory} disabled={busy} onChange={setMemory} />}
+        </FormField>
+      </MoreOptions>
       <FormEnd busy={busy} error={error} back={back} label={t('create.databaseSubmit')} disabled={!target.hasNode} />
     </form>
   )

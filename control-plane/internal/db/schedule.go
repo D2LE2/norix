@@ -66,6 +66,11 @@ func RequireKVMForIsolation(mode string) bool {
 	return strings.ToLower(strings.TrimSpace(mode)) == "microvm_required"
 }
 
+// appMemorySQL is the memory that the apps reserve in the node n.
+const appMemorySQL = `(SELECT COALESCE(SUM(w.memory_limit_mb), 0)::bigint
+	FROM workload_replicas wr JOIN workloads w ON w.id = wr.workload_id
+	WHERE wr.assigned_node_id = n.id AND wr.desired_action IN ('run', 'stop'))`
+
 // ListSchedulableNodes returns online inventory with assignment pressure for scoring.
 func ListSchedulableNodes(ctx context.Context, pool *pgxpool.Pool, tenantID string) ([]scheduler.Node, error) {
 	tx, err := pool.Begin(ctx)
@@ -84,12 +89,7 @@ func ListSchedulableNodes(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 		         SELECT COUNT(*) FROM workload_replicas wr
 		         WHERE wr.assigned_node_id = n.id AND wr.desired_action IN ('run', 'stop')
 		       ), 0),
-		       COALESCE((
-		         SELECT COALESCE(SUM(w.memory_limit_mb), 0)
-		         FROM workload_replicas wr
-		         JOIN workloads w ON w.id = wr.workload_id
-		         WHERE wr.assigned_node_id = n.id AND wr.desired_action IN ('run', 'stop')
-		       ), 0)
+		       `+appMemorySQL+` + `+databaseMemorySQL+`
 		FROM nodes n
 		ORDER BY n.is_local ASC, n.name`)
 	if err != nil {

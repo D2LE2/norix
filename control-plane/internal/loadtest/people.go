@@ -29,7 +29,7 @@ func (l *lab) pages() []struct {
 		{"Projects", 5 * time.Second, func() []request { return []request{list("ProjectService/ListProjects")} }},
 		{"A project", 4 * time.Second, func() []request { return []request{{path: "/api/projects/" + l.project}} }},
 		{"An app", 4 * time.Second, func() []request {
-			return []request{apps, list("AgentService/ListNodes"), {path: "/api/apps/" + app() + "/deployments"}}
+			return []request{apps, list("AgentService/ListNodes"), {path: "/api/apps/" + app() + "/deployments"}, {path: "/api/apps/" + app() + "/usage"}}
 		}},
 		{"The log of an app", 4 * time.Second, func() []request {
 			return []request{apps, list("AgentService/ListNodes"), {"/api/v1.WorkloadService/GetWorkloadLogs", object{"workloadId": app()}}}

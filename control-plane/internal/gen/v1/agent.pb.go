@@ -2329,9 +2329,12 @@ func (x *HeartbeatRequest) GetAppUsage() []*AppUsage {
 // What a replica of an app, or a managed database, used since the measure before (#820).
 type AppUsage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One of the two.
+	// One of the three.
 	ReplicaId  string `protobuf:"bytes,1,opt,name=replica_id,json=replicaId,proto3" json:"replica_id,omitempty"`
 	DatabaseId string `protobuf:"bytes,2,opt,name=database_id,json=databaseId,proto3" json:"database_id,omitempty"`
+	StackId    string `protobuf:"bytes,6,opt,name=stack_id,json=stackId,proto3" json:"stack_id,omitempty"`
+	// Of a Compose app: all the containers of the service together.
+	Service string `protobuf:"bytes,7,opt,name=service,proto3" json:"service,omitempty"`
 	// Of the whole node: 100 is all its processors.
 	CpuPercent float64 `protobuf:"fixed64,3,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
 	// As `docker stats`: without the files that the system can forget.
@@ -2386,6 +2389,20 @@ func (x *AppUsage) GetDatabaseId() string {
 	return ""
 }
 
+func (x *AppUsage) GetStackId() string {
+	if x != nil {
+		return x.StackId
+	}
+	return ""
+}
+
+func (x *AppUsage) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
 func (x *AppUsage) GetCpuPercent() float64 {
 	if x != nil {
 		return x.CpuPercent
@@ -2434,7 +2451,9 @@ type DesiredManagedDatabase struct {
 	// Docker network of its environment (#616). Empty: the one of the project.
 	NetworkName string `protobuf:"bytes,19,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
 	// Only for a database that has a live replica on another node, or is one (#738).
-	Replication   *DesiredReplication `protobuf:"bytes,20,opt,name=replication,proto3" json:"replication,omitempty"`
+	Replication *DesiredReplication `protobuf:"bytes,20,opt,name=replication,proto3" json:"replication,omitempty"`
+	// 0: without a limit. It changes without a restart (#832).
+	MemoryLimitMb int64 `protobuf:"varint,21,opt,name=memory_limit_mb,json=memoryLimitMb,proto3" json:"memory_limit_mb,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2607,6 +2626,13 @@ func (x *DesiredManagedDatabase) GetReplication() *DesiredReplication {
 		return x.Replication
 	}
 	return nil
+}
+
+func (x *DesiredManagedDatabase) GetMemoryLimitMb() int64 {
+	if x != nil {
+		return x.MemoryLimitMb
+	}
+	return 0
 }
 
 // The roles of the two nodes of a database with a replica (#738).
@@ -9236,16 +9262,18 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\rdisk_total_mb\x18\n" +
 	" \x01(\x03R\vdiskTotalMb\x12&\n" +
 	"\bdisk_use\x18\v \x01(\v2\v.v1.DiskUseR\adiskUse\x12)\n" +
-	"\tapp_usage\x18\f \x03(\v2\f.v1.AppUsageR\bappUsage\"\xbc\x01\n" +
+	"\tapp_usage\x18\f \x03(\v2\f.v1.AppUsageR\bappUsage\"\xf1\x01\n" +
 	"\bAppUsage\x12\x1d\n" +
 	"\n" +
 	"replica_id\x18\x01 \x01(\tR\treplicaId\x12\x1f\n" +
 	"\vdatabase_id\x18\x02 \x01(\tR\n" +
-	"databaseId\x12\x1f\n" +
+	"databaseId\x12\x19\n" +
+	"\bstack_id\x18\x06 \x01(\tR\astackId\x12\x18\n" +
+	"\aservice\x18\a \x01(\tR\aservice\x12\x1f\n" +
 	"\vcpu_percent\x18\x03 \x01(\x01R\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x04 \x01(\x03R\vmemoryBytes\x12,\n" +
-	"\x12memory_limit_bytes\x18\x05 \x01(\x03R\x10memoryLimitBytes\"\x85\x06\n" +
+	"\x12memory_limit_bytes\x18\x05 \x01(\x03R\x10memoryLimitBytes\"\xad\x06\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -9270,7 +9298,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x12.\n" +
 	"\x13delete_backup_files\x18\x12 \x03(\tR\x11deleteBackupFiles\x12!\n" +
 	"\fnetwork_name\x18\x13 \x01(\tR\vnetworkName\x128\n" +
-	"\vreplication\x18\x14 \x01(\v2\x16.v1.DesiredReplicationR\vreplication\x1a:\n" +
+	"\vreplication\x18\x14 \x01(\v2\x16.v1.DesiredReplicationR\vreplication\x12&\n" +
+	"\x0fmemory_limit_mb\x18\x15 \x01(\x03R\rmemoryLimitMb\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x02\n" +

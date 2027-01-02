@@ -68,7 +68,6 @@ export const es: Record<keyof typeof en, string> = {
   'previews.step3Help': 'Tu repositorio necesita un Dockerfile. La vista previa se borra cuando se cierra el pull request.',
   'previews.copyVariables': 'Copiar las tres líneas',
   'previews.copyAddress': 'Copiar la dirección',
-  'projects.missing': 'Este proyecto no existe',
   'compose.service': 'Servicio',
   'compose.allServices': 'Todos los servicios',
   'compose.output': 'salida del despliegue',

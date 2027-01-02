@@ -594,7 +594,11 @@ impl Runtime {
             bail!("this copy is not a replica anymore, so it was stopped");
         }
         let error = if connected {
-            String::new()
+            let id = engine(self.bin(), &["inspect", "-f", "{{.Id}}", name], &[], &[]).await?;
+            match self.fit_memory(desired, name, &id).await {
+                Ok(()) => String::new(),
+                Err(error) => format!("its memory could not be changed: {error:#}"),
+            }
         } else {
             self.why_alone(r, name).await
         };

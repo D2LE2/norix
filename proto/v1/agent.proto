@@ -308,9 +308,12 @@ message HeartbeatRequest {
 
 // What a replica of an app, or a managed database, used since the measure before (#820).
 message AppUsage {
-  // One of the two.
+  // One of the three.
   string replica_id = 1;
   string database_id = 2;
+  string stack_id = 6;
+  // Of a Compose app: all the containers of the service together.
+  string service = 7;
   // Of the whole node: 100 is all its processors.
   double cpu_percent = 3;
   // As `docker stats`: without the files that the system can forget.
@@ -346,6 +349,8 @@ message DesiredManagedDatabase {
   string network_name = 19;
   // Only for a database that has a live replica on another node, or is one (#738).
   DesiredReplication replication = 20;
+  // 0: without a limit. It changes without a restart (#832).
+  int64 memory_limit_mb = 21;
 }
 
 // The roles of the two nodes of a database with a replica (#738).

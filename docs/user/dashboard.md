@@ -48,7 +48,7 @@ Choose **1 hour**, **1 day** or **7 days**. The choice is in the address, so you
 
 **Metrics** has a card for each node, with its processor and its memory: what it uses now, and the highest value with its moment. Move the pointer over the line, or use the arrow keys, to read each point: a minute, a quarter of an hour or an hour. When the node did not answer, the line has a gap and a sentence says between which hours. A node that is off keeps its line.
 
-- **Apps that use the most memory** has five apps at most, with the highest use of each one. **Little memory** means that it reached 90 % of its limit or more. To see one of them and give it more, open it: [What it uses](projects-workloads.md#what-it-uses).
+- **Apps that use the most memory** has five at most, also databases and Compose apps, with the highest use of each one. A Compose app is the sum of its services. **Little memory** means that it reached 90 % of its limit or more; in a Compose app, that one of its services did in the last hour. To see one of them and give it more, open it: [What it uses](projects-workloads.md#what-it-uses).
 
 - **What failed** lists the last deployments, nodes and automatic backups that failed in 7 days.
 - **Search in the logs** looks for a text in every app at the same time. Norix keeps the last lines of each app: see [log retention](ops.md#log-retention).

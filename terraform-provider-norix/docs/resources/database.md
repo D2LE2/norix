@@ -49,6 +49,7 @@ resource "norix_workload" "web" {
 - `backup_keep` (Number) Automatic backups that stay, from 1 to 100.
 - `backup_schedule` (String) Five fields of crontab in UTC, such as `0 3 * * *`. **Empty: no automatic backups.**
 - `environment_id` (String) Production when it is not given.
+- `memory_limit_mb` (Number) The most memory that it can use, 64 or more. It changes without stopping the database. **0: no limit.**
 
 ### Read-Only
 

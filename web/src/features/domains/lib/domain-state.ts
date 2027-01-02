@@ -7,6 +7,7 @@ import { normalizeDomainStatus } from './domain-display'
 export function domainState(domain: DomainPage): { tone: StatusTone; label: MessageKey } {
   const status = normalizeDomainStatus(domain.status)
   if (status === 'deleting') return { tone: 'busy', label: 'ui.status.deleting' }
+  if (domain.proof) return { tone: 'warn', label: 'proof.state' }
   if (domain.no_proxy) return { tone: 'err', label: 'domains.state.noProxy' }
   if (domain.dns === 'missing') return { tone: 'warn', label: 'domains.state.noDns' }
   if (status === 'failed') return { tone: 'err', label: 'domains.state.failed' }

@@ -325,6 +325,9 @@ pub enum SandboxCmd {
         domain: String,
         #[arg(long)]
         close: Option<i32>,
+        /// Look in the DNS for the code of its name. When it is there, the port opens
+        #[arg(long, conflicts_with_all = ["open", "close"])]
+        check: Option<i32>,
     },
     /// Destroy a sandbox, with its files
     #[command(visible_alias = "kill")]
@@ -1319,7 +1322,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             access,
             domain,
             close,
-        } => match (open, close) {
+            check,
+        } => match (open, close.or(check)) {
+            (_, Some(port)) if check.is_some() => {
+                simple("CheckSandboxPort", &id, json!({ "port": port }))
+            }
             (Some(port), _) => simple(
                 "ExposeSandboxPort",
                 &id,
@@ -1343,6 +1350,14 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 for port in ports {
                     let text = |key: &str| port[key].as_str().unwrap_or_default().to_string();
                     println!("{}\t{}\t{}", port["port"], text("access"), text("url"));
+                    if !text("proofName").is_empty() {
+                        println!(
+                            "\tit does not open yet: create the TXT record {} with {}, and then --check {}",
+                            text("proofName"),
+                            text("proofValue"),
+                            port["port"]
+                        );
+                    }
                 }
                 Ok(())
             }

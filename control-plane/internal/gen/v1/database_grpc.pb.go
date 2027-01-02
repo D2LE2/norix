@@ -25,6 +25,7 @@ const (
 	DatabaseService_DeleteManagedDatabase_FullMethodName         = "/v1.DatabaseService/DeleteManagedDatabase"
 	DatabaseService_BackupManagedDatabase_FullMethodName         = "/v1.DatabaseService/BackupManagedDatabase"
 	DatabaseService_RestoreManagedDatabase_FullMethodName        = "/v1.DatabaseService/RestoreManagedDatabase"
+	DatabaseService_SetManagedDatabaseMemory_FullMethodName      = "/v1.DatabaseService/SetManagedDatabaseMemory"
 	DatabaseService_SetManagedDatabaseBackups_FullMethodName     = "/v1.DatabaseService/SetManagedDatabaseBackups"
 	DatabaseService_DeleteManagedDatabaseBackup_FullMethodName   = "/v1.DatabaseService/DeleteManagedDatabaseBackup"
 	DatabaseService_RevealManagedDatabaseUri_FullMethodName      = "/v1.DatabaseService/RevealManagedDatabaseUri"
@@ -43,6 +44,7 @@ type DatabaseServiceClient interface {
 	DeleteManagedDatabase(ctx context.Context, in *DeleteManagedDatabaseRequest, opts ...grpc.CallOption) (*DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(ctx context.Context, in *BackupManagedDatabaseRequest, opts ...grpc.CallOption) (*BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(ctx context.Context, in *RestoreManagedDatabaseRequest, opts ...grpc.CallOption) (*RestoreManagedDatabaseResponse, error)
+	SetManagedDatabaseMemory(ctx context.Context, in *SetManagedDatabaseMemoryRequest, opts ...grpc.CallOption) (*SetManagedDatabaseMemoryResponse, error)
 	SetManagedDatabaseBackups(ctx context.Context, in *SetManagedDatabaseBackupsRequest, opts ...grpc.CallOption) (*SetManagedDatabaseBackupsResponse, error)
 	DeleteManagedDatabaseBackup(ctx context.Context, in *DeleteManagedDatabaseBackupRequest, opts ...grpc.CallOption) (*DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(ctx context.Context, in *RevealManagedDatabaseUriRequest, opts ...grpc.CallOption) (*RevealManagedDatabaseUriResponse, error)
@@ -119,6 +121,16 @@ func (c *databaseServiceClient) RestoreManagedDatabase(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *databaseServiceClient) SetManagedDatabaseMemory(ctx context.Context, in *SetManagedDatabaseMemoryRequest, opts ...grpc.CallOption) (*SetManagedDatabaseMemoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetManagedDatabaseMemoryResponse)
+	err := c.cc.Invoke(ctx, DatabaseService_SetManagedDatabaseMemory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *databaseServiceClient) SetManagedDatabaseBackups(ctx context.Context, in *SetManagedDatabaseBackupsRequest, opts ...grpc.CallOption) (*SetManagedDatabaseBackupsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetManagedDatabaseBackupsResponse)
@@ -189,6 +201,7 @@ type DatabaseServiceServer interface {
 	DeleteManagedDatabase(context.Context, *DeleteManagedDatabaseRequest) (*DeleteManagedDatabaseResponse, error)
 	BackupManagedDatabase(context.Context, *BackupManagedDatabaseRequest) (*BackupManagedDatabaseResponse, error)
 	RestoreManagedDatabase(context.Context, *RestoreManagedDatabaseRequest) (*RestoreManagedDatabaseResponse, error)
+	SetManagedDatabaseMemory(context.Context, *SetManagedDatabaseMemoryRequest) (*SetManagedDatabaseMemoryResponse, error)
 	SetManagedDatabaseBackups(context.Context, *SetManagedDatabaseBackupsRequest) (*SetManagedDatabaseBackupsResponse, error)
 	DeleteManagedDatabaseBackup(context.Context, *DeleteManagedDatabaseBackupRequest) (*DeleteManagedDatabaseBackupResponse, error)
 	RevealManagedDatabaseUri(context.Context, *RevealManagedDatabaseUriRequest) (*RevealManagedDatabaseUriResponse, error)
@@ -222,6 +235,9 @@ func (UnimplementedDatabaseServiceServer) BackupManagedDatabase(context.Context,
 }
 func (UnimplementedDatabaseServiceServer) RestoreManagedDatabase(context.Context, *RestoreManagedDatabaseRequest) (*RestoreManagedDatabaseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreManagedDatabase not implemented")
+}
+func (UnimplementedDatabaseServiceServer) SetManagedDatabaseMemory(context.Context, *SetManagedDatabaseMemoryRequest) (*SetManagedDatabaseMemoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetManagedDatabaseMemory not implemented")
 }
 func (UnimplementedDatabaseServiceServer) SetManagedDatabaseBackups(context.Context, *SetManagedDatabaseBackupsRequest) (*SetManagedDatabaseBackupsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetManagedDatabaseBackups not implemented")
@@ -370,6 +386,24 @@ func _DatabaseService_RestoreManagedDatabase_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DatabaseService_SetManagedDatabaseMemory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetManagedDatabaseMemoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DatabaseServiceServer).SetManagedDatabaseMemory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DatabaseService_SetManagedDatabaseMemory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DatabaseServiceServer).SetManagedDatabaseMemory(ctx, req.(*SetManagedDatabaseMemoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DatabaseService_SetManagedDatabaseBackups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetManagedDatabaseBackupsRequest)
 	if err := dec(in); err != nil {
@@ -508,6 +542,10 @@ var DatabaseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreManagedDatabase",
 			Handler:    _DatabaseService_RestoreManagedDatabase_Handler,
+		},
+		{
+			MethodName: "SetManagedDatabaseMemory",
+			Handler:    _DatabaseService_SetManagedDatabaseMemory_Handler,
 		},
 		{
 			MethodName: "SetManagedDatabaseBackups",

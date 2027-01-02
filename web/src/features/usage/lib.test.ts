@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bytes, cpuScale, megabytes, memoryLow, nextSizes, percent } from './lib.ts'
+import { bytes, cpuScale, databaseSizes, firstDatabaseSize, megabytes, memoryLow, nextSizes, percent } from './lib.ts'
 
 test('the warning starts at 90 % of the limit, and only with a limit', () => {
   assert.equal(memoryLow(899, 1000), false)
@@ -23,4 +23,14 @@ test('the numbers are as people write them', () => {
   assert.equal(bytes(706 * 1024 * 1024, 'en'), '706 MB')
   assert.equal(percent(0.42, 'en'), '0.4 %')
   assert.equal(percent(19.4, 'es'), '19 %')
+})
+
+test('the limit of a database leaves a margin', () => {
+  const MB = 1 << 20
+  assert.equal(firstDatabaseSize(0, 342 * MB), 512)
+  assert.equal(firstDatabaseSize(0, 240 * MB), 512)
+  assert.equal(firstDatabaseSize(0, 200 * MB), 256)
+  assert.equal(firstDatabaseSize(512, 200 * MB), 768)
+  assert.equal(firstDatabaseSize(0, 9000 * MB), 0)
+  assert.ok(databaseSizes(700).includes(700))
 })

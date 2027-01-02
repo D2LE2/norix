@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Box, Boxes, CalendarClock, Database, GitBranch, LayoutTemplate, Loader2Icon, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -80,7 +80,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
 
   const address = (project: string, kind: string, source = '') => {
     const query = new URLSearchParams()
-    if (environment && project === projectId) query.set('env', environment.slug || environment.id)
+    if (project === projectId && (environment || wanted)) query.set('env', environment?.slug || environment?.id || wanted)
     if (source) query.set('source', source)
     const tail = query.toString()
     return `/projects/${project}/new/${kind}${tail ? `?${tail}` : ''}`
@@ -129,9 +129,23 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
   const found = show === 'databases' ? null : detect(text)
   const first = groups[0]?.items[0]
 
+  // Who presses Enter before the lists arrive does not have to press it again.
+  const ready = !!projects && (!projectId || !!environment)
+  const entered = useRef(false)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!ready || !entered.current) return
+    entered.current = false
+    form.current?.requestSubmit()
+  }, [ready])
+
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (busy || !projects) return
+    if (busy) return
+    if (!ready) {
+      entered.current = true
+      return
+    }
     if (found) void open(found.id, found.source)
     else if (text.trim() && first) void open(first.kind)
   }
@@ -177,7 +191,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
         </div>
       ) : null}
 
-      <form onSubmit={onSubmit} className="mb-8">
+      <form ref={form} onSubmit={onSubmit} className="mb-8">
         <label className="relative block">
           <span className="sr-only">{t('create.paste')}</span>
           <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-fg-faint" aria-hidden />
@@ -198,7 +212,7 @@ export function NewResourcePage({ show: only }: { show?: Show }) {
                   <strong className="block font-[650] text-fg">{t(found.id === 'git' ? 'create.seenGit' : 'create.seenImage')}</strong>
                   <span className="text-sm text-fg-dim">{found.source}</span>
                 </span>
-                <Button type="submit" disabled={busy || !projects}>
+                <Button type="submit" disabled={busy}>
                   {busy ? <Loader2Icon className="animate-spin" data-icon="inline-start" /> : null}
                   {t('create.continue')}
                 </Button>

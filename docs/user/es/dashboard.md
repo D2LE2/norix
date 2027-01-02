@@ -48,7 +48,7 @@ Elige **1 hora**, **1 día** o **7 días**. El periodo va en la dirección, así
 
 **Métricas** tiene una tarjeta por nodo, con su procesador y su memoria: lo que usa ahora, y el máximo con su momento. Pasa el puntero por la línea, o usa las flechas del teclado, para leer cada punto: un minuto, un cuarto de hora o una hora. Si el nodo no respondió, la línea tiene un hueco y una frase dice entre qué horas. Un nodo apagado conserva su línea.
 
-- **Apps que más memoria usan** tiene cinco apps como mucho, con el máximo de cada una. **Poca memoria** significa que llegó al 90 % de su límite o más. Para ver una y subirle la memoria, ábrela: [Lo que gasta](projects-workloads.md#lo-que-gasta).
+- **Apps que más memoria usan** tiene cinco como mucho, también bases de datos y apps de Compose, con el máximo de cada una. Una app de Compose es la suma de sus servicios. **Poca memoria** significa que llegó al 90 % de su límite o más; en una app de Compose, que le pasó a uno de sus servicios en la última hora. Para ver una y subirle la memoria, ábrela: [Lo que gasta](projects-workloads.md#lo-que-gasta).
 
 - **Lo que ha fallado** reúne los últimos despliegues, nodos y copias automáticas que fallaron en 7 días.
 - **Buscar en los registros** busca un texto en todas las apps a la vez. Norix guarda las últimas líneas de cada app.

@@ -65,7 +65,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Compose stacks | Beta | Run as one unit by the agent. Cannot ask for access to the server (#540) |
 | Rolling updates | Beta | The old container answers until the new one is ready (#517). Apps with a volume or a fixed port stop first |
 | Releases and rollback | Beta | Immutable releases, one click |
-| Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand |
+| Domains, proxy and HTTPS | Beta | Docker installs start one Caddy for the panel and the apps, with Let's Encrypt (#518); in CI with a test authority. Other servers need their proxy started by hand. A new domain can wait for a code in its DNS (#829), off by default and tried only with a simulated DNS |
 | Accounts of GitHub, GitLab and Gitea | Beta | Repositories from a list, deploy on push and previews (#327). In CI with a real Gitea; GitHub and GitLab only simulated |
 | Push webhooks | Beta | Own secret, HMAC, only the branch of the app (#367) |
 | Managed databases | Beta | PostgreSQL, MySQL, MariaDB and Redis, private network (#512), checked backup and restore (#511), scheduled backups (#522), and the whole cycle until deletion in CI (#347), also on arm64 (#739). MongoDB is not planned: run it as an application or in a Compose stack |
@@ -86,7 +86,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Workload identity (OIDC) | Beta | A signed token for each app and sandbox, checked in CI by a real Vault (#491). In the panel, the CLI and the API. Not tried yet with a real account of AWS or Google Cloud |
 | Audit export | Beta | Signed webhook, syslog with TLS and S3, at least once and in order, in CI (#485). The panel shows the log and the destinations. Not tried with a paid SIEM |
 | External secrets | Beta | Vault and OpenBao with AppRole, and AWS Secrets Manager with an access key. In CI with a real Vault and a server that works like AWS (#483). In the panel, the CLI and the API. Not tried with a real account of AWS |
-| Use of the nodes, apps and databases | Beta | Processor and memory in the page of each app and database (#820), and an hour, a day or 7 days in Metrics (#821). In CI the memory is compared with `docker stats`. Compose apps are not measured, and nodes without Docker neither. Not tried on real servers |
+| Use of the nodes, apps and databases | Beta | Processor and memory in the page of each app and database (#820), with a memory limit for a database that changes without stopping it (#832), and an hour, a day or 7 days in Metrics (#821). In CI the memory is compared with `docker stats`. A Compose app has its total and each service (#833). Nodes without Docker are not measured. Not tried on real servers |
 | Map of a project | Beta | Domains, apps and databases, with what depends on what (#823). It only shows |
 | Log drains | Beta | JSON lines, syslog with TLS and OTLP, in CI with an OpenTelemetry Collector (#481). Also the output of the sandboxes, if you choose it. In the panel, the CLI and the API. Not tried with a paid service |
 | Autoscaler | Beta, off by default | `NORIX_AUTOSCALER=1`; policy per app (#49) |

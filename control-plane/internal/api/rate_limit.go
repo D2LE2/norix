@@ -145,6 +145,7 @@ func isAuthenticatedMutateProcedure(procedure string) bool {
 		"/v1.DatabaseService/DeleteManagedDatabase",
 		"/v1.DatabaseService/BackupManagedDatabase",
 		"/v1.DatabaseService/RestoreManagedDatabase",
+		"/v1.DatabaseService/SetManagedDatabaseMemory",
 		"/v1.DatabaseService/AddManagedDatabaseReplica",
 		"/v1.DatabaseService/RemoveManagedDatabaseReplica",
 		"/v1.DatabaseService/PromoteManagedDatabaseReplica",
