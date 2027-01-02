@@ -21,6 +21,24 @@ Un dominio abre una sola app. Para pasarlo a otra, quítalo de la primera. Si el
 
 **Quitar un dominio** lo cierra cuando el proxy lo confirma, normalmente en unos segundos. Los otros dominios de la app y el panel siguen abiertos. El registro DNS es tuyo: bórralo donde compraste el dominio.
 
+## Demostrar que un dominio es tuyo
+
+Desactivado por defecto: basta con que el DNS del dominio apunte a tu nodo. Actívalo si en tu panel trabaja gente que no se conoce. Sin esto, alguien podría usar un nombre que otra persona dejó olvidado en el DNS.
+
+El propietario lo cambia al final de **Dominios**, o con `norix domain-proof on`. Entonces un dominio nuevo necesita dos registros:
+
+1. El de siempre, que lleva las visitas a tu nodo
+2. Un registro `TXT` que se llama `_norix.<dominio>`, con el valor `norix-verify=<código>` que enseña la página
+
+Mientras el código no está, el dominio dice **Falta el código**: no abre, y Norix no pide su certificado. Norix lo mira cuando abres **Dominios** o ejecutas `norix domains`, y con **Comprobar otra vez**. El DNS puede tardar unos minutos.
+
+- Cuando `example.com` está demostrado, sus subdominios no necesitan código
+- Una vez demostrado, se queda así: un fallo del DNS no lo cierra
+- Los dominios que abren cuando lo activas siguen igual. Cuando lo desactivas, los que esperan abren también
+- Un nombre local, como `app.localhost`, no necesita código
+- Los [puertos de los sandboxes](./sandboxes.md#puertos) y las previews también lo necesitan. Una app de Compose no guarda un nombre sin su código: el mensaje dice qué registro crear
+- El código es de tu organización y de ese dominio. No es un secreto
+
 ## Cómo funciona
 
 El instalador (modo Docker) arranca un solo proxy, Caddy, para tus apps **y** para el panel. Usa los puertos 80 y 443 del servidor. El agent le envía las rutas.

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { requireE2E, signedIn } from './helpers'
+import { looksGood } from './looks'
+import { openSample, PAGES } from './sample'
 
 const DOMAIN = {
   id: 'd1', hostname: 'shop.example.com', status: 'active', last_error: '', tls_mode: 'acme', url: 'https://shop.example.com',
@@ -117,4 +119,17 @@ test.describe('Domains (#302)', () => {
     })
     expect(answers).toEqual([200, 404, 401])
   })
+})
+
+test('the two records look good (#829)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const proof = { name: '_norix.shop.example.com', value: 'norix-verify=k7q2m9x4w1h8c5v3b6n0t2y4r8', state: 'missing' }
+  for (const dns of ['missing', 'ok']) {
+    await looksGood(page, `domain-proof-${dns}`, async (look) => {
+      await openSample(page, look)
+      await page.route('**/api/domains/dom1', (route) => route.fulfill({ json: { ...DOMAIN, status: 'pending', dns, certificate: 'unknown', proof } }))
+      await page.goto(PAGES.domain)
+      await expect(page.getByText(proof.value)).toBeVisible()
+    })
+  }
 })

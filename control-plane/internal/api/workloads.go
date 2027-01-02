@@ -667,6 +667,15 @@ func (service WorkloadService) ListDomains(ctx context.Context, request *paasv1.
 	}
 	result := make([]*paasv1.DomainRoute, 0, len(routes))
 	for _, route := range routes {
+		if route.Proof != nil { // as the page of the domains: whoever asks may have just created the record
+			check, err := proveDomain(ctx, service.pool, identity.OrganizationID, route.Hostname, *route.Proof)
+			if err != nil {
+				return nil, internalError("look for the code of a domain", err)
+			}
+			if check == nil {
+				route.Proof = nil
+			}
+		}
 		result = append(result, domainToProto(route))
 	}
 	return &paasv1.ListDomainsResponse{Routes: result}, nil

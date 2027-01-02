@@ -60,6 +60,7 @@ Global options: `--api` (env `NORIX_API`, default `http://127.0.0.1:8080`), `--t
 | `norix logs --workload-id <id> [--tail 100] [--follow] [--interval 2]` | Prints the last runtime log lines; `--follow` (`-f`) keeps polling every `--interval` seconds. |
 | `norix env --workload-id <id>` | Reveals plaintext environment variables (owner/admin; audited). |
 | `norix domains --project <id>` | Lists the domains of a project. |
+| `norix domain-proof [on\|off]` | Whether a new domain needs a code in its DNS before it opens. Only the owner changes it. See [Prove that a domain is yours](./domains.md#prove-that-a-domain-is-yours). |
 | `norix nodes` | Lists the nodes, and says which ones are paused (`cordoned`) or being emptied (`draining`). |
 | `norix nodes cordon <node>` / `uncordon <node>` | Pauses the node: it takes no new apps. Or uses it again. `<node>` is its name or its id. |
 | `norix nodes drain <node>` / `undrain <node>` | Empties the node: its apps move to other nodes. Or stops doing it. It says what stays because it keeps data there. Sandboxes stay until their time ends; `--destroy-sandboxes` destroys them now, with their files. |
