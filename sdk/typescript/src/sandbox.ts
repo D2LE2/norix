@@ -23,6 +23,14 @@ export type Mount = { volume: string; path: string };
 /** A key that the node adds to the calls to http://<host>.norix:4180. The sandbox never has it. */
 export type Credential = { host: string; header?: string; value?: string; allow?: string[] };
 
+export type ScreenAction =
+  | { kind: "move" | "click"; x: number; y: number; button?: "left" | "middle" | "right"; count?: number }
+  | { kind: "drag"; x: number; y: number; toX: number; toY: number }
+  | { kind: "scroll"; x: number; y: number; direction?: "up" | "down" | "left" | "right"; count?: number }
+  /** A key is like Return, Escape or ctrl+l. */
+  | { kind: "type" | "key"; text: string }
+  | { kind: "wait"; milliseconds: number };
+
 export type SandboxOptions = {
   projectId: string;
   name?: string;
@@ -160,6 +168,22 @@ export class Sandbox {
   /** A copy to start others from: createSandbox({ snapshotId: copy.id, … }). */
   async snapshot(name: string, options: { memory?: boolean; outside?: boolean; ttlSeconds?: number } = {}): Promise<{ id: string; name: string }> {
     return (await this.call<{ snapshot: { id: string; name: string } }>("SnapshotSandbox", { name, ...options })).snapshot;
+  }
+
+  /** What the screen of a browser or a desktop shows, a PNG. */
+  async screen(): Promise<Uint8Array> {
+    return decode((await this.client.sandboxApi<{ png: string }>("GetSandboxScreen", { id: this.id })).png);
+  }
+
+  /** Uses the mouse and the keyboard, and gives the screen after that. */
+  async input(...actions: ScreenAction[]): Promise<Uint8Array> {
+    const { screen } = await this.client.sandboxApi<{ screen: { png: string } }>("SendSandboxInput", { id: this.id, actions, screen: true });
+    return decode(screen.png);
+  }
+
+  /** The path in the panel, and the token, of its browser (CDP) or of its server of tools (MCP). */
+  openKit(): Promise<{ path: string; token: string }> {
+    return this.client.sandboxApi("OpenSandboxKit", { id: this.id });
   }
 
   /** What changed in the repository that it started with, for `git apply`. */

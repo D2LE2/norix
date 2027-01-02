@@ -42,7 +42,7 @@ vms() { find "$WORK/agent/vm" -mindepth 1 -maxdepth 1 -type d ! -name images ! -
 cleanup() {
   for pid in $AGAIN $AGENT_PID $CP_PID $CP2_PID $DOOR_PID $LAB_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
-  for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
+  for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null || true; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
   docker rm -fv "$PG" "$S3" "$NATS" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
@@ -171,6 +171,7 @@ export NORIX_TOKEN NORIX_SANDBOX_PROJECT
 # Another session: each one has its own limit of requests in a minute.
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 (cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/natsstream -count=1 && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run "${RUN:-TestLive}" -count=1 -v -timeout 20m ${GO_TEST_ARGS:-}) || fail "the tests failed"
+[[ -z "${ONLY_LIVE:-}" ]] || exit 0
 
 copies() { { docker images -q --filter "label=norix.snapshot_node=$NODE"; find "$WORK/agent/vm/snapshots" -mindepth 1 -maxdepth 1 2>/dev/null || true; } | wc -l; }
 until_is 0 copies

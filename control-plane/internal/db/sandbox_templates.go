@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D2LE2/norix/control-plane/internal/sandboxkits"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -97,6 +98,9 @@ func findTemplate(ctx context.Context, tx pgx.Tx, projectID, text string) (snaps
 		AND ($3 = 0 OR t.version = $3) ORDER BY t.version DESC LIMIT 1`, projectID, name, version)
 	if err != nil {
 		return "", err
+	}
+	if _, kitErr := sandboxkits.ByID(name); len(found) == 0 && kitErr == nil {
+		return "", SandboxProblemf(SandboxNotFound, "prepare %s first, once in this project: norix sandbox kit prepare %s", name, name)
 	}
 	if len(found) == 0 {
 		return "", SandboxProblemf(SandboxNotFound, "this project has no template %s that is ready. Norix has blank, python, node and go", text)

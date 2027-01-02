@@ -33,6 +33,7 @@ type assistantArgs struct {
 	Batch                                     string
 	Inputs                                    []string
 	Together, After                           int32
+	Actions                                   []assistantInput
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }

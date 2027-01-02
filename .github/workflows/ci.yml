@@ -1261,6 +1261,63 @@ jobs:
           sudo env "PATH=$PATH" "NORIX_CP_BIN=$NORIX_CP_BIN" "NORIX_AGENT_BIN=$NORIX_AGENT_BIN" "NORIX_CLI_BIN=$NORIX_CLI_BIN" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$RUNNER_TEMP/latency.md" NORIX_SANDBOX_EXAMPLES=1 ./test/smoke/sandboxes.sh
           { echo '### How fast a sandbox starts (#400)'; cat "$RUNNER_TEMP/latency.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
+  sandbox-kits:
+    name: Browser, desktop and MCP servers in sandboxes (#439)
+    runs-on: ubuntu-latest
+    needs: validate-protos
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/require-kvm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: control-plane/go.sum
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            guest
+            agent
+            cli
+
+      - name: Build binaries
+        run: |
+          mkdir -p control-plane/internal/webui/dist bin
+          echo '<!doctype html><title>ci</title>' > control-plane/internal/webui/dist/index.html
+          NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+          export NORIX_GUEST_BIN
+          (cd control-plane && CGO_ENABLED=0 go build -o ../bin/norix-control-plane ./cmd/server)
+          (cd agent && cargo build -q)
+          (cd cli && cargo build -q)
+          cp agent/target/debug/norix-agent cli/target/debug/norix bin/
+
+      - name: With their real programs, in the three isolations
+        run: |
+          kits() { # kits "TIERS"
+            sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/norix-control-plane" "NORIX_AGENT_BIN=$PWD/bin/norix-agent" "NORIX_CLI_BIN=$PWD/bin/norix" \
+              "NORIX_SANDBOX_TIERS=$1" ./test/smoke/sandbox-kits.sh
+          }
+          kits container
+          sudo ./scripts/microvm/fetch.sh
+          sudo ./scripts/install-gvisor.sh
+          kits "container gvisor microvm"
+
   footprint:
     name: Footprint and benchmark (#43)
     runs-on: ubuntu-latest
@@ -1355,7 +1412,7 @@ jobs:
   build-control-plane:
     name: Build Control Plane (Go)
     runs-on: ubuntu-latest
-    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, sandboxes-microvm, sandboxes, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
+    needs: [validate-protos, database-integration, build-web, build-agent, security-audit, railpack-examples, compose-example, footprint, k6-smoke, microvm-smoke, sandboxes-microvm, sandboxes, sandbox-kits, install-domains, managed-databases, upgrade-smoke, slo-rules, multinode-e2e, integrations, browser-e2e]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -138,6 +138,21 @@ class Sandbox:
         limit = 135 * 60 if outside else 16 * 60
         return self._call("SnapshotSandbox", limit, name=name, memory=memory, outside=outside, ttlSeconds=ttl_seconds)["snapshot"]
 
+    def screen(self) -> bytes:
+        """What the screen of a browser or a desktop shows, a PNG."""
+        return base64.b64decode(self._call("GetSandboxScreen")["png"])
+
+    def input(self, *actions: Mapping[str, Any]) -> bytes:
+        """Uses the mouse and the keyboard, and gives the screen after that: ``box.input({"kind": "click", "x": 200, "y": 300},
+        {"kind": "type", "text": "hello"}, {"kind": "key", "text": "Return"})``."""
+        return base64.b64decode(self._call("SendSandboxInput", actions=list(actions), screen=True)["screen"]["png"])
+
+    def open_kit(self) -> tuple[str, str]:
+        """The address and the token of its browser (CDP) or of its server of tools (MCP). The token goes in
+        ``Authorization: Bearer``."""
+        opened = self._call("OpenSandboxKit")
+        return self._client.base_url + opened["path"], opened["token"]
+
     def diff(self) -> bytes:
         """What changed in the repository that it started with, for ``git apply``."""
         return base64.b64decode(self._call("GetSandboxDiff", 330).get("patch", ""))

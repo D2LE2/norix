@@ -106,6 +106,8 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Sandboxes that work together | Beta | The ones of a session have a private network in one node, and end together (#488). In the CLI, the API, the SDKs and MCP; its page comes later |
 | The same work many times | Beta | A batch runs a command for each item, with a sandbox of its own, and leaves room in the nodes for the rest (#494). In the CLI, the API, the SDKs and MCP; its page comes later |
 | Sandboxes that start alone | Beta | With a signed webhook, a time or a message of NATS JetStream, and a signed result (#495). In CI with a real NATS, and not with an account of GitHub. In the CLI and the API; its page comes later |
+| A browser and a desktop in a sandbox | Beta | Chromium for Playwright and for assistants, and a desktop that is used with the mouse and the keyboard (#439, #440). In CI with the real programs in the three isolations. In the CLI, the API, the SDKs and MCP; their page comes later |
+| MCP servers in a sandbox | Beta | Tools of other people, apart from your data and with an address with a token (#493). In the CLI and the API; its page comes later |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
 

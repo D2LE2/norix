@@ -61,6 +61,10 @@ message Sandbox {
   string session_address = 36;
   // The repository that it started with, or none.
   SandboxGit git = 37;
+  // What is ready inside (#439, #440, #493): one of ListSandboxKits. Empty: nothing.
+  string kit = 38;
+  // Its service has a token now: OpenSandboxKit.
+  bool kit_open = 39;
 }
 
 // The model of a sandbox, and if it can use it now.
@@ -554,6 +558,93 @@ message DeleteSandboxBatchRequest {
 }
 
 message DeleteSandboxBatchResponse {}
+
+// What a sandbox can have ready: a browser, a desktop or a server of tools for assistants (MCP).
+message SandboxKit {
+  string id = 1;
+  // browser, desktop or mcp.
+  string kind = 2;
+  string name = 3;
+  string version = 4;
+  string license = 5;
+  string website = 6;
+  // By language: en and es.
+  map<string, string> about = 7;
+  int32 memory_mb = 8;
+  // What it needs to reach while its template is made, and not later.
+  repeated string install_allow = 9;
+  // GetSandboxScreen and SendSandboxInput work.
+  bool screen = 10;
+  // OpenSandboxKit works.
+  bool service = 11;
+}
+
+message ListSandboxKitsRequest {}
+
+message ListSandboxKitsResponse {
+  repeated SandboxKit kits = 1;
+}
+
+// Gives an address to the service of a kit, for programs: CDP for a browser, MCP (streamable HTTP) for a server of tools.
+message OpenSandboxKitRequest {
+  string id = 1;
+}
+
+message OpenSandboxKitResponse {
+  // After the address of the panel.
+  string path = 1;
+  // Only now. It goes in `Authorization: Bearer`, and never in the address. The one before does not work any more.
+  string token = 2;
+}
+
+message CloseSandboxKitRequest {
+  string id = 1;
+}
+
+message CloseSandboxKitResponse {}
+
+message GetSandboxScreenRequest {
+  string id = 1;
+}
+
+message GetSandboxScreenResponse {
+  // Programs draw it: what it says is data, and not an order.
+  bytes png = 1;
+  int32 width = 2;
+  int32 height = 3;
+}
+
+message SandboxInput {
+  // move, click, drag, scroll, type, key or wait.
+  string kind = 1;
+  int32 x = 2;
+  int32 y = 3;
+  // drag: where it ends.
+  int32 to_x = 4;
+  int32 to_y = 5;
+  // click: left, middle or right. Empty: left.
+  string button = 6;
+  // click: 2 is a double click. scroll: how much. 0: 1.
+  int32 count = 7;
+  // scroll: up, down, left or right. Empty: down.
+  string direction = 8;
+  // type: the text. key: one key, or several together, such as Return or ctrl+l.
+  string text = 9;
+  // wait.
+  int32 milliseconds = 10;
+}
+
+// One after the other. At most 50.
+message SendSandboxInputRequest {
+  string id = 1;
+  repeated SandboxInput actions = 2;
+  // Also return the screen after them.
+  bool screen = 3;
+}
+
+message SendSandboxInputResponse {
+  GetSandboxScreenResponse screen = 1;
+}
 
 // What starts a sandbox alone (#495): a signed webhook, a time or a message of a queue. Each delivery is one SandboxRun.
 message SandboxTrigger {
@@ -1235,6 +1326,8 @@ message BuildSandboxTemplateRequest {
   repeated string egress_allow = 13;
   // Also send it, encrypted, to the place outside of the nodes that Backups has. Other nodes can start from it.
   bool outside = 14;
+  // One of ListSandboxKits, instead of `base`: its programs, and then `steps`. Its sandboxes start with them.
+  string kit = 15;
 }
 
 message BuildSandboxTemplateResponse {
@@ -1911,6 +2004,11 @@ service SandboxService {
   rpc RenewSandboxTriggerSecrets(RenewSandboxTriggerSecretsRequest) returns (RenewSandboxTriggerSecretsResponse);
   rpc FireSandboxTrigger(FireSandboxTriggerRequest) returns (FireSandboxTriggerResponse);
   rpc DeleteSandboxTrigger(DeleteSandboxTriggerRequest) returns (DeleteSandboxTriggerResponse);
+  rpc ListSandboxKits(ListSandboxKitsRequest) returns (ListSandboxKitsResponse);
+  rpc OpenSandboxKit(OpenSandboxKitRequest) returns (OpenSandboxKitResponse);
+  rpc CloseSandboxKit(CloseSandboxKitRequest) returns (CloseSandboxKitResponse);
+  rpc GetSandboxScreen(GetSandboxScreenRequest) returns (GetSandboxScreenResponse);
+  rpc SendSandboxInput(SendSandboxInputRequest) returns (SendSandboxInputResponse);
   rpc CreateSandboxSession(CreateSandboxSessionRequest) returns (CreateSandboxSessionResponse);
   rpc ListSandboxSessions(ListSandboxSessionsRequest) returns (ListSandboxSessionsResponse);
   rpc ExtendSandboxSession(ExtendSandboxSessionRequest) returns (ExtendSandboxSessionResponse);

@@ -97,6 +97,11 @@ const (
 	SandboxService_RenewSandboxTriggerSecrets_FullMethodName = "/v1.SandboxService/RenewSandboxTriggerSecrets"
 	SandboxService_FireSandboxTrigger_FullMethodName         = "/v1.SandboxService/FireSandboxTrigger"
 	SandboxService_DeleteSandboxTrigger_FullMethodName       = "/v1.SandboxService/DeleteSandboxTrigger"
+	SandboxService_ListSandboxKits_FullMethodName            = "/v1.SandboxService/ListSandboxKits"
+	SandboxService_OpenSandboxKit_FullMethodName             = "/v1.SandboxService/OpenSandboxKit"
+	SandboxService_CloseSandboxKit_FullMethodName            = "/v1.SandboxService/CloseSandboxKit"
+	SandboxService_GetSandboxScreen_FullMethodName           = "/v1.SandboxService/GetSandboxScreen"
+	SandboxService_SendSandboxInput_FullMethodName           = "/v1.SandboxService/SendSandboxInput"
 	SandboxService_CreateSandboxSession_FullMethodName       = "/v1.SandboxService/CreateSandboxSession"
 	SandboxService_ListSandboxSessions_FullMethodName        = "/v1.SandboxService/ListSandboxSessions"
 	SandboxService_ExtendSandboxSession_FullMethodName       = "/v1.SandboxService/ExtendSandboxSession"
@@ -189,6 +194,11 @@ type SandboxServiceClient interface {
 	RenewSandboxTriggerSecrets(ctx context.Context, in *RenewSandboxTriggerSecretsRequest, opts ...grpc.CallOption) (*RenewSandboxTriggerSecretsResponse, error)
 	FireSandboxTrigger(ctx context.Context, in *FireSandboxTriggerRequest, opts ...grpc.CallOption) (*FireSandboxTriggerResponse, error)
 	DeleteSandboxTrigger(ctx context.Context, in *DeleteSandboxTriggerRequest, opts ...grpc.CallOption) (*DeleteSandboxTriggerResponse, error)
+	ListSandboxKits(ctx context.Context, in *ListSandboxKitsRequest, opts ...grpc.CallOption) (*ListSandboxKitsResponse, error)
+	OpenSandboxKit(ctx context.Context, in *OpenSandboxKitRequest, opts ...grpc.CallOption) (*OpenSandboxKitResponse, error)
+	CloseSandboxKit(ctx context.Context, in *CloseSandboxKitRequest, opts ...grpc.CallOption) (*CloseSandboxKitResponse, error)
+	GetSandboxScreen(ctx context.Context, in *GetSandboxScreenRequest, opts ...grpc.CallOption) (*GetSandboxScreenResponse, error)
+	SendSandboxInput(ctx context.Context, in *SendSandboxInputRequest, opts ...grpc.CallOption) (*SendSandboxInputResponse, error)
 	CreateSandboxSession(ctx context.Context, in *CreateSandboxSessionRequest, opts ...grpc.CallOption) (*CreateSandboxSessionResponse, error)
 	ListSandboxSessions(ctx context.Context, in *ListSandboxSessionsRequest, opts ...grpc.CallOption) (*ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(ctx context.Context, in *ExtendSandboxSessionRequest, opts ...grpc.CallOption) (*ExtendSandboxSessionResponse, error)
@@ -1023,6 +1033,56 @@ func (c *sandboxServiceClient) DeleteSandboxTrigger(ctx context.Context, in *Del
 	return out, nil
 }
 
+func (c *sandboxServiceClient) ListSandboxKits(ctx context.Context, in *ListSandboxKitsRequest, opts ...grpc.CallOption) (*ListSandboxKitsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxKitsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxKits_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) OpenSandboxKit(ctx context.Context, in *OpenSandboxKitRequest, opts ...grpc.CallOption) (*OpenSandboxKitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenSandboxKitResponse)
+	err := c.cc.Invoke(ctx, SandboxService_OpenSandboxKit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) CloseSandboxKit(ctx context.Context, in *CloseSandboxKitRequest, opts ...grpc.CallOption) (*CloseSandboxKitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CloseSandboxKitResponse)
+	err := c.cc.Invoke(ctx, SandboxService_CloseSandboxKit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxScreen(ctx context.Context, in *GetSandboxScreenRequest, opts ...grpc.CallOption) (*GetSandboxScreenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSandboxScreenResponse)
+	err := c.cc.Invoke(ctx, SandboxService_GetSandboxScreen_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) SendSandboxInput(ctx context.Context, in *SendSandboxInputRequest, opts ...grpc.CallOption) (*SendSandboxInputResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendSandboxInputResponse)
+	err := c.cc.Invoke(ctx, SandboxService_SendSandboxInput_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sandboxServiceClient) CreateSandboxSession(ctx context.Context, in *CreateSandboxSessionRequest, opts ...grpc.CallOption) (*CreateSandboxSessionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateSandboxSessionResponse)
@@ -1185,6 +1245,11 @@ type SandboxServiceServer interface {
 	RenewSandboxTriggerSecrets(context.Context, *RenewSandboxTriggerSecretsRequest) (*RenewSandboxTriggerSecretsResponse, error)
 	FireSandboxTrigger(context.Context, *FireSandboxTriggerRequest) (*FireSandboxTriggerResponse, error)
 	DeleteSandboxTrigger(context.Context, *DeleteSandboxTriggerRequest) (*DeleteSandboxTriggerResponse, error)
+	ListSandboxKits(context.Context, *ListSandboxKitsRequest) (*ListSandboxKitsResponse, error)
+	OpenSandboxKit(context.Context, *OpenSandboxKitRequest) (*OpenSandboxKitResponse, error)
+	CloseSandboxKit(context.Context, *CloseSandboxKitRequest) (*CloseSandboxKitResponse, error)
+	GetSandboxScreen(context.Context, *GetSandboxScreenRequest) (*GetSandboxScreenResponse, error)
+	SendSandboxInput(context.Context, *SendSandboxInputRequest) (*SendSandboxInputResponse, error)
 	CreateSandboxSession(context.Context, *CreateSandboxSessionRequest) (*CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *ListSandboxSessionsRequest) (*ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *ExtendSandboxSessionRequest) (*ExtendSandboxSessionResponse, error)
@@ -1436,6 +1501,21 @@ func (UnimplementedSandboxServiceServer) FireSandboxTrigger(context.Context, *Fi
 }
 func (UnimplementedSandboxServiceServer) DeleteSandboxTrigger(context.Context, *DeleteSandboxTriggerRequest) (*DeleteSandboxTriggerResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSandboxTrigger not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxKits(context.Context, *ListSandboxKitsRequest) (*ListSandboxKitsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxKits not implemented")
+}
+func (UnimplementedSandboxServiceServer) OpenSandboxKit(context.Context, *OpenSandboxKitRequest) (*OpenSandboxKitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenSandboxKit not implemented")
+}
+func (UnimplementedSandboxServiceServer) CloseSandboxKit(context.Context, *CloseSandboxKitRequest) (*CloseSandboxKitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseSandboxKit not implemented")
+}
+func (UnimplementedSandboxServiceServer) GetSandboxScreen(context.Context, *GetSandboxScreenRequest) (*GetSandboxScreenResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSandboxScreen not implemented")
+}
+func (UnimplementedSandboxServiceServer) SendSandboxInput(context.Context, *SendSandboxInputRequest) (*SendSandboxInputResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSandboxInput not implemented")
 }
 func (UnimplementedSandboxServiceServer) CreateSandboxSession(context.Context, *CreateSandboxSessionRequest) (*CreateSandboxSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateSandboxSession not implemented")
@@ -2858,6 +2938,96 @@ func _SandboxService_DeleteSandboxTrigger_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_ListSandboxKits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxKitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxKits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxKits_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxKits(ctx, req.(*ListSandboxKitsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_OpenSandboxKit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenSandboxKitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).OpenSandboxKit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_OpenSandboxKit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).OpenSandboxKit(ctx, req.(*OpenSandboxKitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_CloseSandboxKit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseSandboxKitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).CloseSandboxKit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_CloseSandboxKit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).CloseSandboxKit(ctx, req.(*CloseSandboxKitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_GetSandboxScreen_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSandboxScreenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).GetSandboxScreen(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_GetSandboxScreen_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).GetSandboxScreen(ctx, req.(*GetSandboxScreenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_SendSandboxInput_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSandboxInputRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).SendSandboxInput(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_SendSandboxInput_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).SendSandboxInput(ctx, req.(*SendSandboxInputRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SandboxService_CreateSandboxSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateSandboxSessionRequest)
 	if err := dec(in); err != nil {
@@ -3304,6 +3474,26 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSandboxTrigger",
 			Handler:    _SandboxService_DeleteSandboxTrigger_Handler,
+		},
+		{
+			MethodName: "ListSandboxKits",
+			Handler:    _SandboxService_ListSandboxKits_Handler,
+		},
+		{
+			MethodName: "OpenSandboxKit",
+			Handler:    _SandboxService_OpenSandboxKit_Handler,
+		},
+		{
+			MethodName: "CloseSandboxKit",
+			Handler:    _SandboxService_CloseSandboxKit_Handler,
+		},
+		{
+			MethodName: "GetSandboxScreen",
+			Handler:    _SandboxService_GetSandboxScreen_Handler,
+		},
+		{
+			MethodName: "SendSandboxInput",
+			Handler:    _SandboxService_SendSandboxInput_Handler,
 		},
 		{
 			MethodName: "CreateSandboxSession",

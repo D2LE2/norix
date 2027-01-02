@@ -63,6 +63,11 @@ func (service SandboxService) BuildSandboxTemplate(ctx context.Context, request 
 		return nil, err
 	}
 	org := identity.OrganizationID
+	if request.GetKit() != "" {
+		if err := withKit(request); err != nil {
+			return nil, sandboxError("build a template", err)
+		}
+	}
 	mode := request.GetEgressMode()
 	if mode == "" && len(request.GetEgressAllow()) == 0 {
 		mode = "open"

@@ -1,0 +1,23 @@
+id: mcp-fetch
+kind: mcp
+name: "MCP: web pages"
+version: "2027.1.1"
+license: MIT
+website: https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+about:
+  en: An MCP server that reads web pages as text. It only reaches the sites that you allow.
+  es: Un servidor MCP que lee páginas web como texto. Solo llega a los sitios que permites.
+image: python:3.12-slim
+memory_mb: 512
+port: 8000
+steps:
+  - python3 -m venv /opt/server && /opt/server/bin/pip install --no-cache-dir mcp-server-fetch==2027.1.1 && ln -s /opt/server/bin/mcp-server-fetch /usr/local/bin/
+  - pip install --no-cache-dir --root-user-action=ignore mcp-proxy==0.15.4
+install_allow: ["pypi.org:443", "files.pythonhosted.org:443"]
+ready: |
+  python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/status", timeout=3)'
+start: |
+  while true; do
+    mcp-proxy --host 0.0.0.0 --port 8000 -- ${NORIX_MCP_COMMAND:-mcp-server-fetch}
+    sleep 1
+  done
