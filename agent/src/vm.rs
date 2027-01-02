@@ -43,6 +43,8 @@ const LANDLOCK: i64 = 3;
 const OVERHEAD_MB: i64 = 128;
 const START_TIME: Duration = Duration::from_secs(30);
 const STOP_TIME: Duration = Duration::from_secs(5);
+/// On a busy server one that is well can take many seconds. One that ended has no socket, and says so at once.
+const ANSWER_TIME: Duration = Duration::from_secs(30);
 /// To write what it had only in memory. A disk can be slow, also because of NORIX_SANDBOX_DISK_MBPS.
 pub(crate) const WRITE_TIME: Duration = Duration::from_secs(120);
 /// The only folder that the hypervisor can change. Root never trusts what is there.
@@ -340,7 +342,7 @@ impl Call {
             ensure!(line.starts_with("OK "), "the micro-VM does not answer");
             Ok(Self { read, write })
         };
-        let mut call = timeout(Duration::from_secs(5), connect)
+        let mut call = timeout(ANSWER_TIME, connect)
             .await
             .context("the micro-VM does not answer")??;
         call.send(JSON, &serde_json::to_vec(request)?).await?;
@@ -987,14 +989,9 @@ impl Vms {
             // From here on its disk changes, and this memory with another disk destroys it.
             std::fs::remove_dir_all(folder.join(MEMORY))?;
             // Its disk is as it was in the copy, without writes: the next request needs them.
-            ask(&folder, &Request::Thaw, Duration::from_secs(10)).await?;
+            ask(&folder, &Request::Thaw, ANSWER_TIME).await?;
         }
-        ask(
-            &folder,
-            &Request::Configure(identity),
-            Duration::from_secs(10),
-        )
-        .await?;
+        ask(&folder, &Request::Configure(identity), ANSWER_TIME).await?;
         // From here on it is somebody, with a memory of its own.
         if saved.copy {
             let own = Saved {
@@ -1434,6 +1431,22 @@ mod tests {
         let (gone, came) = tokio::join!(UnixStream::connect(path), listen.accept());
         assert!(gone.is_ok() && came.is_ok());
         std::fs::remove_dir_all(all).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_slow_micro_vm_still_answers() {
+        let folder = std::env::temp_dir().join(format!("norix-slow-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join(RUN)).unwrap();
+        let listen = tokio::net::UnixListener::bind(folder.join(RUN).join("vsock")).unwrap();
+        let guest = async {
+            let (mut socket, _) = listen.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(7)).await;
+            socket.write_all(b"OK 1\n").await.unwrap();
+            socket
+        };
+        let (call, _socket) = tokio::join!(Call::start(&folder, &Request::Hello), guest);
+        assert!(call.is_ok());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
