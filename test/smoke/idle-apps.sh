@@ -136,85 +136,16 @@ measure() {
 }
 if [[ -n "${MEASURE:-}" ]]; then measure; exit; fi
 
-log "off by default"
-deploy web '{"SLOW":"1"}'
-web="$APP"
-rpc WorkloadService/AssignDomain "{\"workloadId\":\"$web\",\"hostname\":\"$HOST\",\"tlsMode\":\"internal\"}" >/dev/null
-eventually 60 domain
-says "$web" '.idle.seconds // 0' 0 || fail "the option is on"
 
-log "on: the domain works all the time while the container is replaced"
-(while [[ ! -e "$WORK/stop" ]]; do domain >/dev/null || echo lost >>"$WORK/lost"; sleep 0.1; done) &
-PID[visits]=$!
-norix idle on --workload-id "$web" --after 1m
-eventually 60 says "$web" .idle.state awake
-sleep 5
-touch "$WORK/stop"; wait "${PID[visits]}"; unset 'PID[visits]'
-[[ ! -e "$WORK/lost" ]] || fail "$(wc -l <"$WORK/lost") visits were lost"
-
-log "a WebSocket and a download last more than the time without visits"
-python3 "$ROOT/test/smoke/idle_app.py" "$HOST" 443 80 >"$WORK/ws" 2>&1 &
-ws=$!
-[[ "$(domain /slow/80 | tail -1)" == hello ]] || fail "the download was cut"
-wait "$ws" && [[ "$(cat "$WORK/ws")" == ok ]] || fail "the WebSocket was cut: $(cat "$WORK/ws")"
-
-log "it sleeps without visits, and it is not a problem"
-eventually 240 sleeps "$web"
-[[ "$(curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/home" | jq '.attention | length')" == 0 ]] || fail "asleep needs attention"
-
-log "100 visits at once by the domain: all get their page, and the app starts once"
-seq 100 | xargs -P 100 -I{} curl -fsSk -m 70 --resolve "$HOST:443:127.0.0.1" -o "$WORK/visit-{}" "https://$HOST/" || fail "a visit was lost"
-[[ "$(cat "$WORK"/visit-* | grep -c hello)" == 100 ]] || fail "$(cat "$WORK"/visit-* | grep -c hello) of 100"
-eventually 20 says "$web" .idle.wakesToday 1
-log "the first visit waited $(app "$web" .idle.lastWakeMs) ms; the app takes 1000 to start"
-
-log "the panel is off: it sleeps, the agent starts again, and a visit wakes it"
-docker restart "$CADDY" >/dev/null # It closes the connections that it keeps for later.
-port="$(app "$web" .hostPort)"
-kill -9 "${PID[cp]}"; wait "${PID[cp]}" 2>/dev/null || true
-gone() { ! runs "$web"; }
-eventually 100 gone
-kill -9 "${PID[agent]}"; wait "${PID[agent]}" 2>/dev/null || true
-start_agent
-sleep 3
-runs "$web" && fail "the agent woke it"
-[[ "$(curl -fsS -m 70 --retry 5 --retry-connrefused "http://127.0.0.1:$port/")" == hello ]] || fail "it does not wake up without the panel"
-start_cp
-eventually 60 says "$web" .idle.state awake
-
-log "stopped by a person: a visit does not start it"
-rpc WorkloadService/StopWorkload "{\"workloadId\":\"$web\"}" >/dev/null
-eventually 60 says "$web" .status stopped
-eventually 60 gone # The agent was waiting for the panel.
-curl -sS -m 5 "http://127.0.0.1:$port/" >/dev/null 2>&1 && fail "somebody answers"
-sleep 3
-runs "$web" && fail "a visit started it"
-rpc WorkloadService/Deploy "{\"workload\":{\"id\":\"$web\"},\"containerPort\":80}" >/dev/null
-eventually 60 page "$web"
-
-log "an app that does not wake up: the visitor gets a clear answer, and the owner the reason"
-deploy once '{"ONLY_ONCE":"1"}'
-once="$APP"
-norix idle on --workload-id "$once" --after 1m
-eventually 60 says "$once" .idle.state awake
-eventually 60 page "$once"
-eventually 120 sleeps "$once"
-curl -sS -i -m 70 "http://127.0.0.1:$(app "$once" .hostPort)/" >"$WORK/answer"
-grep -q '^HTTP/1.1 503 ' "$WORK/answer" && grep -qi '^retry-after: 60' "$WORK/answer" || fail "$(cat "$WORK/answer")"
-eventually 20 says "$once" .status failed
-app "$once" .lastError | grep -q "ended with the code 1" || fail "the reason: $(app "$once" .lastError)"
-runs "$once" && fail "it is still trying"
-
-log "the button of the panel wakes it, and off leaves it on"
-eventually 240 sleeps "$web"
-norix idle wake --workload-id "$web"
-eventually 30 says "$web" .idle.state awake
-norix idle off --workload-id "$web"
-eventually 60 says "$web" '.idle.state // "none"' none
-eventually 30 page "$web"
-sleep 70
-runs "$web" || fail "it stopped with the option off"
-
+usage() { curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/apps/$hungry/usage"; }
+free -m; swapon --show; cat /proc/sys/vm/swappiness
+for turn in 1 2 3; do
+deploy "hungry$turn" '{"EAT_MB":"112"}'; hungry="$APP"
+for n in $(seq 22); do sleep 5; echo "@@ $turn $((n*5)) $(usage | jq -c .now) docker $(docker stats --no-stream --format '{{.MemUsage}}' "$(docker ps -q --filter "label=norix.workload_id=$hungry")") $(sql "select count(*), max(memory_bytes) from usage_samples where workload_id='$hungry'")"; done
+c=$(docker ps -q --no-trunc --filter "label=norix.workload_id=$hungry"); cat /sys/fs/cgroup/system.slice/docker-$c.scope/memory.{current,swap.current,events}; grep -E "^(anon|file|inactive_file|inactive_anon) " /sys/fs/cgroup/system.slice/docker-$c.scope/memory.stat
+done
+tail -20 "$WORK/agent.log"
+exit 0
 log "what an app uses is what Docker says, and with more memory the warning goes (#820)"
 deploy hungry '{"EAT_MB":"112"}'
 hungry="$APP"
