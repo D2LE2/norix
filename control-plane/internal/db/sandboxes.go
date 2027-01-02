@@ -335,6 +335,11 @@ func MoveSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, t
 			WHERE id::text = $1 AND state = ANY($3)`, sandboxID, to, sandboxesThatMove(to)); err != nil {
 			return err
 		}
+		if to == SandboxDeleted {
+			if err := endCheckpoints(ctx, tx); err != nil {
+				return err
+			}
+		}
 		item, err = oneSandbox(ctx, tx, sandboxID)
 		return err
 	})

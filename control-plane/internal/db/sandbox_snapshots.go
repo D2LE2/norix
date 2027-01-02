@@ -246,11 +246,10 @@ func EndOldSnapshots(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 			  AND (c.expires_at < NOW()
 				OR c.state <> 'ready' AND c.created_at < NOW() - make_interval(secs => $1)
 				OR c.node_id IS NULL AND c.stored_key = ''
-				OR c.checkpoint AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.id = c.sandbox_id AND s.state NOT IN ('expired', 'deleted'))
 				OR c.internal AND c.created_at < NOW() - make_interval(secs => $1))
 			  AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`, snapshotTime.Seconds())
 		count = tag.RowsAffected()
-		return errors.Join(err, cleanTemplates(ctx, tx))
+		return errors.Join(err, endCheckpoints(ctx, tx), cleanTemplates(ctx, tx))
 	})
 	return count, err
 }

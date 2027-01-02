@@ -79,6 +79,13 @@ func dropCheckpoint(ctx context.Context, tx pgx.Tx, id string) error {
 	return nil
 }
 
+// endCheckpoints deletes the ones of the sandboxes that ended.
+func endCheckpoints(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `DELETE FROM sandbox_snapshots c WHERE c.checkpoint AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.id = c.sandbox_id AND s.state NOT IN ('expired', 'deleted'))
+		AND NOT EXISTS (SELECT 1 FROM sandboxes s WHERE s.snapshot_id = c.id AND s.state = 'creating')`)
+	return err
+}
+
 // ListCheckpoints has the oldest first.
 func ListCheckpoints(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string) (found []SandboxSnapshot, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {

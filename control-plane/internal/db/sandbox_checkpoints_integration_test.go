@@ -107,8 +107,6 @@ func TestSandboxCheckpoints(t *testing.T) {
 	// They end with their sandbox.
 	_, err = db.MoveSandbox(ctx, pools.app, org, id, "deleted")
 	must(err)
-	_, err = db.EndOldSnapshots(ctx, pools.app, org)
-	must(err)
 	if all, err := db.ListCheckpoints(ctx, pools.app, org, id); err != nil || len(all) != 0 {
 		t.Errorf("after the sandbox: %d %v", len(all), err)
 	}
