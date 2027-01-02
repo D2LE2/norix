@@ -221,6 +221,39 @@ func AddSandboxEvent(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxI
 	})
 }
 
+// SandboxEventOf is one of any sandbox of the organization.
+type SandboxEventOf struct {
+	SandboxEvent
+	SandboxID, SandboxName string
+}
+
+// SandboxEventsAtOnce is the most that SandboxEventsAfter returns.
+const SandboxEventsAtOnce = 500
+
+// SandboxEventsAfter returns the oldest first, of one sandbox or of all of them.
+func SandboxEventsAfter(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, after int64) (events []SandboxEventOf, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT e.id, e.kind, e.detail, e.created_at, e.sandbox_id::text, COALESCE((SELECT s.name FROM sandboxes s WHERE s.id = e.sandbox_id), '') FROM sandbox_events e
+			WHERE e.id > $2 AND ($1 = '' OR e.sandbox_id::text = $1) ORDER BY e.id LIMIT $3`, sandboxID, after, SandboxEventsAtOnce)
+		if err != nil {
+			return err
+		}
+		events, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e SandboxEventOf, err error) {
+			return e, row.Scan(&e.ID, &e.Kind, &e.Detail, &e.CreatedAt, &e.SandboxID, &e.SandboxName)
+		})
+		return err
+	})
+	return events, err
+}
+
+// LastSandboxEvent is the newest one of the organization, or 0.
+func LastSandboxEvent(ctx context.Context, pool *pgxpool.Pool, tenantID string) (id int64, err error) {
+	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM sandbox_events`).Scan(&id)
+	})
+	return id, err
+}
+
 // ListSandboxEvents returns the newest first, before one of them if it is not 0. Also of a sandbox that ended.
 func ListSandboxEvents(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID string, before int64, most int32) (events []SandboxEvent, err error) {
 	if most <= 0 || most > 500 {
@@ -323,6 +356,7 @@ func ForgetOldSandboxActivity(ctx context.Context, pool *pgxpool.Pool, tenantID 
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		for _, query := range []string{
 			`DELETE FROM sandbox_events WHERE created_at < NOW() - $1::int * INTERVAL '1 day'`,
+			`DELETE FROM notification_outbox WHERE event_kind = 'sandbox.changed' AND status IN ('delivered', 'failed') AND updated_at < NOW() - LEAST($1::int, 7) * INTERVAL '1 day'`,
 			`DELETE FROM sandbox_reached WHERE last_at < NOW() - $1::int * INTERVAL '1 day'`,
 		} {
 			if _, err := tx.Exec(ctx, query, SandboxHistory()); err != nil {

@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 // Copies, pause and fork, in a real node (test/smoke/sandboxes.sh). What each isolation cannot do is an error that
@@ -86,6 +89,25 @@ func TestLiveSandboxPause(t *testing.T) {
 		time.Sleep(time.Second)
 		before := s.number("cat /dev/shm/count")
 		address := s.sh("hostname -i")
+		// A terminal with a name is where it was too (#443).
+		terminal := func(say, want string) {
+			t.Helper()
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			conn, _, err := websocket.Dial(ctx, s.url+"/api/sandboxes/"+s.id+"/terminal", &websocket.DialOptions{Subprotocols: []string{"norix-terminal", "bearer." + s.token}})
+			s.must(err)
+			defer conn.CloseNow()
+			s.must(conn.Write(ctx, websocket.MessageText, []byte(`{"columns":80,"rows":24,"session":"work"}`)))
+			s.must(conn.Write(ctx, websocket.MessageBinary, []byte(say)))
+			for seen := ""; !strings.Contains(seen, want); {
+				_, data, err := conn.Read(ctx)
+				if err != nil {
+					t.Fatalf("%v, without %q in %q", err, want, seen)
+				}
+				seen += string(data)
+			}
+		}
+		terminal("word=kept; echo a$((40+2))\n", "a42")
 		if paused := s.do("PauseSandbox", object{})["sandbox"].(object); paused["state"] != "SANDBOX_STATE_PAUSED" {
 			t.Fatalf("paused: %v", paused)
 		}
@@ -102,6 +124,7 @@ func TestLiveSandboxPause(t *testing.T) {
 		if got := s.sh("hostname -i"); got != address {
 			t.Errorf("another address: %s and %s", address, got)
 		}
+		terminal("echo $word-$((40+3))\n", "kept-43")
 		if now := s.number("date +%s"); now < time.Now().Unix()-2 || now > time.Now().Unix()+2 {
 			t.Errorf("its clock is %d seconds late", time.Now().Unix()-now)
 		}

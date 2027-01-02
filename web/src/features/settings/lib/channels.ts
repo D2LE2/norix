@@ -18,6 +18,7 @@ export const EVENTS = [
   { value: 'job.failed', label: 'notify.event.jobFail' },
   { value: 'wake.failed', label: 'notify.event.wakeFail' },
   { value: 'sandbox.waits', label: 'notify.event.sandboxWaits' },
+  { value: 'sandbox.changed', label: 'notify.event.sandboxChanged' },
   { value: 'deploy.succeeded', label: 'notify.event.deployOk' },
 ] as const satisfies ReadonlyArray<{ value: string; label: MessageKey }>
 

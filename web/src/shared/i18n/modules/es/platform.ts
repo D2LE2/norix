@@ -40,6 +40,7 @@ export const es: Record<keyof typeof en, string> = {
   'notify.event.replicaLate': 'La réplica de una base de datos no recibe datos',
   'notify.event.jobFail': 'Falló una tarea programada',
   'notify.event.sandboxWaits': 'Un sandbox espera a una persona',
+  'notify.event.sandboxChanged': 'Un sandbox arranca, se para o termina',
   'notify.event.wakeFail': 'Una app dormida no pudo despertar',
   'notify.event.deployOk': 'Se desplegó una app',
   'notify.kind.slack': 'Slack',

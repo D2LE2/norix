@@ -75,6 +75,7 @@ func normalizeEvents(events []string) ([]string, error) {
 		"replica.late":     true,
 		"wake.failed":      true,
 		"sandbox.waits":    true,
+		"sandbox.changed":  true, // Only for who chooses it: there can be many.
 		"backup.failed":    true,
 		"job.failed":       true,
 	}
@@ -467,7 +468,7 @@ func ClaimDueNotifications(ctx context.Context, pool *pgxpool.Pool, tenantID str
 			WITH due AS (
 				SELECT id FROM notification_outbox
 				WHERE status = 'pending' AND next_attempt_at <= NOW()
-				ORDER BY next_attempt_at
+				ORDER BY event_kind = 'sandbox.changed', next_attempt_at -- The many do not delay the important ones.
 				LIMIT $1
 				FOR UPDATE SKIP LOCKED
 			), claimed AS (

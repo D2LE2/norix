@@ -105,9 +105,22 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 }
 
 func deliverProjectNotifications(ctx context.Context, pool *pgxpool.Pool, orgID string, logger *slog.Logger) error {
-	due, err := db.ClaimDueNotifications(ctx, pool, orgID, 20)
+	// With many, more than once. A receiver that does not answer cannot stop the rest of the work for long.
+	for start := time.Now(); time.Since(start) < 10*time.Second; {
+		count, err := deliverSome(ctx, pool, orgID, logger)
+		if err != nil || count < notificationsAtOnce {
+			return err
+		}
+	}
+	return nil
+}
+
+const notificationsAtOnce = 20
+
+func deliverSome(ctx context.Context, pool *pgxpool.Pool, orgID string, logger *slog.Logger) (int, error) {
+	due, err := db.ClaimDueNotifications(ctx, pool, orgID, notificationsAtOnce)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	policy := gitssrf.PolicyFromEnv()
 	for _, item := range due {
@@ -124,7 +137,7 @@ func deliverProjectNotifications(ctx context.Context, pool *pgxpool.Pool, orgID 
 			logger.Warn("notification complete", "org", orgID, "id", item.ID, "error", err)
 		}
 	}
-	return nil
+	return len(due), nil
 }
 
 // MarkStaleNodes sets offline the nodes of every organization that stopped reporting, and tells about it.

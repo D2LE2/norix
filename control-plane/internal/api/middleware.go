@@ -125,7 +125,7 @@ func isReadProcedure(procedure string) bool {
 			return true
 		}
 	}
-	return method == "StreamLogs"
+	return method == "StreamLogs" || method == "WatchSandboxEvents"
 }
 
 func isAgentProcedure(procedure string) bool {
