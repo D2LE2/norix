@@ -52,22 +52,32 @@ func TestSandboxHolds(t *testing.T) {
 		t.Errorf("without rules: %+v", got)
 	}
 	rules := &db.HoldRules{Addresses: []string{"*.example.com:443", "wide.test"}, Credentials: []string{"https://api.example.com:8443"}, Commands: []string{"git push", "rm  -rf *"}}
-	saved, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Holds: rules}, boss)
+	saved, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Holds: rules}, false, boss)
 	must(err)
 	if saved.Holds.Credentials[0] != "api.example.com" || saved.Holds.Commands[1] != "rm -rf *" {
 		t.Errorf("saved: %+v", saved.Holds)
 	}
 	// Who does not know these rules does not delete them, and they alone are a policy.
-	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Isolation: "require-gvisor"}, boss)
+	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Isolation: "require-gvisor"}, false, boss)
 	must(err)
 	if all, _ := db.ListSandboxPolicies(ctx, pools.app, org); len(all) != 1 || len(all[0].Holds.Commands) != 2 {
 		t.Fatalf("after a change of something else: %+v", all)
 	}
 	for _, bad := range []db.HoldRules{{Addresses: []string{"10.0.0.1:80"}}, {Addresses: []string{"203.0.113.0/24"}}, {Credentials: []string{"x"}}, {Commands: []string{" * "}}} {
-		if _, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Holds: &bad}, boss); err == nil {
+		if _, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Holds: &bad}, false, boss); err == nil {
 			t.Errorf("a rule that means nothing: %+v", bad)
 		}
 	}
+
+	// A program with an access token can ask for more questions, and not for fewer.
+	more := &db.HoldRules{Addresses: append([]string{"more.test"}, rules.Addresses...), Credentials: rules.Credentials, Commands: rules.Commands}
+	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Isolation: "require-gvisor", Holds: more}, true, boss)
+	must(err)
+	if _, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Holds: rules}, true, boss); err == nil || !strings.Contains(err.Error(), "an access token cannot") {
+		t.Errorf("a token takes away a question: %v", err)
+	}
+	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{Isolation: "require-gvisor", Holds: rules}, false, boss)
+	must(err)
 
 	// An address: one question, and the yes opens that name and nothing else.
 	if got := wanted(); len(got.HoldAddresses) != 2 || len(got.EgressAllow) != 0 || !got.Credentials[0].Hold {

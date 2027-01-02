@@ -140,9 +140,9 @@ func TestSandboxRecordings(t *testing.T) {
 
 	// The rules: who does not know about the recordings does not stop them.
 	on := true
-	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project, Record: &on}, boss)
+	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project, Record: &on}, false, boss)
 	must(err)
-	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project}, boss)
+	_, err = db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{ProjectID: project}, false, boss)
 	must(err)
 	if recorded, err := db.SandboxIsRecorded(ctx, pools.app, org, project); err != nil || !recorded {
 		t.Errorf("the rules of the project: %v %v", recorded, err)

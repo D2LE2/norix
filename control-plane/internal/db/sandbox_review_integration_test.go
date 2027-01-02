@@ -278,7 +278,7 @@ func TestAPolicyWithoutAddressesIsNotOpen(t *testing.T) {
 	ctx, pools := openRuntimePools(t)
 	org, owner := seedTenant(t, ctx, pools.admin, "Wide", fmt.Sprintf("wide-%d@example.com", time.Now().UnixNano()))
 	who := db.AuditActor{UserID: owner, Email: "wide@example.com"}
-	if _, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{EgressMode: "restricted"}, who); err != nil {
+	if _, err := db.SetSandboxPolicy(ctx, pools.app, org, db.SandboxPolicy{EgressMode: "restricted"}, false, who); err != nil {
 		t.Fatal(err)
 	}
 	for address, good := range map[string]bool{"0.0.0.0/0": false, "0.0.0.0/0:443": false, "128.0.0.0/1": false, "203.0.113.0/24": true, "example.com:443": true} {

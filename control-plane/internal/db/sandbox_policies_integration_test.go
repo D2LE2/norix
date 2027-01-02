@@ -41,7 +41,7 @@ func TestSandboxPolicies(t *testing.T) {
 	}
 	set := func(p db.SandboxPolicy) {
 		t.Helper()
-		_, err := db.SetSandboxPolicy(ctx, pools.app, org, p, boss)
+		_, err := db.SetSandboxPolicy(ctx, pools.app, org, p, false, boss)
 		must(err)
 	}
 	loose := db.SandboxAsk{ProjectID: shop, Template: "image:evil/x", Isolation: "allow-container", EgressMode: "open"}
@@ -151,7 +151,7 @@ func TestSandboxPolicies(t *testing.T) {
 		t.Errorf("without rules again: %q", no)
 	}
 	for _, bad := range []db.SandboxPolicy{{Isolation: "allow-container"}, {EgressMode: "all"}, {EgressAllow: []string{"@perl"}, EgressMode: "restricted"}, {EgressAllow: []string{"a.com"}}} {
-		if _, err := db.SetSandboxPolicy(ctx, pools.app, org, bad, boss); !errors.Is(err, db.ErrInvalidSandbox) {
+		if _, err := db.SetSandboxPolicy(ctx, pools.app, org, bad, false, boss); !errors.Is(err, db.ErrInvalidSandbox) {
 			t.Errorf("%+v: %v", bad, err)
 		}
 	}

@@ -37,6 +37,8 @@ norix sandbox hold deny <id>
 - A yes for an address is only for that name, in that sandbox, on the port of the rule. A yes for a key is for that key in that sandbox.
 - **A yes for a command is for one time**, and only for the same command with the same folder, variables and input.
 - **A command cannot be accepted with an access token**, because it could be the one that asked for it: sign in to the panel. An assistant cannot answer anything.
+- Nor can an access token take away one of these rules: it can only add more. An owner who signed in to the panel can.
+- Members see that something waits, and of a command only which program it is: the rest can have a password.
 - After a no, the same question is a no for 10 minutes, without asking again.
 - At most 20 questions of a sandbox can wait.
 

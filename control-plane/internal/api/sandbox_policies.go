@@ -60,7 +60,7 @@ func (service SandboxService) SetSandboxPolicy(ctx context.Context, request *paa
 	}
 	saved, err := db.SetSandboxPolicy(ctx, service.pool, identity.OrganizationID, db.SandboxPolicy{
 		ProjectID: asked.GetProjectId(), Isolation: asked.GetIsolation(), Templates: asked.GetTemplates(), EgressMode: asked.GetEgressMode(), EgressAllow: asked.GetEgressAllow(), Approvals: asked.GetApprovals(), Holds: holdRulesFromProto(asked.GetHolds()), Record: asked.Record,
-	}, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
+	}, identity.Token, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		return nil, sandboxError("change the rules", err)
 	}

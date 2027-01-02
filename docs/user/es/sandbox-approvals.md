@@ -37,6 +37,8 @@ norix sandbox hold deny <id>
 - Un sí a una dirección vale solo para ese nombre, en ese sandbox y en el puerto de la regla. Un sí a una clave, para esa clave en ese sandbox.
 - **Un sí a un comando vale una vez**, y solo para el mismo comando con la misma carpeta, variables y entrada.
 - **Un comando no se puede aceptar con un token de acceso**, porque podría ser el mismo que lo pidió: entra en el panel. Un asistente no puede contestar nada.
+- Un token de acceso tampoco puede quitar una de estas reglas: solo añadir más. Un propietario que entró en el panel sí.
+- Los miembros ven que algo espera, y de un comando solo qué programa es: el resto puede tener una contraseña.
 - Después de un no, la misma pregunta es un no durante 10 minutos, sin volver a preguntar.
 - Como mucho pueden esperar 20 preguntas de un sandbox.
 
