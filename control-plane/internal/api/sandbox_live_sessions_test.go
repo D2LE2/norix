@@ -42,7 +42,8 @@ func TestLiveSandboxSessions(t *testing.T) {
 		if a, b := asks(web, dbName), asks(db, webName); a != "hello from db" || b != "hello from web" {
 			t.Errorf("between them: %q %q", a, b)
 		}
-		if got := web.exec(nil, "ping", "-c", "1", "-W", "3", dbName); got.code != 0 && s.tier != "gvisor" {
+		// Only a container can use raw sockets.
+		if got := web.exec(nil, "ping", "-c", "1", "-W", "3", dbName); got.code != 0 && s.tier == "container" {
 			t.Errorf("ping: %+v", got)
 		}
 		address := db.sh("hostname -i")
