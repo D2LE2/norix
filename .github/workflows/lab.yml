@@ -1,0 +1,45 @@
+# Only in the lab branch: it is never merged.
+name: Lab
+on:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+jobs:
+  many:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: e4db90c32ebd3c7487f406ac24cdd5a47d438bc9, path: base}
+      - id: vendor
+        run: echo "name=$(cut -d' ' -f1 /sys/class/dmi/id/sys_vendor)" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: ./.github/actions/require-kvm
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: actions/setup-go@v7
+        with: {go-version: "1.27.5", cache-dependency-path: control-plane/go.sum}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: dtolnay/rust-toolchain@master
+        with: {toolchain: "1.88.0", targets: x86_64-unknown-linux-musl}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: oven-sh/setup-bun@v2
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: Swatinem/rust-cache@v2
+        with: {workspaces: "agent\ncli\nguest"}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: |
+          for d in base .; do (cd $d; mkdir -p control-plane/internal/webui/dist bin
+            echo '<!doctype html><title>lab</title>' > control-plane/internal/webui/dist/index.html
+            export NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+            (cd control-plane && CGO_ENABLED=0 go build -o ../bin/cp ./cmd/server)
+            (cd agent && cargo build -q && cp target/debug/norix-agent ../bin/agent)
+            (cd cli && cargo build -q && cp target/debug/norix ../bin/norix)); done
+          sudo ./scripts/microvm/fetch.sh
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: |
+          cp control-plane/internal/api/sandbox_live_test.go base/control-plane/internal/api/; cp test/smoke/sandboxes.sh base/test/smoke/
+          for n in 1 2; do for d in base .; do echo "##### $n $d"
+            (cd $d; rm -f latency.md; sudo env "PATH=$PATH" "RUN=TestLiveSandboxLatency|TestLiveSandboxIdle" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$PWD/latency.md" ./test/smoke/sandboxes.sh; sed 's/^/@@ /' latency.md) || true; done; done
