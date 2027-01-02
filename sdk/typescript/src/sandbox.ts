@@ -89,7 +89,7 @@ export type CodeResult = {
 export type File = { path: string; size: number; directory: boolean; modifiedAt: number; mode: number };
 export type Port = { port: number; access: string; url?: string; token?: string; domain?: string };
 
-const encode = (data: Uint8Array | string) => {
+export const encode = (data: Uint8Array | string) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
   let text = "";
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));

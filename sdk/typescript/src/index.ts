@@ -1,5 +1,5 @@
-import { Batch, toBase64, type BatchData, type BatchOptions } from "./batch.ts";
-import { Sandbox, type SandboxData, type SandboxOptions } from "./sandbox.ts";
+import { Batch, type BatchData, type BatchOptions } from "./batch.ts";
+import { encode, Sandbox, type SandboxData, type SandboxOptions } from "./sandbox.ts";
 
 export type Volume = { id: string; name: string; state: string; sizeMb: number; tier: string; nodeName: string; usedBy?: string };
 export type Session = { id: string; name: string; expiresAt: string; sandboxes?: { id: string; name: string; address: string; state: string }[] };
@@ -88,7 +88,7 @@ export class NorixClient {
    * `for await (const run of (await client.batch({ … })).results()) …`.
    */
   async batch(options: BatchOptions): Promise<Batch> {
-    const items = options.items.map((item) => ({ ...item, input: toBase64(item.input ?? "") }));
+    const items = options.items.map((item) => ({ ...item, input: encode(item.input ?? "") }));
     const { batch } = await this.sandboxApi<{ batch: BatchData }>("CreateSandboxBatch", { name: "batch", ...options, items });
     return new Batch(this, batch);
   }
