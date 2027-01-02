@@ -137,6 +137,31 @@ pub enum SandboxCmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
     },
+    /// Run Python or JavaScript that keeps its variables for the next time, as a notebook does
+    Code {
+        #[arg(long)]
+        id: String,
+        /// python or javascript. The sandbox needs the template python or node
+        #[arg(long, default_value = "")]
+        language: String,
+        /// Each one has its own variables
+        #[arg(long, default_value = "")]
+        context: String,
+        /// Seconds until it is interrupted: 300 if you do not say it
+        #[arg(long, default_value_t = 0)]
+        timeout: i32,
+        /// Forget the variables before
+        #[arg(long)]
+        restart: bool,
+        /// Save the images and the pages that it makes in this folder
+        #[arg(long)]
+        save: Option<std::path::PathBuf>,
+        /// The code, and not a file
+        #[arg(short = 'e', long = "eval", conflicts_with = "file")]
+        code: Option<String>,
+        /// Without it, or with "-", the code comes from the input
+        file: Option<std::path::PathBuf>,
+    },
     /// The programs that run in the background
     Ps {
         #[arg(long)]
@@ -1064,6 +1089,29 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             }
             Ok(())
         }
+        SandboxCmd::Code {
+            id,
+            language,
+            context,
+            timeout,
+            restart,
+            save,
+            code,
+            file,
+        } => {
+            let code = match (code, file) {
+                (Some(code), _) => code,
+                (None, Some(path)) if path.as_os_str() != "-" => {
+                    std::fs::read_to_string(&path).context("read the code")?
+                }
+                (None, None) if restart && io::stdin().is_terminal() => String::new(),
+                _ => io::read_to_string(io::stdin())?,
+            };
+            let body = json!({"id": find(client, &id)?, "code": code, "language": language, "context": context, "timeoutSeconds": timeout, "restart": restart});
+            let failed = run_code(client, output, &body, save.as_deref())?;
+            leave_with(i64::from(failed));
+            Ok(())
+        }
         SandboxCmd::Logs {
             id,
             process,
@@ -1745,6 +1793,84 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
 fn one_session(client: &ApiClient, text: &str) -> Result<String> {
     let answer = call(client, "ListSandboxSessions", &json!({}), START)?;
     one_id(&answer["sessions"], "session", text)
+}
+
+/// Shows the answer while it comes, and says if the code failed.
+fn run_code(
+    client: &ApiClient,
+    output: OutputFormat,
+    body: &Value,
+    save: Option<&std::path::Path>,
+) -> Result<bool> {
+    if let Some(folder) = save {
+        std::fs::create_dir_all(folder).context("the folder of --save")?;
+    }
+    let mut files = 0;
+    let mut keep = |data: &Value| -> Result<()> {
+        for (kind, content) in data.as_object().into_iter().flatten() {
+            let (Some(folder), Some(content)) = (save, content.as_str()) else {
+                continue;
+            };
+            let (end, bytes) = match kind.as_str() {
+                "image/png" => ("png", B64.decode(content)?),
+                "image/jpeg" => ("jpg", B64.decode(content)?),
+                "image/svg+xml" => ("svg", content.as_bytes().to_vec()),
+                "text/html" => ("html", content.as_bytes().to_vec()),
+                _ => continue,
+            };
+            files += 1;
+            let path = folder.join(format!("{files}.{end}"));
+            std::fs::write(&path, bytes).context("save an output")?;
+            eprintln!("norix: saved {}", path.display());
+        }
+        Ok(())
+    };
+    if output == OutputFormat::Json {
+        let seconds = body["timeoutSeconds"].as_u64().filter(|it| *it > 0);
+        let limit = Duration::from_secs(seconds.unwrap_or(300)) + START;
+        let answer = call(client, "RunSandboxCode", body, limit)?;
+        for it in answer["outputs"].as_array().into_iter().flatten() {
+            keep(&it["data"])?;
+        }
+        print_value(output, &answer)?;
+        let end = &answer["end"];
+        return Ok(!answer["error"].is_null() || end["timedOut"] == true || end["lost"] == true);
+    }
+    let mut failed = false;
+    let (mut out, mut err) = (Screen::new(io::stdout()), Screen::new(io::stderr()));
+    frames(client, "StreamSandboxCode", body, |message| {
+        if !message["error"].is_null() || message["end"]["timedOut"] == true {
+            failed = true;
+        }
+        let data = &message["output"]["data"];
+        keep(data)?;
+        if let Some(part) = message["stdout"].as_str() {
+            out.write_all(&B64.decode(part)?)?;
+        }
+        if let Some(part) = message["stderr"].as_str() {
+            err.write_all(&B64.decode(part)?)?;
+        }
+        if let Some(text) = data["text/plain"].as_str() {
+            writeln!(out, "{text}")?;
+        }
+        if let Some(error) = message["error"].as_object() {
+            let text = |name: &str| error.get(name).and_then(Value::as_str).unwrap_or_default();
+            match text("traceback") {
+                "" => writeln!(err, "{}: {}", text("name"), text("value"))?,
+                all => writeln!(err, "{}", all.trim_end())?,
+            }
+        }
+        if message["end"]["timedOut"] == true {
+            eprintln!("norix: it reached its limit of time. Its variables are still there");
+        } else if message["end"]["lost"] == true {
+            failed = true;
+            eprintln!("norix: the program ended, and its variables are lost");
+        }
+        out.flush()?;
+        err.flush()?;
+        Ok(())
+    })?;
+    Ok(failed)
 }
 
 /// Until the sandbox ends, or somebody stops it. The panel closes the connection from time to time.

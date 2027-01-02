@@ -548,6 +548,92 @@ message SandboxExit {
   bool timed_out = 2;
 }
 
+// A piece of code that keeps its variables for the next one (#438), as a notebook does. The sandbox needs python3 or
+// node: the templates python and node have them.
+message RunSandboxCodeRequest {
+  string id = 1;
+  // At most 1 MiB. In Python, the lines that start with "!" are for the shell.
+  string code = 2;
+  // python (when it is empty) or javascript.
+  string language = 3;
+  // Each one has its own variables. Empty: main. Two pieces at once in the same one go one after the other.
+  string context = 4;
+  // 0: 5 minutes. At the end of it, the code is interrupted and its variables stay.
+  int32 timeout_seconds = 5;
+  // Forget the variables before. Without code, only that.
+  bool restart = 6;
+}
+
+// A list of rows, such as a DataFrame of pandas or of polars, or an array of objects of JavaScript.
+message SandboxTable {
+  repeated string columns = 1;
+  // Each one is an array of JSON, with a value for each column. At most 1000 rows and 200 columns.
+  repeated string rows = 2;
+  // The names of the rows, if they have one.
+  repeated string index = 3;
+  int64 total_rows = 4;
+  int32 total_columns = 5;
+}
+
+// The code of the sandbox made it: show "text/html" and "image/svg+xml" only where they can do nothing.
+message SandboxCodeOutput {
+  // By its type: text/plain, text/html, text/markdown, image/png, image/svg+xml, application/json... The images that are
+  // not text are base64.
+  map<string, string> data = 1;
+  SandboxTable table = 2;
+  // The value of the last line, and not something that the code showed before.
+  bool result = 3;
+}
+
+message SandboxCodeError {
+  // ZeroDivisionError.
+  string name = 1;
+  string value = 2;
+  string traceback = 3;
+}
+
+message SandboxCodeEnd {
+  // How many pieces this context ran. 1: it had no variables of before.
+  int64 count = 1;
+  int64 milliseconds = 2;
+  bool timed_out = 3;
+  // The program ended in the middle, and its variables are lost: it used all the memory, for example.
+  bool lost = 4;
+  // There was more than 100 outputs, or 20 MB.
+  bool cut = 5;
+}
+
+// As RunSandboxCode, and the answer comes while the code runs.
+message StreamSandboxCodeRequest {
+  string id = 1;
+  string code = 2;
+  string language = 3;
+  string context = 4;
+  int32 timeout_seconds = 5;
+  bool restart = 6;
+}
+
+message StreamSandboxCodeResponse {
+  oneof event {
+    bytes stdout = 1;
+    bytes stderr = 2;
+    SandboxCodeOutput output = 3;
+    SandboxCodeError error = 4;
+    // The last one.
+    SandboxCodeEnd end = 5;
+  }
+}
+
+message RunSandboxCodeResponse {
+  // The first 1 MiB of each.
+  string stdout = 1;
+  string stderr = 2;
+  repeated SandboxCodeOutput outputs = 3;
+  // None: it ended well.
+  SandboxCodeError error = 4;
+  SandboxCodeEnd end = 5;
+}
+
 // A program that goes on when nobody looks (#394). It ends with its sandbox.
 message SandboxProcess {
   string id = 1;
@@ -1432,6 +1518,8 @@ service SandboxService {
   rpc SetSandboxEgress(SetSandboxEgressRequest) returns (SetSandboxEgressResponse);
   rpc SetSandboxCredentials(SetSandboxCredentialsRequest) returns (SetSandboxCredentialsResponse);
   rpc StreamExecSandbox(StreamExecSandboxRequest) returns (stream StreamExecSandboxResponse);
+  rpc RunSandboxCode(RunSandboxCodeRequest) returns (RunSandboxCodeResponse);
+  rpc StreamSandboxCode(StreamSandboxCodeRequest) returns (stream StreamSandboxCodeResponse);
   rpc StartSandboxProcess(StartSandboxProcessRequest) returns (StartSandboxProcessResponse);
   rpc ListSandboxProcesses(ListSandboxProcessesRequest) returns (ListSandboxProcessesResponse);
   rpc FollowSandboxProcess(FollowSandboxProcessRequest) returns (stream FollowSandboxProcessResponse);

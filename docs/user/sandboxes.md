@@ -216,6 +216,30 @@ norix sandbox signal --id lab --process 3f2a                              # TERM
 
 In the API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` and `SignalSandboxProcess`. To go on after a cut, `FollowSandboxProcess` takes how many bytes you have, in `from`.
 
+## Run code, as a notebook
+
+`code` runs a piece of Python or of JavaScript, and **its variables stay for the next one**. The sandbox needs the language: the templates `python` and `node` have it.
+
+```bash
+norix sandbox create --project <project-id> --name lab --template python \
+  --allow pypi.org:443 --allow files.pythonhosted.org:443
+norix sandbox code --id lab -e '!pip install pandas matplotlib'
+norix sandbox code --id lab -e 'import pandas as pd; df = pd.DataFrame({"city": ["Lugo", "Vigo"], "n": [1, 2]})'
+norix sandbox code --id lab -e 'df.n.sum()'                          # 3
+norix sandbox code --id lab --save charts -e 'df.plot.bar(x="city")'  # the chart, in charts/1.png
+```
+
+With the SDKs it is `run_code`, `runCode` and `RunCode`; in the API, `RunSandboxCode`, and `StreamSandboxCode` to get the answer while it runs. The assistants have `norix_sandbox_code`, and they see the charts.
+
+- **What comes back** is what it prints, its errors, and what it shows: the value of the last line, each `display(…)` and each open chart of matplotlib. Each one has its types, such as `text/plain`, `text/html` or `image/png`. A DataFrame, or an array of objects, also comes as a table with at most 1000 rows.
+- An error of the code is part of the answer, with its name and the lines of your code. The variables stay.
+- In Python, a line that starts with `!` is for the shell. In both, `await` works outside of a function.
+- After `--timeout` seconds, 300 if you do not say it, the code is interrupted and its variables stay. If it does not listen in 5 seconds, its program ends and the variables are lost. The answer says which one.
+- `--context` has other variables. Two pieces at once in the same one go one after the other. `--restart` forgets them.
+- The variables are in the memory of the sandbox. They end when it stops. They stay with [a pause](#pause), and with a [checkpoint](#go-back-to-where-it-was) that has the programs.
+- At most 1 MiB of code, 100 outputs and 20 MB in each answer, and 5 MB each output.
+- **What comes back was made by the code.** If you show its `text/html` in a page of yours, do it where it can do nothing, such as an `iframe` with `sandbox`.
+
 ## Copies
 
 In the panel, open the sandbox and choose **More → Make a copy**: its name, if it also keeps the programs, and when it is deleted. If Backups has a place outside of the nodes, the copy can go there too.

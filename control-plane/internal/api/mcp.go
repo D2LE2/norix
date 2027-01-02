@@ -158,11 +158,15 @@ func (handler assistantHandler) ServeHTTP(response http.ResponseWriter, request 
 			mcpFail(response, http.StatusOK, message.ID, mcpBadParams, "unknown tool: "+message.Params.Name, nil)
 			return
 		}
-		text, err := call.run(tool, message.Params.Name, message.Params.Arguments)
+		text, images, err := call.run(tool, message.Params.Name, message.Params.Arguments)
 		if err != nil {
 			text = err.Error()
 		}
-		result = map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": err != nil}
+		content := []map[string]any{{"type": "text", "text": text}}
+		for _, image := range images {
+			content = append(content, map[string]any{"type": "image", "mimeType": image.kind, "data": image.data})
+		}
+		result = map[string]any{"content": content, "isError": err != nil}
 	default:
 		status := http.StatusOK
 		if modern {

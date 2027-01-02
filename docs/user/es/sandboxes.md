@@ -216,6 +216,30 @@ norix sandbox signal --id lab --process 3f2a                              # TERM
 
 En la API: `StartSandboxProcess`, `ListSandboxProcesses`, `FollowSandboxProcess` y `SignalSandboxProcess`. Para seguir tras un corte, `FollowSandboxProcess` recibe en `from` cuántos bytes tienes.
 
+## Ejecutar código, como en un cuaderno
+
+`code` ejecuta un trozo de Python o de JavaScript, y **sus variables se quedan para el siguiente**. El sandbox necesita el lenguaje: las plantillas `python` y `node` lo tienen.
+
+```bash
+norix sandbox create --project <project-id> --name lab --template python \
+  --allow pypi.org:443 --allow files.pythonhosted.org:443
+norix sandbox code --id lab -e '!pip install pandas matplotlib'
+norix sandbox code --id lab -e 'import pandas as pd; df = pd.DataFrame({"city": ["Lugo", "Vigo"], "n": [1, 2]})'
+norix sandbox code --id lab -e 'df.n.sum()'                          # 3
+norix sandbox code --id lab --save charts -e 'df.plot.bar(x="city")'  # el gráfico, en charts/1.png
+```
+
+Con los SDK es `run_code`, `runCode` y `RunCode`; en la API, `RunSandboxCode`, y `StreamSandboxCode` para recibir la respuesta mientras se ejecuta. Los asistentes tienen `norix_sandbox_code`, y ven los gráficos.
+
+- **Lo que vuelve** es lo que escribe, sus errores y lo que muestra: el valor de la última línea, cada `display(…)` y cada gráfico abierto de matplotlib. Cada cosa tiene sus tipos, como `text/plain`, `text/html` o `image/png`. Un DataFrame, o una lista de objetos, también llega como una tabla de 1000 filas como mucho.
+- Un error del código es parte de la respuesta, con su nombre y las líneas de tu código. Las variables se quedan.
+- En Python, una línea que empieza por `!` es para la shell. En los dos, `await` funciona fuera de una función.
+- Después de `--timeout` segundos, 300 si no lo dices, el código se interrumpe y sus variables se quedan. Si no hace caso en 5 segundos, su programa termina y las variables se pierden. La respuesta dice cuál de las dos.
+- `--context` tiene otras variables. Dos trozos a la vez en el mismo van uno después del otro. `--restart` las olvida.
+- Las variables están en la memoria del sandbox. Terminan cuando se para. Se quedan con [una pausa](#pausar), y con un [punto de restauración](#volver-a-donde-estaba) que tenga los programas.
+- Como mucho, 1 MiB de código, 100 salidas y 20 MB en cada respuesta, y 5 MB cada salida.
+- **Lo que vuelve lo hizo el código.** Si muestras su `text/html` en una página tuya, hazlo donde no pueda hacer nada, como un `iframe` con `sandbox`.
+
 ## Copias
 
 En el panel, abre el sandbox y elige **Más → Hacer una copia**: su nombre, si guarda también los programas y cuándo se borra. Si Backups tiene un sitio fuera de los nodos, la copia también puede ir ahí.

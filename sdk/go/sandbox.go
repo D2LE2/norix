@@ -230,6 +230,24 @@ func (s *Sandbox) Snapshot(ctx context.Context, name string, memory bool) (id st
 	return out.SnapshotID, err
 }
 
+// CodeResult is what a piece of code did.
+type CodeResult struct {
+	Stdout, Stderr string
+	// Outputs has what it showed, and at the end the value of the last line.
+	Outputs []struct {
+		Data   map[string]string // By its type: text/plain, image/png in base64...
+		Result bool
+	}
+	Error *struct{ Name, Value, Traceback string }
+	End   struct{ TimedOut, Lost, Cut bool }
+}
+
+// RunCode runs python or javascript that keeps its variables for the next time. An error of the code is in the result.
+func (s *Sandbox) RunCode(ctx context.Context, language, code string) (result CodeResult, err error) {
+	err = s.client.SandboxAPI(ctx, "RunSandboxCode", map[string]any{"id": s.ID, "language": language, "code": code}, &result)
+	return result, err
+}
+
 // Checkpoint is a point where a sandbox can go back to.
 type Checkpoint struct {
 	ID, ParentID, Label, State string

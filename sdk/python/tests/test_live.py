@@ -70,6 +70,14 @@ class Live(unittest.TestCase):
         self.assertEqual((template["name"], template["version"], template["state"]), (name, 1, "ready"))
         with self.assertRaisesRegex(NorixError, "ended with the code 4"):
             client.build_template(project, name, steps=["exit 4"], egressMode="deny")
+        with client.sandbox(project, template="python") as lab:
+            lab.run_code("x = 41")
+            self.assertEqual(lab.run_code("print('hi')\nx + 1").text, "42")
+            self.assertEqual(lab.run_code("1 / 0").error["name"], "ZeroDivisionError")
+            self.assertTrue(lab.run_code("while True: pass", timeout=1).timed_out)
+            self.assertEqual(lab.run_code("x").text, "41")
+        with client.session(project, name) as team, client.sandbox(project, "one " + name, session_id=team["id"]) as one:
+            self.assertEqual(one.data["sessionAddress"], f"one-{name}.session")
         with client.sandbox(project, template=name, volumes={name: "/srv/data"}) as made:
             made.write("/srv/data/x", "kept")
             self.assertEqual(made.run("cat /root/made /srv/data/x").text, "made\nkept")
