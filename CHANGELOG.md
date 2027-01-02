@@ -4,6 +4,7 @@
 
 ### Added
 
+- **A sandbox starts with the code of a repository** (#492), in beta: `norix sandbox create --git owner/name`. Then `norix sandbox git diff` says what changed, and `git propose` opens a pull request in a new branch. No key enters in the sandbox: the panel reads and writes, and refuses files that start something alone in your server until you allow them. In the API, the SDKs and the assistants; its page in the panel comes later. [Guide](docs/user/sandbox-git.md).
 - **Code that keeps its variables, as in a notebook** (#438), in beta: `norix sandbox code` runs Python or JavaScript in a sandbox, and the answer has what it prints, its errors, and its tables, charts and pages apart. In the API, the SDKs and the assistants, who see the charts; its page in the panel comes later. [Guide](docs/user/sandboxes.md#run-code-as-a-notebook).
 - **Sandboxes that work together** (#488), in beta: the ones of a session have a private network, find each other as `name.session`, can share a volume and end at the same time, and nothing else reaches them. With `norix sandbox session` and `--in`, the API, the SDKs and the assistants; its page in the panel comes later. Update the agents too. [Guide](docs/user/sandboxes.md#sandboxes-that-work-together).
 - **A sandbox goes back to where it was** (#487), in beta: `norix sandbox checkpoint` saves it before something that can break it, and `restore` undoes what came after, in the same sandbox. In a micro-VM without secrets, with its programs too. They make a tree, and another sandbox can start from any of them. In the API, the three SDKs (`step`, that can undo by itself) and the tools for the assistants; its page in the panel comes later. Update the agents too. [Guide](docs/user/sandboxes.md#go-back-to-where-it-was).
@@ -138,6 +139,7 @@
 
 ### Fixed
 
+- The image of the panel has Git, which an app from the Compose file of a repository needs (#492).
 - A sandbox that tries thousands of addresses does not take the place of the others in the list of destinations of its node (#795). Norix writes down 600 new ones of each sandbox at once and then 50 in a minute, and says that the rest look like a scan.
 - In **New resource**, Enter did nothing while the page was loading, and the environment could be lost (#841).
 - An app, or a Compose app, could take the name of a port of a sandbox, or the address of the panel, without a warning. Now Norix refuses it and says which sandbox has the name. The domains that you have stay (#828).

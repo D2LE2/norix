@@ -124,6 +124,12 @@ providers: [{name: Test, key: ROBOT_KEY, allow: ["allowed.test:80"], start: robo
 YAML
 export NORIX_SANDBOX_AGENTS_DIR="$WORK/agents"
 
+# For the repository of the test (#492), that is with HTTPS as the real ones.
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 \
+  -keyout "$WORK/git.key" -out "$WORK/git.crt" 2>/dev/null
+cat /etc/ssl/certs/ca-certificates.crt "$WORK/git.crt" >"$WORK/certificates.pem"
+export NORIX_TEST_GIT_CERTIFICATE="$WORK/git.crt" NORIX_TEST_GIT_KEY="$WORK/git.key"
+
 SECRETS_KEY="$(openssl rand -hex 32)"
 export NORIX_SANDBOX_DOMAIN="http://sandbox.localhost:${CP_PORT}"
 # What each one can read and write of the disk in a second.
@@ -134,7 +140,7 @@ start_cp() {
   (cd "$WORK" && exec env DATABASE_URL="postgres://norix_app:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     MIGRATION_DATABASE_URL="postgres://norix:smoke@127.0.0.1:${PG_PORT}/norix?sslmode=disable" \
     HTTP_ADDR="127.0.0.1:${port}" NORIX_PANEL_ADDRESS="http://127.0.0.1:${port}" NORIX_BUILD_SECRETS_KEY="$SECRETS_KEY" NORIX_REGISTRY=none NORIX_SANDBOX_DISK_MB="${PANEL_DISK_MB:-256}" \
-    NORIX_PUBLIC_URL=https://panel.example.test NORIX_E2B=1 \
+    NORIX_PUBLIC_URL=https://panel.example.test NORIX_E2B=1 SSL_CERT_FILE="$WORK/certificates.pem" GIT_SSL_CAINFO="$WORK/certificates.pem" \
     NORIX_GIT_SSRF_ALLOWLIST=127.0.0.1 NORIX_APPLY_WIREGUARD=0 NORIX_CADDY_ADMIN_URL=http://127.0.0.1:1 NORIX_BACKUP_DIR="$WORK/backups" \
     NORIX_BACKUP_S3_BUCKET=norix NORIX_BACKUP_S3_ENDPOINT="http://127.0.0.1:${S3_PORT}" \
     NORIX_BACKUP_S3_ACCESS_KEY_ID=smoke NORIX_BACKUP_S3_SECRET_ACCESS_KEY=smoke-secret \

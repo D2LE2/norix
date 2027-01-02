@@ -83,6 +83,8 @@ const (
 	SandboxService_GetSandboxMetrics_FullMethodName        = "/v1.SandboxService/GetSandboxMetrics"
 	SandboxService_PauseSandbox_FullMethodName             = "/v1.SandboxService/PauseSandbox"
 	SandboxService_ForkSandbox_FullMethodName              = "/v1.SandboxService/ForkSandbox"
+	SandboxService_GetSandboxDiff_FullMethodName           = "/v1.SandboxService/GetSandboxDiff"
+	SandboxService_OpenSandboxPullRequest_FullMethodName   = "/v1.SandboxService/OpenSandboxPullRequest"
 	SandboxService_CreateSandboxSession_FullMethodName     = "/v1.SandboxService/CreateSandboxSession"
 	SandboxService_ListSandboxSessions_FullMethodName      = "/v1.SandboxService/ListSandboxSessions"
 	SandboxService_ExtendSandboxSession_FullMethodName     = "/v1.SandboxService/ExtendSandboxSession"
@@ -161,6 +163,8 @@ type SandboxServiceClient interface {
 	GetSandboxMetrics(ctx context.Context, in *GetSandboxMetricsRequest, opts ...grpc.CallOption) (*GetSandboxMetricsResponse, error)
 	PauseSandbox(ctx context.Context, in *PauseSandboxRequest, opts ...grpc.CallOption) (*PauseSandboxResponse, error)
 	ForkSandbox(ctx context.Context, in *ForkSandboxRequest, opts ...grpc.CallOption) (*ForkSandboxResponse, error)
+	GetSandboxDiff(ctx context.Context, in *GetSandboxDiffRequest, opts ...grpc.CallOption) (*GetSandboxDiffResponse, error)
+	OpenSandboxPullRequest(ctx context.Context, in *OpenSandboxPullRequestRequest, opts ...grpc.CallOption) (*OpenSandboxPullRequestResponse, error)
 	CreateSandboxSession(ctx context.Context, in *CreateSandboxSessionRequest, opts ...grpc.CallOption) (*CreateSandboxSessionResponse, error)
 	ListSandboxSessions(ctx context.Context, in *ListSandboxSessionsRequest, opts ...grpc.CallOption) (*ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(ctx context.Context, in *ExtendSandboxSessionRequest, opts ...grpc.CallOption) (*ExtendSandboxSessionResponse, error)
@@ -855,6 +859,26 @@ func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, in *ForkSandboxR
 	return out, nil
 }
 
+func (c *sandboxServiceClient) GetSandboxDiff(ctx context.Context, in *GetSandboxDiffRequest, opts ...grpc.CallOption) (*GetSandboxDiffResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSandboxDiffResponse)
+	err := c.cc.Invoke(ctx, SandboxService_GetSandboxDiff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) OpenSandboxPullRequest(ctx context.Context, in *OpenSandboxPullRequestRequest, opts ...grpc.CallOption) (*OpenSandboxPullRequestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenSandboxPullRequestResponse)
+	err := c.cc.Invoke(ctx, SandboxService_OpenSandboxPullRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sandboxServiceClient) CreateSandboxSession(ctx context.Context, in *CreateSandboxSessionRequest, opts ...grpc.CallOption) (*CreateSandboxSessionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateSandboxSessionResponse)
@@ -1003,6 +1027,8 @@ type SandboxServiceServer interface {
 	GetSandboxMetrics(context.Context, *GetSandboxMetricsRequest) (*GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *PauseSandboxRequest) (*PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *ForkSandboxRequest) (*ForkSandboxResponse, error)
+	GetSandboxDiff(context.Context, *GetSandboxDiffRequest) (*GetSandboxDiffResponse, error)
+	OpenSandboxPullRequest(context.Context, *OpenSandboxPullRequestRequest) (*OpenSandboxPullRequestResponse, error)
 	CreateSandboxSession(context.Context, *CreateSandboxSessionRequest) (*CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *ListSandboxSessionsRequest) (*ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *ExtendSandboxSessionRequest) (*ExtendSandboxSessionResponse, error)
@@ -1212,6 +1238,12 @@ func (UnimplementedSandboxServiceServer) PauseSandbox(context.Context, *PauseSan
 }
 func (UnimplementedSandboxServiceServer) ForkSandbox(context.Context, *ForkSandboxRequest) (*ForkSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForkSandbox not implemented")
+}
+func (UnimplementedSandboxServiceServer) GetSandboxDiff(context.Context, *GetSandboxDiffRequest) (*GetSandboxDiffResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSandboxDiff not implemented")
+}
+func (UnimplementedSandboxServiceServer) OpenSandboxPullRequest(context.Context, *OpenSandboxPullRequestRequest) (*OpenSandboxPullRequestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenSandboxPullRequest not implemented")
 }
 func (UnimplementedSandboxServiceServer) CreateSandboxSession(context.Context, *CreateSandboxSessionRequest) (*CreateSandboxSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateSandboxSession not implemented")
@@ -2382,6 +2414,42 @@ func _SandboxService_ForkSandbox_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_GetSandboxDiff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSandboxDiffRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).GetSandboxDiff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_GetSandboxDiff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).GetSandboxDiff(ctx, req.(*GetSandboxDiffRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_OpenSandboxPullRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenSandboxPullRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).OpenSandboxPullRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_OpenSandboxPullRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).OpenSandboxPullRequest(ctx, req.(*OpenSandboxPullRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SandboxService_CreateSandboxSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateSandboxSessionRequest)
 	if err := dec(in); err != nil {
@@ -2772,6 +2840,14 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForkSandbox",
 			Handler:    _SandboxService_ForkSandbox_Handler,
+		},
+		{
+			MethodName: "GetSandboxDiff",
+			Handler:    _SandboxService_GetSandboxDiff_Handler,
+		},
+		{
+			MethodName: "OpenSandboxPullRequest",
+			Handler:    _SandboxService_OpenSandboxPullRequest_Handler,
 		},
 		{
 			MethodName: "CreateSandboxSession",

@@ -108,6 +108,8 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","sessionId":"ID"}`, session},
 		{"SandboxService/ExtendSandboxSession", `{"id":"ID","ttlSeconds":600}`, session},
 		{"SandboxService/DeleteSandboxSession", `{"id":"ID"}`, session},
+		{"SandboxService/GetSandboxDiff", `{"id":"ID"}`, sandbox},
+		{"SandboxService/OpenSandboxPullRequest", `{"id":"ID","title":"x"}`, sandbox},
 		{"SandboxService/RunSandboxCode", `{"id":"ID","code":"1"}`, sandbox},
 		{"SandboxService/CreateSandboxCheckpoint", `{"id":"ID"}`, sandbox},
 		{"SandboxService/ListSandboxCheckpoints", `{"id":"ID"}`, sandbox},

@@ -80,9 +80,11 @@ class NorixClient:
         model_id: str = "",
         record: bool = False,
         session_id: str = "",
+        git: str = "",
+        git_ref: str = "",
     ) -> Sandbox:
         """Creates a sandbox and waits until it runs. ``template`` can be one of yours, and ``volumes`` is like
-        ``{"data": "/data"}``. ``model_id`` is one of ``ListSandboxModels``, whose key never enters. ``record`` saves what its commands write, without its secrets. ``session_id`` is one of ``session``. Without a size or an isolation: the ones of its template or its copy."""
+        ``{"data": "/data"}``. ``model_id`` is one of ``ListSandboxModels``, whose key never enters. ``record`` saves what its commands write, without its secrets. ``session_id`` is one of ``session``. ``git`` is a repository to start with: "owner/name" of an account of Repositories, or a public address. Without a size or an isolation: the ones of its template or its copy."""
         body = {
             "projectId": project_id,
             "name": name or f"sdk-{os.urandom(5).hex()}",
@@ -103,6 +105,7 @@ class NorixClient:
             "modelId": model_id,
             "record": record,
             "sessionId": session_id,
+            "git": git and {"repository": git, "ref": git_ref},
             "idleAction": idle_action,
             "volumes": [{"volume": volume, "path": path} for volume, path in (volumes or {}).items()],
             "credentials": [dict(one) for one in credentials],

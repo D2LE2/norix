@@ -211,6 +211,12 @@ const (
 	SandboxServicePauseSandboxProcedure = "/v1.SandboxService/PauseSandbox"
 	// SandboxServiceForkSandboxProcedure is the procedure name of the SandboxService's ForkSandbox RPC.
 	SandboxServiceForkSandboxProcedure = "/v1.SandboxService/ForkSandbox"
+	// SandboxServiceGetSandboxDiffProcedure is the procedure name of the SandboxService's
+	// GetSandboxDiff RPC.
+	SandboxServiceGetSandboxDiffProcedure = "/v1.SandboxService/GetSandboxDiff"
+	// SandboxServiceOpenSandboxPullRequestProcedure is the procedure name of the SandboxService's
+	// OpenSandboxPullRequest RPC.
+	SandboxServiceOpenSandboxPullRequestProcedure = "/v1.SandboxService/OpenSandboxPullRequest"
 	// SandboxServiceCreateSandboxSessionProcedure is the procedure name of the SandboxService's
 	// CreateSandboxSession RPC.
 	SandboxServiceCreateSandboxSessionProcedure = "/v1.SandboxService/CreateSandboxSession"
@@ -686,6 +692,20 @@ var (
 			Procedure:  SandboxServiceForkSandboxProcedure,
 		}
 	})
+	sandboxServiceGetSandboxDiffSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("GetSandboxDiff"),
+			Procedure:  SandboxServiceGetSandboxDiffProcedure,
+		}
+	})
+	sandboxServiceOpenSandboxPullRequestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("OpenSandboxPullRequest"),
+			Procedure:  SandboxServiceOpenSandboxPullRequestProcedure,
+		}
+	})
 	sandboxServiceCreateSandboxSessionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -810,6 +830,8 @@ type SandboxServiceClient interface {
 	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
+	GetSandboxDiff(context.Context, *v1.GetSandboxDiffRequest) (*v1.GetSandboxDiffResponse, error)
+	OpenSandboxPullRequest(context.Context, *v1.OpenSandboxPullRequestRequest) (*v1.OpenSandboxPullRequestResponse, error)
 	CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *v1.ListSandboxSessionsRequest) (*v1.ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *v1.ExtendSandboxSessionRequest) (*v1.ExtendSandboxSessionResponse, error)
@@ -976,6 +998,8 @@ type SandboxServiceHandler interface {
 	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
+	GetSandboxDiff(context.Context, *v1.GetSandboxDiffRequest) (*v1.GetSandboxDiffResponse, error)
+	OpenSandboxPullRequest(context.Context, *v1.OpenSandboxPullRequestRequest) (*v1.OpenSandboxPullRequestResponse, error)
 	CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error)
 	ListSandboxSessions(context.Context, *v1.ListSandboxSessionsRequest) (*v1.ListSandboxSessionsResponse, error)
 	ExtendSandboxSession(context.Context, *v1.ExtendSandboxSessionRequest) (*v1.ExtendSandboxSessionResponse, error)
@@ -1054,6 +1078,8 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceGetSandboxMetricsSpec(), Handler: adapter.getSandboxMetrics},
 		connect.Method{Spec: sandboxServicePauseSandboxSpec(), Handler: adapter.pauseSandbox},
 		connect.Method{Spec: sandboxServiceForkSandboxSpec(), Handler: adapter.forkSandbox},
+		connect.Method{Spec: sandboxServiceGetSandboxDiffSpec(), Handler: adapter.getSandboxDiff},
+		connect.Method{Spec: sandboxServiceOpenSandboxPullRequestSpec(), Handler: adapter.openSandboxPullRequest},
 		connect.Method{Spec: sandboxServiceCreateSandboxSessionSpec(), Handler: adapter.createSandboxSession},
 		connect.Method{Spec: sandboxServiceListSandboxSessionsSpec(), Handler: adapter.listSandboxSessions},
 		connect.Method{Spec: sandboxServiceExtendSandboxSessionSpec(), Handler: adapter.extendSandboxSession},
@@ -1386,6 +1412,14 @@ func (UnimplementedSandboxServiceHandler) PauseSandbox(context.Context, *v1.Paus
 
 func (UnimplementedSandboxServiceHandler) ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ForkSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) GetSandboxDiff(context.Context, *v1.GetSandboxDiffRequest) (*v1.GetSandboxDiffResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.GetSandboxDiff is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) OpenSandboxPullRequest(context.Context, *v1.OpenSandboxPullRequestRequest) (*v1.OpenSandboxPullRequestResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.OpenSandboxPullRequest is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) CreateSandboxSession(context.Context, *v1.CreateSandboxSessionRequest) (*v1.CreateSandboxSessionResponse, error) {
@@ -1931,6 +1965,22 @@ func (c *sandboxServiceClient) PauseSandbox(ctx context.Context, req *v1.PauseSa
 func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, req *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
 	var res v1.ForkSandboxResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceForkSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxDiff(ctx context.Context, req *v1.GetSandboxDiffRequest) (*v1.GetSandboxDiffResponse, error) {
+	var res v1.GetSandboxDiffResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceGetSandboxDiffSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) OpenSandboxPullRequest(ctx context.Context, req *v1.OpenSandboxPullRequestRequest) (*v1.OpenSandboxPullRequestResponse, error) {
+	var res v1.OpenSandboxPullRequestResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceOpenSandboxPullRequestSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2748,6 +2798,30 @@ func (h sandboxServiceHandler) forkSandbox(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.ForkSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) getSandboxDiff(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSandboxDiffRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSandboxDiff(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) openSandboxPullRequest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenSandboxPullRequestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenSandboxPullRequest(ctx, &req)
 	if err != nil {
 		return err
 	}

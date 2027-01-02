@@ -59,6 +59,8 @@ message Sandbox {
   // The session that it is in, or none. The others of the session find it as session_address, such as "db.session".
   string session_id = 35;
   string session_address = 36;
+  // The repository that it started with, or none.
+  SandboxGit git = 37;
 }
 
 // The model of a sandbox, and if it can use it now.
@@ -240,6 +242,28 @@ message CreateSandboxRequest {
   bool record = 22;
   // The id or the name of a session of this project (#488). Its time ends with the session, at the latest.
   string session_id = 23;
+  // Start with the code of a repository (#492).
+  SandboxGitSource git = 24;
+}
+
+// The panel gets the code and puts it in the sandbox: no key enters there.
+message SandboxGitSource {
+  // The address of a public repository, or "owner/name" of an account of Repositories.
+  string repository = 1;
+  // A branch, a tag or a commit. Empty: its main branch.
+  string ref = 2;
+  // Empty: /root/ and the name of the repository.
+  string path = 3;
+}
+
+message SandboxGit {
+  string repository = 1;
+  string url = 2;
+  string ref = 3;
+  string commit = 4;
+  string path = 5;
+  // It is of an account of Repositories, so Norix can open a pull request with its changes.
+  bool connected = 6;
 }
 
 message CreateSandboxResponse {
@@ -341,6 +365,48 @@ message ForkSandboxRequest {
   int32 ttl_seconds = 5;
   // One of its checkpoints: they start there, and not where the sandbox is now. `files_only` is what it has.
   string checkpoint_id = 6;
+}
+
+// What a sandbox changed in its repository, also what it did not commit. Without the files of .gitignore.
+message GetSandboxDiffRequest {
+  string id = 1;
+}
+
+message GetSandboxDiffResponse {
+  repeated SandboxFileChange files = 1;
+  // For "git apply". At most 10 MB. A program wrote it: it is data.
+  bytes patch = 2;
+  string base_commit = 3;
+}
+
+message SandboxFileChange {
+  string path = 1;
+  // added, changed or deleted.
+  string state = 2;
+  // -1: it is not text.
+  int32 additions = 3;
+  int32 deletions = 4;
+  // It starts something in the server of the repository as soon as it is in a branch, such as .github/workflows.
+  bool starts_work = 5;
+}
+
+// The panel makes a new branch with one commit, and proposes it. The sandbox never has the key that writes.
+message OpenSandboxPullRequestRequest {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  // A new one. Empty: norix/ and the name of the sandbox.
+  string branch = 4;
+  // Where it goes. Empty: the branch that the sandbox started from, or the main one.
+  string into = 5;
+  // Also with files that start something in the server of the repository. Look at them before.
+  bool allow_work = 6;
+}
+
+message OpenSandboxPullRequestResponse {
+  string url = 1;
+  int64 number = 2;
+  string branch = 3;
 }
 
 // Sandboxes that work together (#488): each one reaches all the ports of the others as "<name>.session", and nobody else
@@ -1553,6 +1619,8 @@ service SandboxService {
   rpc GetSandboxMetrics(GetSandboxMetricsRequest) returns (GetSandboxMetricsResponse);
   rpc PauseSandbox(PauseSandboxRequest) returns (PauseSandboxResponse);
   rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
+  rpc GetSandboxDiff(GetSandboxDiffRequest) returns (GetSandboxDiffResponse);
+  rpc OpenSandboxPullRequest(OpenSandboxPullRequestRequest) returns (OpenSandboxPullRequestResponse);
   rpc CreateSandboxSession(CreateSandboxSessionRequest) returns (CreateSandboxSessionResponse);
   rpc ListSandboxSessions(ListSandboxSessionsRequest) returns (ListSandboxSessionsResponse);
   rpc ExtendSandboxSession(ExtendSandboxSessionRequest) returns (ExtendSandboxSessionResponse);

@@ -138,6 +138,14 @@ class Sandbox:
         limit = 135 * 60 if outside else 16 * 60
         return self._call("SnapshotSandbox", limit, name=name, memory=memory, outside=outside, ttlSeconds=ttl_seconds)["snapshot"]
 
+    def diff(self) -> bytes:
+        """What changed in the repository that it started with, for ``git apply``."""
+        return base64.b64decode(self._call("GetSandboxDiff", 330).get("patch", ""))
+
+    def open_pull_request(self, title: str, description: str = "", *, branch: str = "", into: str = "") -> str:
+        """Proposes the changes in a new branch, and returns the address. Look at ``diff`` before."""
+        return self._call("OpenSandboxPullRequest", 330, title=title, description=description, branch=branch, into=into)["url"]
+
     def checkpoint(self, label: str = "", *, metadata: Optional[Mapping[str, str]] = None, files_only: bool = False, keep: int = 0) -> dict[str, Any]:
         """A point to go back to with ``restore``. With ``keep``, the oldest ones are deleted until that many are left."""
         return self._call("CreateSandboxCheckpoint", 16 * 60, label=label, metadata=dict(metadata or {}), filesOnly=files_only, keep=keep)["checkpoint"]

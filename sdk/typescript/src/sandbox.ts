@@ -53,6 +53,8 @@ export type SandboxOptions = {
   record?: boolean;
   /** One of createSession(): the others of the session find it as <name>.session. */
   sessionId?: string;
+  /** Start with a repository: "owner/name" of an account of Repositories, or a public address. */
+  git?: { repository: string; ref?: string; path?: string };
   /** What happens after idleTimeoutSeconds: "pause" keeps the programs, and it is only for a micro-VM. */
   idleAction?: "stop" | "pause";
 };
@@ -158,6 +160,16 @@ export class Sandbox {
   /** A copy to start others from: createSandbox({ snapshotId: copy.id, … }). */
   async snapshot(name: string, options: { memory?: boolean; outside?: boolean; ttlSeconds?: number } = {}): Promise<{ id: string; name: string }> {
     return (await this.call<{ snapshot: { id: string; name: string } }>("SnapshotSandbox", { name, ...options })).snapshot;
+  }
+
+  /** What changed in the repository that it started with, for `git apply`. */
+  async diff(): Promise<Uint8Array> {
+    return decode((await this.call<{ patch?: string }>("GetSandboxDiff")).patch ?? "");
+  }
+
+  /** Proposes the changes in a new branch. Look at diff() before. */
+  async openPullRequest(title: string, options: { description?: string; branch?: string; into?: string } = {}): Promise<{ url: string; number: string; branch: string }> {
+    return this.call("OpenSandboxPullRequest", { title, ...options });
   }
 
   /** A point to go back to with restore(). With `keep`, the oldest ones are deleted until that many are left. */
