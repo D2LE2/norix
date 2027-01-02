@@ -49,6 +49,8 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	template := insert(`INSERT INTO sandbox_templates (organization_id, project_id, name, version, state, base) VALUES ($1::uuid, $2::uuid, 'tools', 1, 'ready', 'python') RETURNING id::text`, f.org, project)
 
 	hold := insert(`INSERT INTO sandbox_holds (organization_id, project_id, sandbox_id, kind, what, mark, until) VALUES ($1::uuid, $2::uuid, $3::uuid, 'address', 'a.test', 'x', NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project, sandbox)
+	checkpoint := insert(`INSERT INTO sandbox_snapshots (organization_id, project_id, name, sandbox_id, node_id, state, tier, template, cpu, memory_mb, disk_mb, expires_at, checkpoint)
+		VALUES ($1::uuid, $2::uuid, 'point', $3::uuid, $4::uuid, 'ready', 'gvisor', 'blank', 1, 64, 64, NOW() + INTERVAL '1 hour', TRUE) RETURNING id::text`, f.org, project, sandbox, node)
 	recording := insert(`INSERT INTO sandbox_recordings (id, organization_id, project_id, sandbox_id, sandbox_name, node_id, terminal, command, started_at)
 		VALUES (gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, 'lab', $4::uuid, FALSE, 'true', NOW()) RETURNING id::text`, f.org, project, sandbox, node)
 	model := insert(`INSERT INTO sandbox_models (organization_id, name, provider, address, key_ciphertext, key_nonce) VALUES ($1::uuid, 'm', 'openai', 'https://api.openai.com/v1', 'x', 'x') RETURNING id::text`, f.org)
@@ -100,6 +102,10 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
 		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
 		{"SandboxService/AnswerSandboxHold", `{"id":"ID","approve":true}`, hold},
+		{"SandboxService/CreateSandboxCheckpoint", `{"id":"ID"}`, sandbox},
+		{"SandboxService/ListSandboxCheckpoints", `{"id":"ID"}`, sandbox},
+		{"SandboxService/RestoreSandboxCheckpoint", `{"id":"ID"}`, sandbox},
+		{"SandboxService/DeleteSandboxCheckpoint", `{"id":"ID"}`, checkpoint},
 		{"SandboxService/ListSandboxRecordings", `{"sandboxId":"ID"}`, sandbox},
 		{"SandboxService/ListSandboxRecordings", `{"after":"ID"}`, recording},
 		{"SandboxService/GetSandboxRecording", `{"id":"ID"}`, recording},

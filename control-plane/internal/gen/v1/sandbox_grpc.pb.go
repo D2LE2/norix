@@ -19,68 +19,72 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SandboxService_ListSandboxModels_FullMethodName       = "/v1.SandboxService/ListSandboxModels"
-	SandboxService_ConnectSandboxModel_FullMethodName     = "/v1.SandboxService/ConnectSandboxModel"
-	SandboxService_ChangeSandboxModel_FullMethodName      = "/v1.SandboxService/ChangeSandboxModel"
-	SandboxService_DisconnectSandboxModel_FullMethodName  = "/v1.SandboxService/DisconnectSandboxModel"
-	SandboxService_SetSandboxModelBudget_FullMethodName   = "/v1.SandboxService/SetSandboxModelBudget"
-	SandboxService_SetSandboxModelPrices_FullMethodName   = "/v1.SandboxService/SetSandboxModelPrices"
-	SandboxService_ListSandboxModelUsage_FullMethodName   = "/v1.SandboxService/ListSandboxModelUsage"
-	SandboxService_ListSandboxPolicies_FullMethodName     = "/v1.SandboxService/ListSandboxPolicies"
-	SandboxService_SetSandboxPolicy_FullMethodName        = "/v1.SandboxService/SetSandboxPolicy"
-	SandboxService_ListSandboxRecordings_FullMethodName   = "/v1.SandboxService/ListSandboxRecordings"
-	SandboxService_GetSandboxRecording_FullMethodName     = "/v1.SandboxService/GetSandboxRecording"
-	SandboxService_DeleteSandboxRecording_FullMethodName  = "/v1.SandboxService/DeleteSandboxRecording"
-	SandboxService_ListSandboxHolds_FullMethodName        = "/v1.SandboxService/ListSandboxHolds"
-	SandboxService_AnswerSandboxHold_FullMethodName       = "/v1.SandboxService/AnswerSandboxHold"
-	SandboxService_ListSandboxApprovals_FullMethodName    = "/v1.SandboxService/ListSandboxApprovals"
-	SandboxService_AnswerSandboxApproval_FullMethodName   = "/v1.SandboxService/AnswerSandboxApproval"
-	SandboxService_ListSandboxes_FullMethodName           = "/v1.SandboxService/ListSandboxes"
-	SandboxService_CreateSandbox_FullMethodName           = "/v1.SandboxService/CreateSandbox"
-	SandboxService_DestroySandbox_FullMethodName          = "/v1.SandboxService/DestroySandbox"
-	SandboxService_ExecSandbox_FullMethodName             = "/v1.SandboxService/ExecSandbox"
-	SandboxService_RunSandbox_FullMethodName              = "/v1.SandboxService/RunSandbox"
-	SandboxService_GetSandbox_FullMethodName              = "/v1.SandboxService/GetSandbox"
-	SandboxService_GetSandboxPlace_FullMethodName         = "/v1.SandboxService/GetSandboxPlace"
-	SandboxService_StartSandbox_FullMethodName            = "/v1.SandboxService/StartSandbox"
-	SandboxService_StopSandbox_FullMethodName             = "/v1.SandboxService/StopSandbox"
-	SandboxService_ExtendSandbox_FullMethodName           = "/v1.SandboxService/ExtendSandbox"
-	SandboxService_SetSandboxEgress_FullMethodName        = "/v1.SandboxService/SetSandboxEgress"
-	SandboxService_SetSandboxCredentials_FullMethodName   = "/v1.SandboxService/SetSandboxCredentials"
-	SandboxService_StreamExecSandbox_FullMethodName       = "/v1.SandboxService/StreamExecSandbox"
-	SandboxService_StartSandboxProcess_FullMethodName     = "/v1.SandboxService/StartSandboxProcess"
-	SandboxService_ListSandboxProcesses_FullMethodName    = "/v1.SandboxService/ListSandboxProcesses"
-	SandboxService_FollowSandboxProcess_FullMethodName    = "/v1.SandboxService/FollowSandboxProcess"
-	SandboxService_SignalSandboxProcess_FullMethodName    = "/v1.SandboxService/SignalSandboxProcess"
-	SandboxService_ListSandboxFiles_FullMethodName        = "/v1.SandboxService/ListSandboxFiles"
-	SandboxService_StatSandboxFile_FullMethodName         = "/v1.SandboxService/StatSandboxFile"
-	SandboxService_MakeSandboxDir_FullMethodName          = "/v1.SandboxService/MakeSandboxDir"
-	SandboxService_DeleteSandboxFile_FullMethodName       = "/v1.SandboxService/DeleteSandboxFile"
-	SandboxService_ExposeSandboxPort_FullMethodName       = "/v1.SandboxService/ExposeSandboxPort"
-	SandboxService_CheckSandboxPort_FullMethodName        = "/v1.SandboxService/CheckSandboxPort"
-	SandboxService_CloseSandboxPort_FullMethodName        = "/v1.SandboxService/CloseSandboxPort"
-	SandboxService_ListSandboxAgents_FullMethodName       = "/v1.SandboxService/ListSandboxAgents"
-	SandboxService_SnapshotSandbox_FullMethodName         = "/v1.SandboxService/SnapshotSandbox"
-	SandboxService_ListSandboxSnapshots_FullMethodName    = "/v1.SandboxService/ListSandboxSnapshots"
-	SandboxService_DeleteSandboxSnapshot_FullMethodName   = "/v1.SandboxService/DeleteSandboxSnapshot"
-	SandboxService_CreateSandboxVolume_FullMethodName     = "/v1.SandboxService/CreateSandboxVolume"
-	SandboxService_ListSandboxVolumes_FullMethodName      = "/v1.SandboxService/ListSandboxVolumes"
-	SandboxService_DeleteSandboxVolume_FullMethodName     = "/v1.SandboxService/DeleteSandboxVolume"
-	SandboxService_BuildSandboxTemplate_FullMethodName    = "/v1.SandboxService/BuildSandboxTemplate"
-	SandboxService_GetSandboxTemplate_FullMethodName      = "/v1.SandboxService/GetSandboxTemplate"
-	SandboxService_ListSandboxTemplates_FullMethodName    = "/v1.SandboxService/ListSandboxTemplates"
-	SandboxService_DeleteSandboxTemplate_FullMethodName   = "/v1.SandboxService/DeleteSandboxTemplate"
-	SandboxService_SetSandboxPool_FullMethodName          = "/v1.SandboxService/SetSandboxPool"
-	SandboxService_ListSandboxPools_FullMethodName        = "/v1.SandboxService/ListSandboxPools"
-	SandboxService_WatchSandboxEvents_FullMethodName      = "/v1.SandboxService/WatchSandboxEvents"
-	SandboxService_ListSandboxEvents_FullMethodName       = "/v1.SandboxService/ListSandboxEvents"
-	SandboxService_ListSandboxDestinations_FullMethodName = "/v1.SandboxService/ListSandboxDestinations"
-	SandboxService_GetSandboxLimits_FullMethodName        = "/v1.SandboxService/GetSandboxLimits"
-	SandboxService_SetSandboxLimits_FullMethodName        = "/v1.SandboxService/SetSandboxLimits"
-	SandboxService_ListSandboxUsage_FullMethodName        = "/v1.SandboxService/ListSandboxUsage"
-	SandboxService_GetSandboxMetrics_FullMethodName       = "/v1.SandboxService/GetSandboxMetrics"
-	SandboxService_PauseSandbox_FullMethodName            = "/v1.SandboxService/PauseSandbox"
-	SandboxService_ForkSandbox_FullMethodName             = "/v1.SandboxService/ForkSandbox"
+	SandboxService_ListSandboxModels_FullMethodName        = "/v1.SandboxService/ListSandboxModels"
+	SandboxService_ConnectSandboxModel_FullMethodName      = "/v1.SandboxService/ConnectSandboxModel"
+	SandboxService_ChangeSandboxModel_FullMethodName       = "/v1.SandboxService/ChangeSandboxModel"
+	SandboxService_DisconnectSandboxModel_FullMethodName   = "/v1.SandboxService/DisconnectSandboxModel"
+	SandboxService_SetSandboxModelBudget_FullMethodName    = "/v1.SandboxService/SetSandboxModelBudget"
+	SandboxService_SetSandboxModelPrices_FullMethodName    = "/v1.SandboxService/SetSandboxModelPrices"
+	SandboxService_ListSandboxModelUsage_FullMethodName    = "/v1.SandboxService/ListSandboxModelUsage"
+	SandboxService_ListSandboxPolicies_FullMethodName      = "/v1.SandboxService/ListSandboxPolicies"
+	SandboxService_SetSandboxPolicy_FullMethodName         = "/v1.SandboxService/SetSandboxPolicy"
+	SandboxService_ListSandboxRecordings_FullMethodName    = "/v1.SandboxService/ListSandboxRecordings"
+	SandboxService_GetSandboxRecording_FullMethodName      = "/v1.SandboxService/GetSandboxRecording"
+	SandboxService_DeleteSandboxRecording_FullMethodName   = "/v1.SandboxService/DeleteSandboxRecording"
+	SandboxService_ListSandboxHolds_FullMethodName         = "/v1.SandboxService/ListSandboxHolds"
+	SandboxService_AnswerSandboxHold_FullMethodName        = "/v1.SandboxService/AnswerSandboxHold"
+	SandboxService_ListSandboxApprovals_FullMethodName     = "/v1.SandboxService/ListSandboxApprovals"
+	SandboxService_AnswerSandboxApproval_FullMethodName    = "/v1.SandboxService/AnswerSandboxApproval"
+	SandboxService_ListSandboxes_FullMethodName            = "/v1.SandboxService/ListSandboxes"
+	SandboxService_CreateSandbox_FullMethodName            = "/v1.SandboxService/CreateSandbox"
+	SandboxService_DestroySandbox_FullMethodName           = "/v1.SandboxService/DestroySandbox"
+	SandboxService_ExecSandbox_FullMethodName              = "/v1.SandboxService/ExecSandbox"
+	SandboxService_RunSandbox_FullMethodName               = "/v1.SandboxService/RunSandbox"
+	SandboxService_GetSandbox_FullMethodName               = "/v1.SandboxService/GetSandbox"
+	SandboxService_GetSandboxPlace_FullMethodName          = "/v1.SandboxService/GetSandboxPlace"
+	SandboxService_StartSandbox_FullMethodName             = "/v1.SandboxService/StartSandbox"
+	SandboxService_StopSandbox_FullMethodName              = "/v1.SandboxService/StopSandbox"
+	SandboxService_ExtendSandbox_FullMethodName            = "/v1.SandboxService/ExtendSandbox"
+	SandboxService_SetSandboxEgress_FullMethodName         = "/v1.SandboxService/SetSandboxEgress"
+	SandboxService_SetSandboxCredentials_FullMethodName    = "/v1.SandboxService/SetSandboxCredentials"
+	SandboxService_StreamExecSandbox_FullMethodName        = "/v1.SandboxService/StreamExecSandbox"
+	SandboxService_StartSandboxProcess_FullMethodName      = "/v1.SandboxService/StartSandboxProcess"
+	SandboxService_ListSandboxProcesses_FullMethodName     = "/v1.SandboxService/ListSandboxProcesses"
+	SandboxService_FollowSandboxProcess_FullMethodName     = "/v1.SandboxService/FollowSandboxProcess"
+	SandboxService_SignalSandboxProcess_FullMethodName     = "/v1.SandboxService/SignalSandboxProcess"
+	SandboxService_ListSandboxFiles_FullMethodName         = "/v1.SandboxService/ListSandboxFiles"
+	SandboxService_StatSandboxFile_FullMethodName          = "/v1.SandboxService/StatSandboxFile"
+	SandboxService_MakeSandboxDir_FullMethodName           = "/v1.SandboxService/MakeSandboxDir"
+	SandboxService_DeleteSandboxFile_FullMethodName        = "/v1.SandboxService/DeleteSandboxFile"
+	SandboxService_ExposeSandboxPort_FullMethodName        = "/v1.SandboxService/ExposeSandboxPort"
+	SandboxService_CheckSandboxPort_FullMethodName         = "/v1.SandboxService/CheckSandboxPort"
+	SandboxService_CloseSandboxPort_FullMethodName         = "/v1.SandboxService/CloseSandboxPort"
+	SandboxService_ListSandboxAgents_FullMethodName        = "/v1.SandboxService/ListSandboxAgents"
+	SandboxService_SnapshotSandbox_FullMethodName          = "/v1.SandboxService/SnapshotSandbox"
+	SandboxService_ListSandboxSnapshots_FullMethodName     = "/v1.SandboxService/ListSandboxSnapshots"
+	SandboxService_DeleteSandboxSnapshot_FullMethodName    = "/v1.SandboxService/DeleteSandboxSnapshot"
+	SandboxService_CreateSandboxVolume_FullMethodName      = "/v1.SandboxService/CreateSandboxVolume"
+	SandboxService_ListSandboxVolumes_FullMethodName       = "/v1.SandboxService/ListSandboxVolumes"
+	SandboxService_DeleteSandboxVolume_FullMethodName      = "/v1.SandboxService/DeleteSandboxVolume"
+	SandboxService_BuildSandboxTemplate_FullMethodName     = "/v1.SandboxService/BuildSandboxTemplate"
+	SandboxService_GetSandboxTemplate_FullMethodName       = "/v1.SandboxService/GetSandboxTemplate"
+	SandboxService_ListSandboxTemplates_FullMethodName     = "/v1.SandboxService/ListSandboxTemplates"
+	SandboxService_DeleteSandboxTemplate_FullMethodName    = "/v1.SandboxService/DeleteSandboxTemplate"
+	SandboxService_SetSandboxPool_FullMethodName           = "/v1.SandboxService/SetSandboxPool"
+	SandboxService_ListSandboxPools_FullMethodName         = "/v1.SandboxService/ListSandboxPools"
+	SandboxService_WatchSandboxEvents_FullMethodName       = "/v1.SandboxService/WatchSandboxEvents"
+	SandboxService_ListSandboxEvents_FullMethodName        = "/v1.SandboxService/ListSandboxEvents"
+	SandboxService_ListSandboxDestinations_FullMethodName  = "/v1.SandboxService/ListSandboxDestinations"
+	SandboxService_GetSandboxLimits_FullMethodName         = "/v1.SandboxService/GetSandboxLimits"
+	SandboxService_SetSandboxLimits_FullMethodName         = "/v1.SandboxService/SetSandboxLimits"
+	SandboxService_ListSandboxUsage_FullMethodName         = "/v1.SandboxService/ListSandboxUsage"
+	SandboxService_GetSandboxMetrics_FullMethodName        = "/v1.SandboxService/GetSandboxMetrics"
+	SandboxService_PauseSandbox_FullMethodName             = "/v1.SandboxService/PauseSandbox"
+	SandboxService_ForkSandbox_FullMethodName              = "/v1.SandboxService/ForkSandbox"
+	SandboxService_CreateSandboxCheckpoint_FullMethodName  = "/v1.SandboxService/CreateSandboxCheckpoint"
+	SandboxService_ListSandboxCheckpoints_FullMethodName   = "/v1.SandboxService/ListSandboxCheckpoints"
+	SandboxService_RestoreSandboxCheckpoint_FullMethodName = "/v1.SandboxService/RestoreSandboxCheckpoint"
+	SandboxService_DeleteSandboxCheckpoint_FullMethodName  = "/v1.SandboxService/DeleteSandboxCheckpoint"
 )
 
 // SandboxServiceClient is the client API for SandboxService service.
@@ -149,6 +153,10 @@ type SandboxServiceClient interface {
 	GetSandboxMetrics(ctx context.Context, in *GetSandboxMetricsRequest, opts ...grpc.CallOption) (*GetSandboxMetricsResponse, error)
 	PauseSandbox(ctx context.Context, in *PauseSandboxRequest, opts ...grpc.CallOption) (*PauseSandboxResponse, error)
 	ForkSandbox(ctx context.Context, in *ForkSandboxRequest, opts ...grpc.CallOption) (*ForkSandboxResponse, error)
+	CreateSandboxCheckpoint(ctx context.Context, in *CreateSandboxCheckpointRequest, opts ...grpc.CallOption) (*CreateSandboxCheckpointResponse, error)
+	ListSandboxCheckpoints(ctx context.Context, in *ListSandboxCheckpointsRequest, opts ...grpc.CallOption) (*ListSandboxCheckpointsResponse, error)
+	RestoreSandboxCheckpoint(ctx context.Context, in *RestoreSandboxCheckpointRequest, opts ...grpc.CallOption) (*RestoreSandboxCheckpointResponse, error)
+	DeleteSandboxCheckpoint(ctx context.Context, in *DeleteSandboxCheckpointRequest, opts ...grpc.CallOption) (*DeleteSandboxCheckpointResponse, error)
 }
 
 type sandboxServiceClient struct {
@@ -806,6 +814,46 @@ func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, in *ForkSandboxR
 	return out, nil
 }
 
+func (c *sandboxServiceClient) CreateSandboxCheckpoint(ctx context.Context, in *CreateSandboxCheckpointRequest, opts ...grpc.CallOption) (*CreateSandboxCheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSandboxCheckpointResponse)
+	err := c.cc.Invoke(ctx, SandboxService_CreateSandboxCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxCheckpoints(ctx context.Context, in *ListSandboxCheckpointsRequest, opts ...grpc.CallOption) (*ListSandboxCheckpointsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxCheckpointsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxCheckpoints_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) RestoreSandboxCheckpoint(ctx context.Context, in *RestoreSandboxCheckpointRequest, opts ...grpc.CallOption) (*RestoreSandboxCheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreSandboxCheckpointResponse)
+	err := c.cc.Invoke(ctx, SandboxService_RestoreSandboxCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxCheckpoint(ctx context.Context, in *DeleteSandboxCheckpointRequest, opts ...grpc.CallOption) (*DeleteSandboxCheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSandboxCheckpointResponse)
+	err := c.cc.Invoke(ctx, SandboxService_DeleteSandboxCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SandboxServiceServer is the server API for SandboxService service.
 // All implementations must embed UnimplementedSandboxServiceServer
 // for forward compatibility.
@@ -872,6 +920,10 @@ type SandboxServiceServer interface {
 	GetSandboxMetrics(context.Context, *GetSandboxMetricsRequest) (*GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *PauseSandboxRequest) (*PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *ForkSandboxRequest) (*ForkSandboxResponse, error)
+	CreateSandboxCheckpoint(context.Context, *CreateSandboxCheckpointRequest) (*CreateSandboxCheckpointResponse, error)
+	ListSandboxCheckpoints(context.Context, *ListSandboxCheckpointsRequest) (*ListSandboxCheckpointsResponse, error)
+	RestoreSandboxCheckpoint(context.Context, *RestoreSandboxCheckpointRequest) (*RestoreSandboxCheckpointResponse, error)
+	DeleteSandboxCheckpoint(context.Context, *DeleteSandboxCheckpointRequest) (*DeleteSandboxCheckpointResponse, error)
 	mustEmbedUnimplementedSandboxServiceServer()
 }
 
@@ -1067,6 +1119,18 @@ func (UnimplementedSandboxServiceServer) PauseSandbox(context.Context, *PauseSan
 }
 func (UnimplementedSandboxServiceServer) ForkSandbox(context.Context, *ForkSandboxRequest) (*ForkSandboxResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForkSandbox not implemented")
+}
+func (UnimplementedSandboxServiceServer) CreateSandboxCheckpoint(context.Context, *CreateSandboxCheckpointRequest) (*CreateSandboxCheckpointResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateSandboxCheckpoint not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxCheckpoints(context.Context, *ListSandboxCheckpointsRequest) (*ListSandboxCheckpointsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxCheckpoints not implemented")
+}
+func (UnimplementedSandboxServiceServer) RestoreSandboxCheckpoint(context.Context, *RestoreSandboxCheckpointRequest) (*RestoreSandboxCheckpointResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreSandboxCheckpoint not implemented")
+}
+func (UnimplementedSandboxServiceServer) DeleteSandboxCheckpoint(context.Context, *DeleteSandboxCheckpointRequest) (*DeleteSandboxCheckpointResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSandboxCheckpoint not implemented")
 }
 func (UnimplementedSandboxServiceServer) mustEmbedUnimplementedSandboxServiceServer() {}
 func (UnimplementedSandboxServiceServer) testEmbeddedByValue()                        {}
@@ -2184,6 +2248,78 @@ func _SandboxService_ForkSandbox_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_CreateSandboxCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSandboxCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).CreateSandboxCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_CreateSandboxCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).CreateSandboxCheckpoint(ctx, req.(*CreateSandboxCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_ListSandboxCheckpoints_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxCheckpointsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxCheckpoints(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxCheckpoints_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxCheckpoints(ctx, req.(*ListSandboxCheckpointsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_RestoreSandboxCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreSandboxCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).RestoreSandboxCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_RestoreSandboxCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).RestoreSandboxCheckpoint(ctx, req.(*RestoreSandboxCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_DeleteSandboxCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSandboxCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).DeleteSandboxCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_DeleteSandboxCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).DeleteSandboxCheckpoint(ctx, req.(*DeleteSandboxCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SandboxService_ServiceDesc is the grpc.ServiceDesc for SandboxService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2426,6 +2562,22 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForkSandbox",
 			Handler:    _SandboxService_ForkSandbox_Handler,
+		},
+		{
+			MethodName: "CreateSandboxCheckpoint",
+			Handler:    _SandboxService_CreateSandboxCheckpoint_Handler,
+		},
+		{
+			MethodName: "ListSandboxCheckpoints",
+			Handler:    _SandboxService_ListSandboxCheckpoints_Handler,
+		},
+		{
+			MethodName: "RestoreSandboxCheckpoint",
+			Handler:    _SandboxService_RestoreSandboxCheckpoint_Handler,
+		},
+		{
+			MethodName: "DeleteSandboxCheckpoint",
+			Handler:    _SandboxService_DeleteSandboxCheckpoint_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

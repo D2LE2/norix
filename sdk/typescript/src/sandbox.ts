@@ -79,6 +79,25 @@ const encode = (data: Uint8Array | string) => {
 };
 const decode = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 
+/** A point where a sandbox can go back to. */
+export interface Checkpoint {
+  id: string;
+  parentId?: string;
+  label?: string;
+  metadata?: Record<string, string>;
+  memory?: boolean;
+  state: string;
+  current?: boolean;
+}
+
+export interface CheckpointOptions {
+  metadata?: Record<string, string>;
+  /** Without its programs. */
+  filesOnly?: boolean;
+  /** Delete the oldest ones after it, until this many are left. */
+  keep?: number;
+}
+
 export class Sandbox {
   data: SandboxData;
 
@@ -123,6 +142,33 @@ export class Sandbox {
   /** A copy to start others from: createSandbox({ snapshotId: copy.id, … }). */
   async snapshot(name: string, options: { memory?: boolean; outside?: boolean; ttlSeconds?: number } = {}): Promise<{ id: string; name: string }> {
     return (await this.call<{ snapshot: { id: string; name: string } }>("SnapshotSandbox", { name, ...options })).snapshot;
+  }
+
+  /** A point to go back to with restore(). With `keep`, the oldest ones are deleted until that many are left. */
+  async checkpoint(label = "", options: CheckpointOptions = {}): Promise<Checkpoint> {
+    return (await this.call<{ checkpoint: Checkpoint }>("CreateSandboxCheckpoint", { label, ...options })).checkpoint;
+  }
+
+  /** The oldest first. `parentId` says after which one each one is. */
+  async checkpoints(): Promise<Checkpoint[]> {
+    return (await this.call<{ checkpoints?: Checkpoint[] }>("ListSandboxCheckpoints")).checkpoints ?? [];
+  }
+
+  /** Goes back to a checkpoint, or to the last one. What it has now is lost. */
+  restore(checkpointId = ""): Promise<this> {
+    return this.change("RestoreSandboxCheckpoint", { checkpointId });
+  }
+
+  /** A checkpoint before something that can go wrong. With `undoOnError`, an error inside also sends the sandbox back. */
+  async step<T>(label: string, work: (point: Checkpoint) => Promise<T>, options: CheckpointOptions & { undoOnError?: boolean } = {}): Promise<T> {
+    const { undoOnError, ...rest } = options;
+    const point = await this.checkpoint(label, { keep: 20, ...rest });
+    try {
+      return await work(point);
+    } catch (cause) {
+      if (undoOnError) await this.restore(point.id);
+      throw cause;
+    }
   }
 
   /** A program in the background. It goes on when nobody looks. */

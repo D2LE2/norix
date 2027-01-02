@@ -28,10 +28,16 @@ const sandboxCopyTime = 15 * time.Minute
 
 // copySandbox makes a copy and waits for it.
 func (service SandboxService) copySandbox(ctx context.Context, org string, item db.Sandbox, name string, memory, internal bool, seconds int32) (db.SandboxSnapshot, error) {
+	return service.makeCopy(ctx, org, item, memory, func() (db.SandboxSnapshot, error) {
+		return db.AddSandboxSnapshot(ctx, service.pool, org, item, name, memory, internal, seconds)
+	})
+}
+
+func (service SandboxService) makeCopy(ctx context.Context, org string, item db.Sandbox, memory bool, add func() (db.SandboxSnapshot, error)) (db.SandboxSnapshot, error) {
 	if err := enforceProjectQuota(ctx, service.pool, org, item.ProjectID, db.QuotaDelta{AdditionalDiskGB: 1}); err != nil {
 		return db.SandboxSnapshot{}, err
 	}
-	made, err := db.AddSandboxSnapshot(ctx, service.pool, org, item, name, memory, internal, seconds)
+	made, err := add()
 	if err != nil {
 		return made, err
 	}
@@ -200,11 +206,19 @@ func (service SandboxService) ForkSandbox(ctx context.Context, request *paasv1.F
 	}); err != nil {
 		return nil, err
 	}
-	made, err := service.copySandbox(ctx, org, item, "fork of "+item.ID, !request.GetFilesOnly(), true, 0)
+	made, err := db.SandboxSnapshot{}, error(nil)
+	if request.GetCheckpointId() != "" {
+		made, err = db.CheckpointOf(ctx, service.pool, org, item, request.GetCheckpointId())
+	} else {
+		made, err = service.copySandbox(ctx, org, item, "fork of "+item.ID, !request.GetFilesOnly(), true, 0)
+	}
 	if err != nil {
 		return nil, sandboxError("fork a sandbox", err)
 	}
 	defer func() {
+		if made.Checkpoint {
+			return // It stays.
+		}
 		ctx := context.WithoutCancel(ctx)
 		if _, err := db.DeleteSandboxSnapshot(ctx, service.pool, org, made.ID); err != nil {
 			slog.Warn("the copy of a fork stays for a while", "copy", made.ID, "error", err) // EndOldSnapshots.

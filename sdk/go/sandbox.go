@@ -228,6 +228,33 @@ func (s *Sandbox) Snapshot(ctx context.Context, name string, memory bool) (id st
 	return out.SnapshotID, err
 }
 
+// Checkpoint is a point where a sandbox can go back to.
+type Checkpoint struct {
+	ID, ParentID, Label, State string
+	Metadata                   map[string]string
+	Memory, Current            bool
+}
+
+// Checkpoint saves the sandbox as it is, to go back to it with Restore. With keep, the oldest ones are deleted until
+// that many are left.
+func (s *Sandbox) Checkpoint(ctx context.Context, label string, keep int) (Checkpoint, error) {
+	var out struct{ Checkpoint Checkpoint }
+	err := s.client.SandboxAPI(ctx, "CreateSandboxCheckpoint", map[string]any{"id": s.ID, "label": label, "keep": keep}, &out)
+	return out.Checkpoint, err
+}
+
+// Checkpoints has the oldest first.
+func (s *Sandbox) Checkpoints(ctx context.Context) ([]Checkpoint, error) {
+	var out struct{ Checkpoints []Checkpoint }
+	err := s.client.SandboxAPI(ctx, "ListSandboxCheckpoints", map[string]any{"id": s.ID}, &out)
+	return out.Checkpoints, err
+}
+
+// Restore goes back to a checkpoint, or to the last one when id is empty. What the sandbox has now is lost.
+func (s *Sandbox) Restore(ctx context.Context, id string) error {
+	return s.client.SandboxAPI(ctx, "RestoreSandboxCheckpoint", map[string]any{"id": s.ID, "checkpointId": id}, nil)
+}
+
 // Expose gives an address to a port. access is token, public or private; the token is empty for the others.
 func (s *Sandbox) Expose(ctx context.Context, port int, access string) (address, token string, err error) {
 	var out struct{ Port struct{ URL, Token string } }

@@ -57,6 +57,11 @@ class Live(unittest.TestCase):
                 self.assertEqual(box.resume().state, "running")
             with box.fork(1, files_only=True)[0] as twin:
                 self.assertIn("run.sh", twin.run("ls /root").text)
+            with self.assertRaises(RuntimeError), box.step("break it", undo_on_error=True):
+                box.run("rm -rf /root/run.sh")
+                raise RuntimeError("it went wrong")
+            self.assertIn("run.sh", box.run("ls /root").text)
+            self.assertEqual([(it["label"], it["current"]) for it in box.checkpoints()], [("break it", True)])
         self.assertEqual(client.get_sandbox(box.id).state, "deleted")
 
         name = f"py-{os.urandom(4).hex()}"

@@ -55,6 +55,19 @@ func sandboxTools() map[string]assistantTool {
 			fields: with(map[string]any{"path": text("Complete path")}),
 			needs:  []string{"sandbox", "path"}, changes: true, run: assistantCall.readInSandbox,
 		},
+		"norix_sandbox_checkpoint": {
+			about:  "Save a sandbox as it is now, to go back to it with norix_sandbox_undo. Do it before something that can break it. Of the old ones, the last 20 stay.",
+			fields: with(map[string]any{"label": text("What you are going to do next")}),
+			needs:  []string{"sandbox"}, changes: true, run: assistantCall.saveSandbox,
+		},
+		"norix_sandbox_undo": {
+			about:  "Send a sandbox back to its last checkpoint, or to another one. What it has now is lost. Its volumes do not change.",
+			fields: with(map[string]any{"checkpoint": text("An id of norix_sandbox_checkpoints. Without it, the last one")}),
+			needs:  []string{"sandbox"}, changes: true, run: assistantCall.undoSandbox,
+		},
+		"norix_sandbox_checkpoints": {
+			about: "List the checkpoints of a sandbox, the oldest first. current is where it is.", fields: sandbox, needs: []string{"sandbox"}, run: assistantCall.sandboxCheckpoints,
+		},
 		"norix_sandbox_delete": {
 			about: "Delete a sandbox, with its files.", fields: sandbox, needs: []string{"sandbox"}, changes: true, run: assistantCall.deleteSandbox,
 		},
@@ -197,6 +210,52 @@ func (call assistantCall) program(args assistantArgs, operation sandboxOperation
 	}
 	outcome, err = stream.Outcome(call.ctx)
 	return outcome, stdout, stderr, err
+}
+
+func checkpointForAssistant(item db.SandboxSnapshot, current string) map[string]any {
+	return map[string]any{
+		"id": item.ID, "after": item.ParentID, "label": item.Label, "withPrograms": item.Memory, "state": item.State, "createdAt": item.CreatedAt.UTC().Format(time.RFC3339), "current": item.ID == current,
+	}
+}
+
+func (call assistantCall) saveSandbox(args assistantArgs) (any, error) {
+	item, err := call.sandbox(args)
+	var made db.SandboxSnapshot
+	if err == nil {
+		_, made, err = SandboxService{pool: call.appPool}.checkpoint(call.ctx, call.identity.OrganizationID, item.ID, args.Label, nil, false, 20)
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	return map[string]any{"checkpoint": checkpointForAssistant(made, made.ID)}, nil
+}
+
+func (call assistantCall) undoSandbox(args assistantArgs) (any, error) {
+	item, err := call.sandbox(args)
+	var to db.SandboxSnapshot
+	if err == nil {
+		item, to, err = SandboxService{pool: call.appPool}.restore(call.ctx, call.identity.OrganizationID, item.ID, args.Checkpoint)
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	return map[string]any{"sandbox": sandboxForAssistant(item), "checkpoint": checkpointForAssistant(to, to.ID)}, nil
+}
+
+func (call assistantCall) sandboxCheckpoints(args assistantArgs) (any, error) {
+	item, err := call.sandbox(args)
+	var all []db.SandboxSnapshot
+	if err == nil {
+		all, err = db.ListCheckpoints(call.ctx, call.appPool, call.identity.OrganizationID, item.ID)
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
+	list := []map[string]any{}
+	for _, one := range all {
+		list = append(list, checkpointForAssistant(one, item.CheckpointID))
+	}
+	return map[string]any{"checkpoints": list}, nil
 }
 
 func (call assistantCall) readInSandbox(args assistantArgs) (any, error) {

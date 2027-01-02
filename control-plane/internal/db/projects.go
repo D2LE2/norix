@@ -117,7 +117,7 @@ func DeleteProject(ctx context.Context, pool *pgxpool.Pool, organizationID, proj
 		       (SELECT count(*) FROM scheduled_jobs WHERE project_id = $1::uuid),
 		       (SELECT count(*) FROM sandboxes WHERE project_id = $1::uuid AND state NOT IN ('expired', 'deleted') AND prepared_for IS NULL),
 		       (SELECT count(*) FROM sandbox_volumes WHERE project_id = $1::uuid),
-		       (SELECT count(*) FROM sandbox_snapshots WHERE project_id = $1::uuid AND NOT internal AND NOT for_template)
+		       (SELECT count(*) FROM sandbox_snapshots WHERE project_id = $1::uuid AND NOT internal AND NOT for_template AND NOT checkpoint)
 		         + (SELECT count(DISTINCT name) FROM sandbox_templates WHERE project_id = $1::uuid)`, projectID,
 	).Scan(&apps, &stacks, &databases, &jobs, &sandboxes, &volumes, &copies); err != nil {
 		return fmt.Errorf("count project resources: %w", err)

@@ -205,6 +205,18 @@ const (
 	SandboxServicePauseSandboxProcedure = "/v1.SandboxService/PauseSandbox"
 	// SandboxServiceForkSandboxProcedure is the procedure name of the SandboxService's ForkSandbox RPC.
 	SandboxServiceForkSandboxProcedure = "/v1.SandboxService/ForkSandbox"
+	// SandboxServiceCreateSandboxCheckpointProcedure is the procedure name of the SandboxService's
+	// CreateSandboxCheckpoint RPC.
+	SandboxServiceCreateSandboxCheckpointProcedure = "/v1.SandboxService/CreateSandboxCheckpoint"
+	// SandboxServiceListSandboxCheckpointsProcedure is the procedure name of the SandboxService's
+	// ListSandboxCheckpoints RPC.
+	SandboxServiceListSandboxCheckpointsProcedure = "/v1.SandboxService/ListSandboxCheckpoints"
+	// SandboxServiceRestoreSandboxCheckpointProcedure is the procedure name of the SandboxService's
+	// RestoreSandboxCheckpoint RPC.
+	SandboxServiceRestoreSandboxCheckpointProcedure = "/v1.SandboxService/RestoreSandboxCheckpoint"
+	// SandboxServiceDeleteSandboxCheckpointProcedure is the procedure name of the SandboxService's
+	// DeleteSandboxCheckpoint RPC.
+	SandboxServiceDeleteSandboxCheckpointProcedure = "/v1.SandboxService/DeleteSandboxCheckpoint"
 )
 
 var (
@@ -642,6 +654,34 @@ var (
 			Procedure:  SandboxServiceForkSandboxProcedure,
 		}
 	})
+	sandboxServiceCreateSandboxCheckpointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("CreateSandboxCheckpoint"),
+			Procedure:  SandboxServiceCreateSandboxCheckpointProcedure,
+		}
+	})
+	sandboxServiceListSandboxCheckpointsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxCheckpoints"),
+			Procedure:  SandboxServiceListSandboxCheckpointsProcedure,
+		}
+	})
+	sandboxServiceRestoreSandboxCheckpointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("RestoreSandboxCheckpoint"),
+			Procedure:  SandboxServiceRestoreSandboxCheckpointProcedure,
+		}
+	})
+	sandboxServiceDeleteSandboxCheckpointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("DeleteSandboxCheckpoint"),
+			Procedure:  SandboxServiceDeleteSandboxCheckpointProcedure,
+		}
+	})
 )
 
 // SandboxServiceClient is a client for the v1.SandboxService service.
@@ -708,6 +748,10 @@ type SandboxServiceClient interface {
 	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
+	CreateSandboxCheckpoint(context.Context, *v1.CreateSandboxCheckpointRequest) (*v1.CreateSandboxCheckpointResponse, error)
+	ListSandboxCheckpoints(context.Context, *v1.ListSandboxCheckpointsRequest) (*v1.ListSandboxCheckpointsResponse, error)
+	RestoreSandboxCheckpoint(context.Context, *v1.RestoreSandboxCheckpointRequest) (*v1.RestoreSandboxCheckpointResponse, error)
+	DeleteSandboxCheckpoint(context.Context, *v1.DeleteSandboxCheckpointRequest) (*v1.DeleteSandboxCheckpointResponse, error)
 }
 
 // NewSandboxServiceClient constructs a client for the v1.SandboxService service. Multiple service
@@ -843,6 +887,10 @@ type SandboxServiceHandler interface {
 	GetSandboxMetrics(context.Context, *v1.GetSandboxMetricsRequest) (*v1.GetSandboxMetricsResponse, error)
 	PauseSandbox(context.Context, *v1.PauseSandboxRequest) (*v1.PauseSandboxResponse, error)
 	ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error)
+	CreateSandboxCheckpoint(context.Context, *v1.CreateSandboxCheckpointRequest) (*v1.CreateSandboxCheckpointResponse, error)
+	ListSandboxCheckpoints(context.Context, *v1.ListSandboxCheckpointsRequest) (*v1.ListSandboxCheckpointsResponse, error)
+	RestoreSandboxCheckpoint(context.Context, *v1.RestoreSandboxCheckpointRequest) (*v1.RestoreSandboxCheckpointResponse, error)
+	DeleteSandboxCheckpoint(context.Context, *v1.DeleteSandboxCheckpointRequest) (*v1.DeleteSandboxCheckpointResponse, error)
 }
 
 // RegisterSandboxServiceHandler registers svc as the v1.SandboxService implementation on server.
@@ -911,6 +959,10 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceGetSandboxMetricsSpec(), Handler: adapter.getSandboxMetrics},
 		connect.Method{Spec: sandboxServicePauseSandboxSpec(), Handler: adapter.pauseSandbox},
 		connect.Method{Spec: sandboxServiceForkSandboxSpec(), Handler: adapter.forkSandbox},
+		connect.Method{Spec: sandboxServiceCreateSandboxCheckpointSpec(), Handler: adapter.createSandboxCheckpoint},
+		connect.Method{Spec: sandboxServiceListSandboxCheckpointsSpec(), Handler: adapter.listSandboxCheckpoints},
+		connect.Method{Spec: sandboxServiceRestoreSandboxCheckpointSpec(), Handler: adapter.restoreSandboxCheckpoint},
+		connect.Method{Spec: sandboxServiceDeleteSandboxCheckpointSpec(), Handler: adapter.deleteSandboxCheckpoint},
 	)
 }
 
@@ -1211,6 +1263,22 @@ func (UnimplementedSandboxServiceHandler) PauseSandbox(context.Context, *v1.Paus
 
 func (UnimplementedSandboxServiceHandler) ForkSandbox(context.Context, *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ForkSandbox is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) CreateSandboxCheckpoint(context.Context, *v1.CreateSandboxCheckpointRequest) (*v1.CreateSandboxCheckpointResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.CreateSandboxCheckpoint is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxCheckpoints(context.Context, *v1.ListSandboxCheckpointsRequest) (*v1.ListSandboxCheckpointsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxCheckpoints is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) RestoreSandboxCheckpoint(context.Context, *v1.RestoreSandboxCheckpointRequest) (*v1.RestoreSandboxCheckpointResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.RestoreSandboxCheckpoint is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) DeleteSandboxCheckpoint(context.Context, *v1.DeleteSandboxCheckpointRequest) (*v1.DeleteSandboxCheckpointResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.DeleteSandboxCheckpoint is not implemented")
 }
 
 type sandboxServiceClient struct {
@@ -1708,6 +1776,38 @@ func (c *sandboxServiceClient) PauseSandbox(ctx context.Context, req *v1.PauseSa
 func (c *sandboxServiceClient) ForkSandbox(ctx context.Context, req *v1.ForkSandboxRequest) (*v1.ForkSandboxResponse, error) {
 	var res v1.ForkSandboxResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceForkSandboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) CreateSandboxCheckpoint(ctx context.Context, req *v1.CreateSandboxCheckpointRequest) (*v1.CreateSandboxCheckpointResponse, error) {
+	var res v1.CreateSandboxCheckpointResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceCreateSandboxCheckpointSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxCheckpoints(ctx context.Context, req *v1.ListSandboxCheckpointsRequest) (*v1.ListSandboxCheckpointsResponse, error) {
+	var res v1.ListSandboxCheckpointsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxCheckpointsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) RestoreSandboxCheckpoint(ctx context.Context, req *v1.RestoreSandboxCheckpointRequest) (*v1.RestoreSandboxCheckpointResponse, error) {
+	var res v1.RestoreSandboxCheckpointResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceRestoreSandboxCheckpointSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxCheckpoint(ctx context.Context, req *v1.DeleteSandboxCheckpointRequest) (*v1.DeleteSandboxCheckpointResponse, error) {
+	var res v1.DeleteSandboxCheckpointResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceDeleteSandboxCheckpointSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2441,6 +2541,54 @@ func (h sandboxServiceHandler) forkSandbox(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.ForkSandbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) createSandboxCheckpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateSandboxCheckpointRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateSandboxCheckpoint(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxCheckpoints(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxCheckpointsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxCheckpoints(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) restoreSandboxCheckpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreSandboxCheckpointRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreSandboxCheckpoint(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) deleteSandboxCheckpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteSandboxCheckpointRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteSandboxCheckpoint(ctx, &req)
 	if err != nil {
 		return err
 	}
