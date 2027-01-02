@@ -9,6 +9,31 @@ set -euo pipefail
 
 PG_PORT="${PG_PORT:-15443}" CP_PORT="${CP_PORT:-18343}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# Some CI machines have a program of their own on port 443 (#830). Then all of it runs in a container of the same
+# Linux, with its own Docker and its own network.
+if [[ "${CI:-}" == true && -z "${NORIX_SMOKE_INSIDE:-}" ]] && ss -Hlnt | grep -qE ':(80|443) '; then
+  echo "[idle] ports 80 or 443 are in use here: running in a container"
+  MACHINE="norix-idle-machine-$$"
+  trap 'docker rm -fv "$MACHINE" >/dev/null 2>&1 || true' EXIT
+  docker run -d --privileged --name "$MACHINE" -v "$ROOT:$ROOT:ro" -v /var/lib/docker "ubuntu:$(. /etc/os-release && echo "$VERSION_ID")" sleep infinity >/dev/null
+  # Docker shares out the memory between its containers only when no program stays in the first group.
+  docker exec -i "$MACHINE" bash -euo pipefail <<'IN'
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -qq --no-install-recommends ca-certificates curl docker.io iproute2 jq openssl procps python3 >/dev/null
+if [[ -f /sys/fs/cgroup/cgroup.controllers ]]; then
+  mkdir -p /sys/fs/cgroup/init
+  xargs -rn1 </sys/fs/cgroup/cgroup.procs >/sys/fs/cgroup/init/cgroup.procs 2>/dev/null || true
+  sed 's/ / +/g; s/^/+/' /sys/fs/cgroup/cgroup.controllers >/sys/fs/cgroup/cgroup.subtree_control
+fi
+dockerd >/var/log/dockerd.log 2>&1 &
+for _ in $(seq 60); do docker info >/dev/null 2>&1 && exit; sleep 1; done
+tail -20 /var/log/dockerd.log; exit 1
+IN
+  docker exec -e CI=true -e NORIX_SMOKE_INSIDE=1 -e NORIX_CP_BIN -e NORIX_AGENT_BIN -e NORIX_CLI_BIN "$MACHINE" bash "$ROOT/test/smoke/idle-apps.sh"
+  exit
+fi
 export NORIX_CP_URL="http://127.0.0.1:${CP_PORT}"
 # shellcheck source=../lib/rpc.sh
 source "$ROOT/test/lib/rpc.sh"
