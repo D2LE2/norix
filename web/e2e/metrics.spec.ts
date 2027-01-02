@@ -20,7 +20,7 @@ test.describe('Metrics (#308)', () => {
 
   test('each node shows its last hour, and the arrow keys show each minute', async ({ page }) => {
     await open(page, { nodes: [node, { ...node, id: 'n2', name: 'old', status: 'offline', points: [] }], failures: [failure, { ...failure, id: 2, kind: 'node.down', resource_type: 'node', name: '' }] })
-    const cpu = page.getByRole('img', { name: /Processor in the last hour. Now: 23 %. Highest: 81 %/ })
+    const cpu = page.getByRole('img', { name: /Processor\. The last hour\. Now: 23 %\. Highest 81 %/ })
     await expect(cpu).toBeVisible()
     await expect(page.getByText('2.5 GB of 4.0 GB')).toBeVisible()
     await cpu.focus()

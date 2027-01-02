@@ -40,6 +40,7 @@ mod sandbox_watch;
 mod shell;
 mod ssh_key;
 mod update;
+mod usage;
 mod vm;
 mod vm_copies;
 mod volume_ops;
@@ -243,6 +244,8 @@ async fn main() -> Result<()> {
     if let Some(runtime) = runtime.as_ref().filter(|rt| rt.bin() == "docker") {
         idle::start(runtime, &config.workdir).await;
         caps.idle_apps = true;
+        usage::start(caps.memory_total_mb);
+        caps.app_usage = true;
     }
     let compose_stacks = runtime
         .as_ref()

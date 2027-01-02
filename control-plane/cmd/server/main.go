@@ -92,6 +92,8 @@ func newHandler(authService api.AuthService) http.Handler {
 		mux.HandleFunc("POST /api/invitations/open", api.OpenInvitationHandler(systemPool))
 		mux.HandleFunc("POST /api/invitations/accept", api.AcceptInvitationHandler(systemPool))
 		mux.HandleFunc("GET /api/tasks", api.TasksHandler(appPool, systemPool))
+		mux.HandleFunc("GET /api/apps/{id}/usage", api.UsageHandler(appPool, systemPool, norixdb.GetAppUsage))
+		mux.HandleFunc("GET /api/databases/{id}/usage", api.UsageHandler(appPool, systemPool, norixdb.GetDatabaseUsage))
 		mux.HandleFunc("GET /api/metrics", api.MetricsPageHandler(appPool, systemPool))
 		mux.HandleFunc("GET /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))
 		mux.HandleFunc("POST /api/ops/backups", api.OpsBackupsHandler(appPool, systemPool))

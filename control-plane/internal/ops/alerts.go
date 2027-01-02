@@ -51,6 +51,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) {
 		logger.Info("deleted old events of the audit log", "count", deleted)
 	}
 	_ = db.RetainMetricSamples(ctx, pool, db.MetricRetention)
+	_ = db.RetainUsageSamples(ctx, pool, db.MetricRetention)
 
 	orgs, err := db.ListOrganizationIDs(ctx, pool)
 	if err != nil {

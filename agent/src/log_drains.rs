@@ -26,6 +26,7 @@ use crate::client::{
 use crate::fsutil::{private_dir, write_private};
 use crate::log_drain_send::{send, Failure, Target};
 use crate::sandbox_output::{self, Written};
+use crate::usage;
 
 const EVERY: Duration = Duration::from_secs(5);
 const PLAN_EVERY: Duration = Duration::from_secs(60);
@@ -571,13 +572,18 @@ impl Exporter {
                 if takers.is_empty() {
                     continue;
                 }
-                match usage(&self.socket, &container.id).await {
-                    Ok(content) => {
+                match usage::read(&self.socket, &container.id).await {
+                    Ok(reading) => {
                         let record = Record {
                             time: now(),
                             app,
                             instance: container.instance.clone(),
-                            content,
+                            content: Content::Usage {
+                                cpu_nanos: reading.cpu_nanos,
+                                memory_bytes: reading.memory_bytes,
+                                received_bytes: reading.received_bytes,
+                                sent_bytes: reading.sent_bytes,
+                            },
                         };
                         let records = [record];
                         takers.iter().for_each(|spool| spool.push(&records));
@@ -761,29 +767,6 @@ fn parse_time(text: &str) -> Option<u64> {
     let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
     let seconds = u64::try_from(days).ok()? * 86_400 + hour * 3600 + minute * 60 + second;
     seconds.checked_mul(1_000_000_000)?.checked_add(nanos)
-}
-
-async fn usage(socket: &Client, id: &str) -> Result<Content> {
-    let path = format!("/containers/{id}/stats?stream=false&one-shot=true");
-    let stats: Value = serde_json::from_slice(&docker(socket, &path, 1 << 20).await?)?;
-    Ok(parse_usage(&stats))
-}
-
-fn parse_usage(stats: &Value) -> Content {
-    let number = |value: &Value| value.as_u64().unwrap_or_default();
-    let memory = &stats["memory_stats"];
-    let network = |field: &str| {
-        let list = stats["networks"].as_object().into_iter().flatten();
-        list.map(|(_, card)| number(&card[field])).sum()
-    };
-    Content::Usage {
-        cpu_nanos: number(&stats["cpu_stats"]["cpu_usage"]["total_usage"]),
-        // As `docker stats`: the files that the system can forget do not count.
-        memory_bytes: number(&memory["usage"])
-            .saturating_sub(number(&memory["stats"]["inactive_file"])),
-        received_bytes: network("rx_bytes"),
-        sent_bytes: network("tx_bytes"),
-    }
 }
 
 #[cfg(test)]

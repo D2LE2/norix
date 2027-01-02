@@ -50,6 +50,20 @@ Los valores se guardan cifrados. Para la API, `********` significa «sin cambios
 - **Importar .env** añade las claves de un fichero al editor. Después, guarda.
 - **Mostrar los valores** (solo owner o admin) muestra los valores reales en el editor y lo anota en la auditoría como `workload.env_revealed`. Pide confirmación.
 
+### Lo que gasta
+
+El resumen de una app y de una base de datos tiene **Consumo**: el procesador, como parte de su servidor, y la memoria, durante la última hora. Pon el puntero sobre un gráfico, o usa las flechas del teclado, para ver cada minuto. Los mismos números están en una tabla.
+
+- Con varias réplicas se ve la que más gasta.
+- La memoria es la de `docker stats`: no cuentan los archivos que el sistema puede soltar.
+- Un minuto sin datos es un hueco en la línea, y no un cero. Una app parada o dormida no tiene gráfico.
+- Con el 90 % de su memoria o más, la página dice **Le queda poca memoria**. Un propietario o un administrador puede pulsar **Subir la memoria**: la app se despliega con el límite nuevo. La ventana dice cuánta memoria del servidor queda sin reservar.
+- Una app sin límite, como las bases de datos que gestiona Norix, se compara con la memoria de su servidor y no tiene aviso.
+
+Los datos llegan un minuto después de que la app arranque, más o menos, y se guardan dos horas. Si la página dice que un servidor todavía no los envía, [actualiza su agente](nodes-agents.md#actualizar-los-agents). Los servicios de un archivo Compose no se miden.
+
+Desde un programa, con un token: `GET /api/apps/<id>/usage` y `GET /api/databases/<id>/usage`. La memoria va en bytes.
+
 ## Consejos
 
 - Haz cambios pequeños en las variables, y no guardes secretos en Git.

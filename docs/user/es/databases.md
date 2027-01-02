@@ -27,6 +27,10 @@ La app tiene que estar en el **mismo [entorno](./environments-variables.md#entor
 - Si la app está en otro servidor, usa la dirección del servidor de la base de datos y su puerto, y define `NORIX_MANAGED_DB_BIND` (mira [Acceso por red](#acceso-por-red)).
 - Para conectarte desde el propio servidor, usa `127.0.0.1` y el puerto que aparece en **Ajustes**.
 
+## Lo que gasta
+
+Su resumen enseña el procesador y la memoria de la última hora, [como el de una app](projects-workloads.md#lo-que-gasta). Una base de datos no tiene un límite de memoria propio: se compara con la memoria de su servidor.
+
 ## Acceso por red
 
 Desde fuera de su entorno, una base de datos nueva solo acepta conexiones de la misma máquina (`127.0.0.1`), en el puerto que aparece en **Ajustes**. Docker publica los puertos saltándose `ufw`, así que una base de datos abierta sería accesible desde internet.
