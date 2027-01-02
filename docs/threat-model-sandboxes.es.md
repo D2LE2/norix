@@ -38,6 +38,17 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 | Leer secretos | Cifrados en la base de datos, nunca en una respuesta, la imagen, la descripción ni el registro | `sandbox_nodes.go` | `TestLiveSandboxSecrets` |
 | Ver o usar el sandbox de otra organización | La misma comprobación que el resto de la API, y seguridad por filas. La respuesta es la misma que para uno que no existe | `sandbox.go` | `TestAnotherOrganizationLearnsNothing` |
 | Quedarse después del final | El agent lo para a su hora, también sin el panel, y quita lo que no está en la lista del panel | `sandbox.rs` | `test/smoke/sandboxes.sh` |
+| Leer la clave de un modelo, o gastar sin fin | El nodo pone la clave y cuenta lo que dice el proveedor. Un presupuesto acabado rechaza la siguiente petición, y lo que nadie pudo contar nunca es un cero | `sandbox_models.rs`, `db/sandbox_models.go` | `TestLiveSandboxModel`, `TestSandboxModels` (#486) |
+| Contestar su propia pregunta | Solo una persona con su sesión dice que sí a un comando, y un token de acceso no puede quitar una regla. Sin respuesta es un no | `db/sandbox_holds.go`, `sandbox_policies.go` | `TestLiveSandboxHolds`, `TestSandboxHolds` (#490) |
+| Dejar un secreto en una grabación o una traza | El nodo quita los que conoce antes de que salga nada, y una traza no lleva argumentos, preguntas ni respuestas | `sandbox_recording.rs`, `sandbox_spans.rs` | `TestLiveSandboxRecordings`, `TestLiveSandboxTraces` (#489) |
+| Entrar en la sesión de otros | Solo pasan las direcciones de la misma sesión, en nftables y en el puente de las micro-VM, y sus nombres son solo para ellos | `sandbox_net.rs` | `TestLiveSandboxSessions` (#488) |
+| Ejecutar algo en el panel con un repositorio | Lo que viene de un sandbox es texto o archivos: no se sigue ningún enlace, nada llega a `.git`, y git no ejecuta ningún hook. Las claves nunca entran | `gitrepo/publish.go` | `TestNothingGoesThroughALink`, `TestLiveSandboxGit` (#492) |
+| Arrancar trabajo en el servidor del repositorio | Los archivos que arrancan algo solos, como los de CI, se rechazan hasta que una persona los acepta | `gitrepo/publish.go` | `TestStartsWork` (#492) |
+| Usar un webhook de otro, o enviar el mismo otra vez | Su propio secreto, que no está en la dirección, y la misma respuesta para una firma mala y para uno que no existe. Una entrega se ejecuta una vez | `sandbox_triggers.go` | `TestSignedDelivery`, `TestSandboxTriggerHook` (#495) |
+| Meter una orden en los datos de un webhook | Lo que llega está en la entrada estándar y en variables, y nunca en la orden | `db/sandbox_triggers.go` | `TestSandboxTriggerHook` (#495) |
+| Una cola que quiere parar el panel | Cada tamaño tiene un límite, y su dirección no puede ser la del panel ni la de una nube | `natsstream` | `TestBadServers` (#495) |
+| Ocupar todo el servidor con muchos sandboxes | Un lote deja libre un cuarto de cada nodo, y una organización tiene un límite para todos | `db/sandbox_batches.go`, `sandbox_nodes.go` | `TestSandboxBatches`, `TestSpareSandbox` (#494) |
+| Usar el navegador, el escritorio o el servidor MCP de otro sandbox | Un token solo para ese, solo en una cabecera. Una página web no puede pedir nada, y ninguna respuesta es una página | `sandbox_kits.go` | `TestLiveSandboxKits` (#439, #440, #493) |
 
 `test/smoke/sandboxes.sh` ejecuta las pruebas reales tres veces en CI: en contenedores, en gVisor y en micro-VM. Un fallo impide unir los cambios y, por tanto, publicar.
 
@@ -52,6 +63,8 @@ Confiamos en: los administradores de la organización, que ya pueden ejecutar lo
 - **Lo que se permitió.** Un sandbox puede enviar cualquier cosa a una dirección que abriste, y una CDN tiene muchos sitios en una dirección. La clave de una API no tiene que estar dentro: puede ponerla el nodo (#435). Lo que hay dentro sigue pudiendo usarla, para los métodos y rutas que permitiste.
 - **El modelo de un sandbox (#486).** Quien está dentro puede gastar su presupuesto, y no puede leer su clave: la clave está en la memoria del nodo solo mientras se contesta una petición. Solo pasan las peticiones cuyo uso se puede contar. Lo que se usó lo dice el nodo, así que quien controla un nodo puede mentir sobre sus propios sandboxes, y tiene las claves de los modelos que usan.
 - **Un comando que espera a una persona (#490).** La regla mira el texto que llega por la API, así que un programa de dentro puede hacer lo mismo sin preguntar. Una dirección y una clave sí esperan siempre: están fuera, en el nodo.
+- **Chromium sin sus propios muros (#439).** Un sandbox no le deja hacerlos, así que un agujero del navegador solo tiene delante el muro del sandbox. Lo que dice una página también puede intentar dar órdenes a un asistente.
+- **Una organización puede buscar colas en la red privada del panel (#495).** Un disparador puede leer una que esté ahí, que es lo que casi todos necesitan, y su error no dice qué encontró. El tiempo de la respuesta sí puede.
 - **El agent es root en su nodo** y habla con Docker. Quien controla el panel controla los nodos ([ADR-004](./adr/ADR-004-agent-auth.md)).
 - **Todavía no lo ha revisado nadie de fuera** (#476).
 

@@ -10,7 +10,7 @@ Companion ADRs: [ADR-010](./ADR-010-sandbox-isolation-tiers.md) (isolation) · [
 
 ## Update of 2026-12-31: all of v1.3.0 and v1.4.0 is in v1.0.0
 
-The owner decided it: micro-VMs, snapshots, templates, pause, fork, scheduling, metering and the egress proxy are part of **v1.0.0**. Read `v1.0.0` where this page, ADR-010 and ADR-011 say v1.3.0 or v1.4.0. v1.5.0, v1.6.0 and Later do not change. What was only tried in CI, and not on real servers, is at most Beta.
+The owner decided it: micro-VMs, snapshots, templates, pause, fork, scheduling, metering and the egress proxy are part of **v1.0.0**. On 2027-01-02 what was v1.5.0 (agents) joined it too, without the GPU. Read `v1.0.0` where this page, ADR-010 and ADR-011 say v1.3.0 or v1.4.0. v1.5.0, v1.6.0 and Later do not change. What was only tried in CI, and not on real servers, is at most Beta.
 
 ## Update of 2026-12-30: the gVisor part ships in v1.0.0
 
