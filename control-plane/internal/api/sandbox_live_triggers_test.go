@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,8 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
+	"github.com/D2LE2/norix/control-plane/internal/natsstream"
 )
 
 // From a delivery to its result (#495): a signed webhook, and a stream of a real NATS.
@@ -95,18 +95,19 @@ func TestLiveSandboxTriggers(t *testing.T) {
 		if queueAddress == "" {
 			s.Fatal("NORIX_SMOKE_NATS is missing: run test/smoke/sandboxes.sh")
 		}
-		connection, err := nats.Connect(queueAddress, nats.Token(queueKey))
+		connection, err := natsstream.Connect(s.Context(), queueAddress, natsstream.Options{Key: queueKey, Dial: new(net.Dialer).DialContext})
 		s.must(err)
 		defer connection.Close()
-		js, err := jetstream.New(connection)
-		s.must(err)
 		stream := "WORK-" + s.tier
-		_, err = js.CreateStream(s.Context(), jetstream.StreamConfig{Name: stream, Subjects: []string{stream + ".>"}})
-		s.must(err)
-		defer func() { _ = js.DeleteStream(t.Context(), stream) }()
+		api := func(method string, in, out any) {
+			s.Helper()
+			s.must(connection.API(method, in, out))
+		}
+		api("STREAM.CREATE."+stream, object{"name": stream, "subjects": []string{stream + ".>"}, "retention": "limits", "storage": "memory", "num_replicas": 1}, nil)
+		defer func() { _ = connection.API("STREAM.DELETE."+stream, nil, nil) }()
 		publish := func(text string) {
 			s.Helper()
-			_, err := js.Publish(s.Context(), stream+".new", []byte(text))
+			_, err := connection.Request(stream+".new", []byte(text))
 			s.must(err)
 		}
 		publish(`{"n":"before"}`) // Nobody asked for this one.
@@ -120,10 +121,12 @@ func TestLiveSandboxTriggers(t *testing.T) {
 		if !got["1\n"] || !got["2\n"] {
 			s.Errorf("the messages: %v", got)
 		}
-		consumer, err := js.Consumer(s.Context(), stream, "norix-"+id)
-		s.must(err)
-		if info, err := consumer.Info(s.Context()); err != nil || info.NumPending != 0 || info.NumAckPending != 0 {
-			s.Errorf("messages without an answer: %+v %v", info, err)
+		var info struct {
+			NumPending    int `json:"num_pending"`
+			NumAckPending int `json:"num_ack_pending"`
+		}
+		if api("CONSUMER.INFO."+stream+".norix-"+id, nil, &info); info.NumPending != 0 || info.NumAckPending != 0 {
+			s.Errorf("messages without an answer: %+v", info)
 		}
 		s.do("PauseSandboxTrigger", object{"id": id, "paused": true})
 		_, problem := s.call("CreateSandboxTrigger", object{"id": "", "name": "x", "command": []string{"true"}, "nats": object{"address": queueAddress, "stream": "S"}, "webhook": object{}, "sandbox": object{"projectId": os.Getenv("NORIX_SANDBOX_PROJECT")}})
