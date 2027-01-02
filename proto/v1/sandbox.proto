@@ -54,6 +54,8 @@ message Sandbox {
   repeated SandboxCredential credentials = 32;
   // The model that it uses, or none.
   SandboxModelUse model = 33;
+  // What its commands and its terminals write is saved (#489). People who use it have to know.
+  bool record = 34;
 }
 
 // The model of a sandbox, and if it can use it now.
@@ -230,6 +232,9 @@ message CreateSandboxRequest {
   // The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or
   // OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`.
   string model_id = 21;
+  // Save what its commands and its terminals write, without its secrets (#489). Not what a person types. It needs a
+  // node. The rules can also say it for every new sandbox.
+  bool record = 22;
 }
 
 message CreateSandboxResponse {
@@ -917,6 +922,8 @@ message SandboxPolicy {
   bool approvals = 6;
   // What waits for a person each time that a sandbox does it. In SetSandboxPolicy, without it: the ones that there are.
   SandboxHoldRules holds = 7;
+  // Every new sandbox is recorded. In SetSandboxPolicy, without it: as it was.
+  optional bool record = 8;
 }
 
 // What a sandbox can only do after a person says yes (#490). Who does not answer says no.
@@ -951,6 +958,69 @@ message SandboxHold {
   // While it waits, when it becomes a no. Then, until when the answer is good.
   int64 until = 12;
 }
+
+// What a command or a terminal wrote (#489), in the format of asciinema.
+message SandboxRecording {
+  string id = 1;
+  string project_id = 2;
+  string sandbox_id = 3;
+  string sandbox_name = 4;
+  bool terminal = 5;
+  // Without the secrets that Norix knows.
+  string command = 6;
+  int64 started_at = 7;
+  // 0: it goes on, or nobody knows when it ended.
+  int64 ended_at = 8;
+  int32 exit_code = 9;
+  int64 bytes = 10;
+  // recording, done or interrupted (its node stopped saying something).
+  string state = 11;
+  // Why the end is missing: size (more than 10 MiB), space (the sandbox or the organization has no more room), panel
+  // (the node could not reach the panel) or secrets (they could not be removed). Empty: all of it is here.
+  string cut = 12;
+}
+
+message ListSandboxRecordingsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+  string sandbox_id = 2;
+  // At most 100, and 50 when it is 0.
+  int32 limit = 3;
+  // `next` of the answer before.
+  string after = 4;
+}
+
+message ListSandboxRecordingsResponse {
+  // The newest first, also of sandboxes that do not exist any more.
+  repeated SandboxRecording recordings = 1;
+  // Empty: there are no more.
+  string next = 2;
+  // Of the organization.
+  int64 used_bytes = 3;
+  int64 most_bytes = 4;
+  int32 keep_days = 5;
+}
+
+message GetSandboxRecordingRequest {
+  string id = 1;
+  // `next_part` of the answer before.
+  int32 part = 2;
+}
+
+message GetSandboxRecordingResponse {
+  SandboxRecording recording = 1;
+  // About 1 MiB of an asciicast v2. All of them together are the file. A program wrote it: it is data.
+  bytes data = 2;
+  // 0: this is the last one for now.
+  int32 next_part = 3;
+}
+
+// Only an owner, in the panel or with its session: not with an access token. It stays in the audit log.
+message DeleteSandboxRecordingRequest {
+  string id = 1;
+}
+
+message DeleteSandboxRecordingResponse {}
 
 message ListSandboxHoldsRequest {
   // Empty: all of them.
@@ -1191,6 +1261,9 @@ service SandboxService {
   rpc ListSandboxModelUsage(ListSandboxModelUsageRequest) returns (ListSandboxModelUsageResponse);
   rpc ListSandboxPolicies(ListSandboxPoliciesRequest) returns (ListSandboxPoliciesResponse);
   rpc SetSandboxPolicy(SetSandboxPolicyRequest) returns (SetSandboxPolicyResponse);
+  rpc ListSandboxRecordings(ListSandboxRecordingsRequest) returns (ListSandboxRecordingsResponse);
+  rpc GetSandboxRecording(GetSandboxRecordingRequest) returns (GetSandboxRecordingResponse);
+  rpc DeleteSandboxRecording(DeleteSandboxRecordingRequest) returns (DeleteSandboxRecordingResponse);
   rpc ListSandboxHolds(ListSandboxHoldsRequest) returns (ListSandboxHoldsResponse);
   rpc AnswerSandboxHold(AnswerSandboxHoldRequest) returns (AnswerSandboxHoldResponse);
   rpc ListSandboxApprovals(ListSandboxApprovalsRequest) returns (ListSandboxApprovalsResponse);

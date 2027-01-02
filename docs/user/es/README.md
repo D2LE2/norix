@@ -23,6 +23,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3f. [Modelos para los sandboxes](./sandbox-models.md) — sin su clave, con presupuestos (Beta)
 3g. [Preguntar antes a una persona](./sandbox-approvals.md) — lo que un sandbox solo hace después de un sí (Beta)
 3h. [Las trazas de un asistente](./agent-tracing.md) — qué hizo en su sandbox, en tu OpenTelemetry (Beta)
+3i. [Grabaciones de un sandbox](./sandbox-recordings.md) — vuelve a ver lo que mostraron sus comandos (Beta)
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)

@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{ensure, Context, Result};
@@ -25,6 +25,7 @@ use tracing::{debug, info, warn};
 use crate::client::{AgentClient, NodeState};
 use crate::sandbox::{container_name, end_programs, News, Sandboxes, Wanted, MARK, MICROVM};
 use crate::sandbox_output::Lines;
+use crate::sandbox_recording::Tape;
 use crate::sandbox_spans;
 use crate::sandbox_store;
 use crate::sandbox_terminal::{Terminal, Terminals};
@@ -92,6 +93,8 @@ pub(crate) struct Operation {
     pub(crate) background: bool,
     /// A person runs it: what it writes can go outside of Norix (#481).
     pub(crate) logged: bool,
+    /// What it writes stays in the panel (#489).
+    pub(crate) record: bool,
     pub(crate) signal: i32,
     /// Inside the agent: the mark of a session, and that its program runs already.
     #[serde(skip)]
@@ -210,6 +213,8 @@ pub(crate) struct Sink<'a> {
     to: To<'a>,
     /// And outside of Norix.
     lines: Option<Lines>,
+    /// And to see it again later.
+    tape: OnceLock<Tape>,
 }
 
 enum To<'a> {
@@ -225,6 +230,7 @@ impl<'a> Sink<'a> {
                 operation,
                 &format!("{:x}-{}", std::process::id(), next_mark()),
             ),
+            tape: OnceLock::new(),
         }
     }
 
@@ -232,6 +238,7 @@ impl<'a> Sink<'a> {
         Self {
             to: To::Terminal(terminal),
             lines: Lines::of(operation, &operation.session),
+            tape: OnceLock::new(),
         }
     }
 
@@ -239,12 +246,21 @@ impl<'a> Sink<'a> {
         if let Some(lines) = &self.lines {
             lines.wrote(channel, data);
         }
+        if let Some(tape) = self.tape.get() {
+            tape.wrote(channel, data);
+        }
         match &self.to {
             To::Panel(output) => output.data(channel, data).await,
             To::Terminal(terminal) => {
                 terminal.wrote(data).await;
                 Ok(())
             }
+        }
+    }
+
+    pub(crate) fn resized(&self, rows: u16, columns: u16) {
+        if let Some(tape) = self.tape.get() {
+            tape.resized(rows, columns);
         }
     }
 
@@ -624,7 +640,10 @@ async fn write_input<F: std::future::Future<Output = ()>>(
                 output.took(bytes.len() + COST).await;
             }
             Input::End => drop(program.shutdown().await),
-            Input::Size(rows, columns) => resize(rows, columns).await,
+            Input::Size(rows, columns) => {
+                output.resized(rows, columns);
+                resize(rows, columns).await;
+            }
         }
     }
 }
@@ -654,7 +673,7 @@ pub(crate) async fn exec(
         .then(|| sandbox_spans::command(&operation.sandbox, given.as_deref()))
         .flatten();
     let Some(mut open) = open else {
-        return exec_now(sandboxes, docker, operation, keys, closed, output).await;
+        return exec_taped(sandboxes, docker, operation, keys, closed, output).await;
     };
     // Only its program: a password can be in the rest.
     open.set(
@@ -665,7 +684,7 @@ pub(crate) async fn exec(
     operation
         .env
         .insert("TRACEPARENT".into(), open.traceparent());
-    let done = exec_now(sandboxes, docker, operation, keys, closed, output).await;
+    let done = exec_taped(sandboxes, docker, operation, keys, closed, output).await;
     match &done {
         Ok(outcome) => {
             open.set("process.exit.code", outcome.code);
@@ -676,6 +695,21 @@ pub(crate) async fn exec(
             }
         }
         Err(_) => open.fail("it could not start"),
+    }
+    done
+}
+
+async fn exec_taped(
+    sandboxes: &Sandboxes,
+    docker: &reqwest::Client,
+    operation: Operation,
+    keys: mpsc::UnboundedReceiver<Input>,
+    closed: oneshot::Receiver<()>,
+    output: &Sink<'_>,
+) -> Result<Outcome> {
+    let done = exec_now(sandboxes, docker, operation, keys, closed, output).await;
+    if let (Some(tape), Ok(outcome)) = (output.tape.get(), &done) {
+        tape.ended(outcome.code);
     }
     done
 }
@@ -692,6 +726,9 @@ async fn exec_now(
 ) -> Result<Outcome> {
     let wanted = sandboxes.wanted(&operation.sandbox).await?;
     ensure!(!operation.command.is_empty(), "the command is missing");
+    if let Some(tape) = Tape::start(&operation, &wanted.secrets, &wanted.env) {
+        let _ = output.tape.set(tape);
+    }
     let name = container_name(&operation.sandbox);
     let mark = if operation.id.is_empty() {
         format!("{:x}-{};", std::process::id(), next_mark())

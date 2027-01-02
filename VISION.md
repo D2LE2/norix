@@ -99,6 +99,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Models for the sandboxes | Beta | The sandboxes use a model without having its key, with the tokens counted and budgets in tokens or dollars (#486). In the panel, the CLI and the API. In CI with a provider of test, not with a real one |
 | Ask a person before | Beta | A sandbox waits for a yes before it reaches a new site, uses a key or runs a command of the API (#490). In the CLI and the API; its page comes later |
 | Traces of a sandbox | Beta | What a sandbox did goes as OpenTelemetry traces to a destination of yours: commands, models with their tokens, places and approvals (#489). In the panel, the CLI and the API |
+| Recordings of a sandbox | Beta, off by default | What its commands and its terminals showed, without the secrets that Norix knows (#489). In the CLI and the API; its page comes later |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
 

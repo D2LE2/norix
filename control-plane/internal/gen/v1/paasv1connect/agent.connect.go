@@ -62,6 +62,9 @@ const (
 	// AgentServiceIdentityTokensProcedure is the procedure name of the AgentService's IdentityTokens
 	// RPC.
 	AgentServiceIdentityTokensProcedure = "/v1.AgentService/IdentityTokens"
+	// AgentServiceSaveSandboxRecordingProcedure is the procedure name of the AgentService's
+	// SaveSandboxRecording RPC.
+	AgentServiceSaveSandboxRecordingProcedure = "/v1.AgentService/SaveSandboxRecording"
 	// AgentServiceAskSandboxHoldProcedure is the procedure name of the AgentService's AskSandboxHold
 	// RPC.
 	AgentServiceAskSandboxHoldProcedure = "/v1.AgentService/AskSandboxHold"
@@ -248,6 +251,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("IdentityTokens"),
 			Procedure:  AgentServiceIdentityTokensProcedure,
+		}
+	})
+	agentServiceSaveSandboxRecordingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("SaveSandboxRecording"),
+			Procedure:  AgentServiceSaveSandboxRecordingProcedure,
 		}
 	})
 	agentServiceAskSandboxHoldSpec = sync.OnceValue(func() connect.Spec {
@@ -460,6 +470,7 @@ type AgentServiceClient interface {
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
+	SaveSandboxRecording(context.Context, *v1.SaveSandboxRecordingRequest) (*v1.SaveSandboxRecordingResponse, error)
 	AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error)
 	StartModelCall(context.Context, *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error)
 	EndModelCall(context.Context, *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error)
@@ -553,6 +564,7 @@ type AgentServiceHandler interface {
 	ReportJobRun(context.Context, *v1.ReportJobRunRequest) (*v1.ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *v1.ImagesToKeepRequest) (*v1.ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error)
+	SaveSandboxRecording(context.Context, *v1.SaveSandboxRecordingRequest) (*v1.SaveSandboxRecordingResponse, error)
 	AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error)
 	StartModelCall(context.Context, *v1.StartModelCallRequest) (*v1.StartModelCallResponse, error)
 	EndModelCall(context.Context, *v1.EndModelCallRequest) (*v1.EndModelCallResponse, error)
@@ -604,6 +616,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 		connect.Method{Spec: agentServiceReportJobRunSpec(), Handler: adapter.reportJobRun},
 		connect.Method{Spec: agentServiceImagesToKeepSpec(), Handler: adapter.imagesToKeep},
 		connect.Method{Spec: agentServiceIdentityTokensSpec(), Handler: adapter.identityTokens},
+		connect.Method{Spec: agentServiceSaveSandboxRecordingSpec(), Handler: adapter.saveSandboxRecording},
 		connect.Method{Spec: agentServiceAskSandboxHoldSpec(), Handler: adapter.askSandboxHold},
 		connect.Method{Spec: agentServiceStartModelCallSpec(), Handler: adapter.startModelCall},
 		connect.Method{Spec: agentServiceEndModelCallSpec(), Handler: adapter.endModelCall},
@@ -724,6 +737,10 @@ func (UnimplementedAgentServiceHandler) ImagesToKeep(context.Context, *v1.Images
 
 func (UnimplementedAgentServiceHandler) IdentityTokens(context.Context, *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.IdentityTokens is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) SaveSandboxRecording(context.Context, *v1.SaveSandboxRecordingRequest) (*v1.SaveSandboxRecordingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.AgentService.SaveSandboxRecording is not implemented")
 }
 
 func (UnimplementedAgentServiceHandler) AskSandboxHold(context.Context, *v1.AskSandboxHoldRequest) (*v1.AskSandboxHoldResponse, error) {
@@ -961,6 +978,14 @@ func (c *agentServiceClient) ImagesToKeep(ctx context.Context, req *v1.ImagesToK
 func (c *agentServiceClient) IdentityTokens(ctx context.Context, req *v1.IdentityTokensRequest) (*v1.IdentityTokensResponse, error) {
 	var res v1.IdentityTokensResponse
 	if err := c.client.CallUnary(ctx, agentServiceIdentityTokensSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) SaveSandboxRecording(ctx context.Context, req *v1.SaveSandboxRecordingRequest) (*v1.SaveSandboxRecordingResponse, error) {
+	var res v1.SaveSandboxRecordingResponse
+	if err := c.client.CallUnary(ctx, agentServiceSaveSandboxRecordingSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1370,6 +1395,18 @@ func (h agentServiceHandler) identityTokens(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.IdentityTokens(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) saveSandboxRecording(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveSandboxRecordingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveSandboxRecording(ctx, &req)
 	if err != nil {
 		return err
 	}

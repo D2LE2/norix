@@ -35,6 +35,7 @@ const (
 	AgentService_ReportJobRun_FullMethodName            = "/v1.AgentService/ReportJobRun"
 	AgentService_ImagesToKeep_FullMethodName            = "/v1.AgentService/ImagesToKeep"
 	AgentService_IdentityTokens_FullMethodName          = "/v1.AgentService/IdentityTokens"
+	AgentService_SaveSandboxRecording_FullMethodName    = "/v1.AgentService/SaveSandboxRecording"
 	AgentService_AskSandboxHold_FullMethodName          = "/v1.AgentService/AskSandboxHold"
 	AgentService_StartModelCall_FullMethodName          = "/v1.AgentService/StartModelCall"
 	AgentService_EndModelCall_FullMethodName            = "/v1.AgentService/EndModelCall"
@@ -85,6 +86,7 @@ type AgentServiceClient interface {
 	ReportJobRun(ctx context.Context, in *ReportJobRunRequest, opts ...grpc.CallOption) (*ReportJobRunResponse, error)
 	ImagesToKeep(ctx context.Context, in *ImagesToKeepRequest, opts ...grpc.CallOption) (*ImagesToKeepResponse, error)
 	IdentityTokens(ctx context.Context, in *IdentityTokensRequest, opts ...grpc.CallOption) (*IdentityTokensResponse, error)
+	SaveSandboxRecording(ctx context.Context, in *SaveSandboxRecordingRequest, opts ...grpc.CallOption) (*SaveSandboxRecordingResponse, error)
 	AskSandboxHold(ctx context.Context, in *AskSandboxHoldRequest, opts ...grpc.CallOption) (*AskSandboxHoldResponse, error)
 	StartModelCall(ctx context.Context, in *StartModelCallRequest, opts ...grpc.CallOption) (*StartModelCallResponse, error)
 	EndModelCall(ctx context.Context, in *EndModelCallRequest, opts ...grpc.CallOption) (*EndModelCallResponse, error)
@@ -278,6 +280,16 @@ func (c *agentServiceClient) IdentityTokens(ctx context.Context, in *IdentityTok
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(IdentityTokensResponse)
 	err := c.cc.Invoke(ctx, AgentService_IdentityTokens_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SaveSandboxRecording(ctx context.Context, in *SaveSandboxRecordingRequest, opts ...grpc.CallOption) (*SaveSandboxRecordingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveSandboxRecordingResponse)
+	err := c.cc.Invoke(ctx, AgentService_SaveSandboxRecording_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -578,6 +590,7 @@ type AgentServiceServer interface {
 	ReportJobRun(context.Context, *ReportJobRunRequest) (*ReportJobRunResponse, error)
 	ImagesToKeep(context.Context, *ImagesToKeepRequest) (*ImagesToKeepResponse, error)
 	IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error)
+	SaveSandboxRecording(context.Context, *SaveSandboxRecordingRequest) (*SaveSandboxRecordingResponse, error)
 	AskSandboxHold(context.Context, *AskSandboxHoldRequest) (*AskSandboxHoldResponse, error)
 	StartModelCall(context.Context, *StartModelCallRequest) (*StartModelCallResponse, error)
 	EndModelCall(context.Context, *EndModelCallRequest) (*EndModelCallResponse, error)
@@ -664,6 +677,9 @@ func (UnimplementedAgentServiceServer) ImagesToKeep(context.Context, *ImagesToKe
 }
 func (UnimplementedAgentServiceServer) IdentityTokens(context.Context, *IdentityTokensRequest) (*IdentityTokensResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method IdentityTokens not implemented")
+}
+func (UnimplementedAgentServiceServer) SaveSandboxRecording(context.Context, *SaveSandboxRecordingRequest) (*SaveSandboxRecordingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveSandboxRecording not implemented")
 }
 func (UnimplementedAgentServiceServer) AskSandboxHold(context.Context, *AskSandboxHoldRequest) (*AskSandboxHoldResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AskSandboxHold not implemented")
@@ -1051,6 +1067,24 @@ func _AgentService_IdentityTokens_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).IdentityTokens(ctx, req.(*IdentityTokensRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SaveSandboxRecording_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveSandboxRecordingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SaveSandboxRecording(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SaveSandboxRecording_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SaveSandboxRecording(ctx, req.(*SaveSandboxRecordingRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1600,6 +1634,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "IdentityTokens",
 			Handler:    _AgentService_IdentityTokens_Handler,
+		},
+		{
+			MethodName: "SaveSandboxRecording",
+			Handler:    _AgentService_SaveSandboxRecording_Handler,
 		},
 		{
 			MethodName: "AskSandboxHold",

@@ -49,6 +49,8 @@ export type SandboxOptions = {
   credentials?: Credential[];
   /** One of ListSandboxModels. Its key never enters the sandbox. */
   modelId?: string;
+  /** Save what its commands and its terminals write, without its secrets. */
+  record?: boolean;
   /** What happens after idleTimeoutSeconds: "pause" keeps the programs, and it is only for a micro-VM. */
   idleAction?: "stop" | "pause";
 };

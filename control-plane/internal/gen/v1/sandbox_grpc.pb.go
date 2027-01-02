@@ -28,6 +28,9 @@ const (
 	SandboxService_ListSandboxModelUsage_FullMethodName   = "/v1.SandboxService/ListSandboxModelUsage"
 	SandboxService_ListSandboxPolicies_FullMethodName     = "/v1.SandboxService/ListSandboxPolicies"
 	SandboxService_SetSandboxPolicy_FullMethodName        = "/v1.SandboxService/SetSandboxPolicy"
+	SandboxService_ListSandboxRecordings_FullMethodName   = "/v1.SandboxService/ListSandboxRecordings"
+	SandboxService_GetSandboxRecording_FullMethodName     = "/v1.SandboxService/GetSandboxRecording"
+	SandboxService_DeleteSandboxRecording_FullMethodName  = "/v1.SandboxService/DeleteSandboxRecording"
 	SandboxService_ListSandboxHolds_FullMethodName        = "/v1.SandboxService/ListSandboxHolds"
 	SandboxService_AnswerSandboxHold_FullMethodName       = "/v1.SandboxService/AnswerSandboxHold"
 	SandboxService_ListSandboxApprovals_FullMethodName    = "/v1.SandboxService/ListSandboxApprovals"
@@ -92,6 +95,9 @@ type SandboxServiceClient interface {
 	ListSandboxModelUsage(ctx context.Context, in *ListSandboxModelUsageRequest, opts ...grpc.CallOption) (*ListSandboxModelUsageResponse, error)
 	ListSandboxPolicies(ctx context.Context, in *ListSandboxPoliciesRequest, opts ...grpc.CallOption) (*ListSandboxPoliciesResponse, error)
 	SetSandboxPolicy(ctx context.Context, in *SetSandboxPolicyRequest, opts ...grpc.CallOption) (*SetSandboxPolicyResponse, error)
+	ListSandboxRecordings(ctx context.Context, in *ListSandboxRecordingsRequest, opts ...grpc.CallOption) (*ListSandboxRecordingsResponse, error)
+	GetSandboxRecording(ctx context.Context, in *GetSandboxRecordingRequest, opts ...grpc.CallOption) (*GetSandboxRecordingResponse, error)
+	DeleteSandboxRecording(ctx context.Context, in *DeleteSandboxRecordingRequest, opts ...grpc.CallOption) (*DeleteSandboxRecordingResponse, error)
 	ListSandboxHolds(ctx context.Context, in *ListSandboxHoldsRequest, opts ...grpc.CallOption) (*ListSandboxHoldsResponse, error)
 	AnswerSandboxHold(ctx context.Context, in *AnswerSandboxHoldRequest, opts ...grpc.CallOption) (*AnswerSandboxHoldResponse, error)
 	ListSandboxApprovals(ctx context.Context, in *ListSandboxApprovalsRequest, opts ...grpc.CallOption) (*ListSandboxApprovalsResponse, error)
@@ -235,6 +241,36 @@ func (c *sandboxServiceClient) SetSandboxPolicy(ctx context.Context, in *SetSand
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetSandboxPolicyResponse)
 	err := c.cc.Invoke(ctx, SandboxService_SetSandboxPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxRecordings(ctx context.Context, in *ListSandboxRecordingsRequest, opts ...grpc.CallOption) (*ListSandboxRecordingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSandboxRecordingsResponse)
+	err := c.cc.Invoke(ctx, SandboxService_ListSandboxRecordings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) GetSandboxRecording(ctx context.Context, in *GetSandboxRecordingRequest, opts ...grpc.CallOption) (*GetSandboxRecordingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSandboxRecordingResponse)
+	err := c.cc.Invoke(ctx, SandboxService_GetSandboxRecording_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sandboxServiceClient) DeleteSandboxRecording(ctx context.Context, in *DeleteSandboxRecordingRequest, opts ...grpc.CallOption) (*DeleteSandboxRecordingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSandboxRecordingResponse)
+	err := c.cc.Invoke(ctx, SandboxService_DeleteSandboxRecording_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -762,6 +798,9 @@ type SandboxServiceServer interface {
 	ListSandboxModelUsage(context.Context, *ListSandboxModelUsageRequest) (*ListSandboxModelUsageResponse, error)
 	ListSandboxPolicies(context.Context, *ListSandboxPoliciesRequest) (*ListSandboxPoliciesResponse, error)
 	SetSandboxPolicy(context.Context, *SetSandboxPolicyRequest) (*SetSandboxPolicyResponse, error)
+	ListSandboxRecordings(context.Context, *ListSandboxRecordingsRequest) (*ListSandboxRecordingsResponse, error)
+	GetSandboxRecording(context.Context, *GetSandboxRecordingRequest) (*GetSandboxRecordingResponse, error)
+	DeleteSandboxRecording(context.Context, *DeleteSandboxRecordingRequest) (*DeleteSandboxRecordingResponse, error)
 	ListSandboxHolds(context.Context, *ListSandboxHoldsRequest) (*ListSandboxHoldsResponse, error)
 	AnswerSandboxHold(context.Context, *AnswerSandboxHoldRequest) (*AnswerSandboxHoldResponse, error)
 	ListSandboxApprovals(context.Context, *ListSandboxApprovalsRequest) (*ListSandboxApprovalsResponse, error)
@@ -847,6 +886,15 @@ func (UnimplementedSandboxServiceServer) ListSandboxPolicies(context.Context, *L
 }
 func (UnimplementedSandboxServiceServer) SetSandboxPolicy(context.Context, *SetSandboxPolicyRequest) (*SetSandboxPolicyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetSandboxPolicy not implemented")
+}
+func (UnimplementedSandboxServiceServer) ListSandboxRecordings(context.Context, *ListSandboxRecordingsRequest) (*ListSandboxRecordingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSandboxRecordings not implemented")
+}
+func (UnimplementedSandboxServiceServer) GetSandboxRecording(context.Context, *GetSandboxRecordingRequest) (*GetSandboxRecordingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSandboxRecording not implemented")
+}
+func (UnimplementedSandboxServiceServer) DeleteSandboxRecording(context.Context, *DeleteSandboxRecordingRequest) (*DeleteSandboxRecordingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSandboxRecording not implemented")
 }
 func (UnimplementedSandboxServiceServer) ListSandboxHolds(context.Context, *ListSandboxHoldsRequest) (*ListSandboxHoldsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSandboxHolds not implemented")
@@ -1174,6 +1222,60 @@ func _SandboxService_SetSandboxPolicy_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SandboxServiceServer).SetSandboxPolicy(ctx, req.(*SetSandboxPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_ListSandboxRecordings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSandboxRecordingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).ListSandboxRecordings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_ListSandboxRecordings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).ListSandboxRecordings(ctx, req.(*ListSandboxRecordingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_GetSandboxRecording_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSandboxRecordingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).GetSandboxRecording(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_GetSandboxRecording_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).GetSandboxRecording(ctx, req.(*GetSandboxRecordingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SandboxService_DeleteSandboxRecording_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSandboxRecordingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SandboxServiceServer).DeleteSandboxRecording(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SandboxService_DeleteSandboxRecording_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SandboxServiceServer).DeleteSandboxRecording(ctx, req.(*DeleteSandboxRecordingRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2088,6 +2190,18 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetSandboxPolicy",
 			Handler:    _SandboxService_SetSandboxPolicy_Handler,
+		},
+		{
+			MethodName: "ListSandboxRecordings",
+			Handler:    _SandboxService_ListSandboxRecordings_Handler,
+		},
+		{
+			MethodName: "GetSandboxRecording",
+			Handler:    _SandboxService_GetSandboxRecording_Handler,
+		},
+		{
+			MethodName: "DeleteSandboxRecording",
+			Handler:    _SandboxService_DeleteSandboxRecording_Handler,
 		},
 		{
 			MethodName: "ListSandboxHolds",

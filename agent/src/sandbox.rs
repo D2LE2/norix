@@ -396,7 +396,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.

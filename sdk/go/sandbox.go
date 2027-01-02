@@ -76,6 +76,8 @@ type SandboxOptions struct {
 	IdentityAudience   string              `json:"identityAudience,omitempty"`
 	// ModelID is one of ListSandboxModels. Its key never enters the sandbox.
 	ModelID string `json:"modelId,omitempty"`
+	// Record saves what its commands and its terminals write, without its secrets.
+	Record bool `json:"record,omitempty"`
 }
 
 // SandboxMount is a volume, by its name or its id, in a folder.

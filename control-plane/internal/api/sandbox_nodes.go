@@ -96,10 +96,11 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 			GvisorVersion string   `json:"gvisorVersion"`
 			Missing       string   `json:"missing"`
 		} `json:"tiers"`
-		Network bool `json:"network"`
-		Models  bool `json:"models"`
-		Holds   bool `json:"holds"`
-		Report  struct {
+		Network    bool `json:"network"`
+		Models     bool `json:"models"`
+		Holds      bool `json:"holds"`
+		Recordings bool `json:"recordings"`
+		Report     struct {
 			ID         string `json:"id"`
 			Generation int64  `json:"generation"`
 			State      string `json:"state"`
@@ -113,7 +114,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	var err error
 	switch said.Type {
 	case "hello":
-		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models, said.Holds)
+		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models, said.Holds, said.Recordings)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
 	case "use":
 		var stopped []string
@@ -222,6 +223,7 @@ type sandboxOperation struct {
 	Seen           *uint64           `json:"seen,omitempty"`
 	Background     bool              `json:"background,omitempty"`
 	Logged         bool              `json:"logged,omitempty"` // A command of a person: a log drain can take what it writes (#481).
+	Record         bool              `json:"record,omitempty"` // Save what it writes (#489).
 	Signal         int32             `json:"signal,omitempty"`
 	Snapshot       string            `json:"snapshot,omitempty"`
 	Memory         bool              `json:"memory,omitempty"`
@@ -294,6 +296,7 @@ func withTrace(env map[string]string, given string) map[string]string {
 // openSandbox starts an operation. The sandbox counts as used until Close.
 func openSandbox(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, operation sandboxOperation) (sandboxStream, error) {
 	operation.Sandbox = item.ID
+	operation.Record = item.Record && (operation.Logged || operation.Terminal)
 	if info, ok := connect.CallInfoForServerContext(ctx); ok && operation.Logged {
 		operation.Env = withTrace(operation.Env, info.RequestHeader().Get("traceparent"))
 	}
