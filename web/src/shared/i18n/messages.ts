@@ -15,6 +15,7 @@ import { en as auth } from './modules/auth'
 import type { en as idle } from './modules/idle'
 import type { en as usage } from './modules/usage'
 import type { en as map } from './modules/map'
+import type { en as domainProof } from './modules/domain-proof'
 import type { en as requests } from './modules/requests'
 import type { en as outside } from './modules/outside'
 import type { en as sandboxes } from './modules/sandboxes'
@@ -426,7 +427,7 @@ const en = {
   ...auth,
 } as const
 
-export type MessageKey = keyof typeof en | keyof typeof idle | keyof typeof usage | keyof typeof map | keyof typeof requests | keyof typeof outside | keyof typeof sandboxes
+export type MessageKey = keyof typeof en | keyof typeof idle | keyof typeof usage | keyof typeof map | keyof typeof domainProof | keyof typeof requests | keyof typeof outside | keyof typeof sandboxes
 
 /** English is always there: it is also what a text shows until the other language arrives. */
 export const messages: { en: Partial<Record<MessageKey, string>>; es?: Record<MessageKey, string> } = { en }
@@ -589,9 +590,6 @@ const KNOWN_ERRORS: Array<[RegExp, MessageKey]> = [
   [/^the email is not valid$/, 'error.email'],
   [/invalid verification code/i, 'error.totpCode'],
   [/^hostname is not valid$/, 'error.hostname'],
-  [/^\S+ is of the sandbox "(?<name>.+)": close/, 'error.domainOfSandbox'],
-  [/^\S+ is of a sandbox of another organization$/, 'error.domainOfAnother'],
-  [/^(?<name>\S+) is the address of the panel: an app/, 'error.domainOfPanel'],
   [/^domain line (?<line>\d+)$/, 'error.domainLine'],
   [/^variable line (?<line>\d+)$/, 'error.variableLine'],
   [/^"(?<address>.+)" is not an IP address/, 'error.address'],

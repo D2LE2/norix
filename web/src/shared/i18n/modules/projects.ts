@@ -67,7 +67,6 @@ export const en = {
   'previews.step3Help': 'Your repository needs a Dockerfile. The preview is deleted when the pull request closes.',
   'previews.copyVariables': 'Copy the three lines',
   'previews.copyAddress': 'Copy the address',
-  'projects.missing': 'This project does not exist',
   'compose.service': 'Service',
   'compose.allServices': 'All the services',
   'compose.output': 'output of the deploy',

@@ -6,6 +6,7 @@ import { es as idle } from './modules/es/idle'
 import { es as usage } from './modules/es/usage'
 import { es as requests } from './modules/es/requests'
 import { es as map } from './modules/es/map'
+import { es as domainProof } from './modules/es/domain-proof'
 import { es as jobs } from './modules/es/jobs'
 import { es as overview } from './modules/es/overview'
 import { es as projects } from './modules/es/projects'
@@ -414,6 +415,7 @@ export const es: Record<MessageKey, string> = {
   ...idle,
   ...usage,
   ...map,
+  ...domainProof,
   ...requests,
   ...jobs,
   ...backups,

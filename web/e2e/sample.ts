@@ -76,6 +76,7 @@ const REST: Record<string, unknown> = {
   'compose/s1/usage': { ...usage(432, 0), services: [{ name: 'web', cpu: 9, memory: 372 * MB, memory_limit: 0 }, { name: 'cache', cpu: 1, memory: 60 * MB, memory_limit: 64 * MB }] },
   domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
   'domains/dom1': DOMAIN,
+  'domain-proof': { enabled: false },
   'nodes/n1/resources': { resources: [{ kind: 'app', id: 'a1', project_id: 'p1', name: 'web', status: 'running', replicas: 2, memory_mb: 256, stays: true }] },
   people: {
     me: 'u1', people: [{ id: 'u1', name: 'Ana', email: 'ana@example.com', role: 'owner', sso: false, two_step: true, created_at: ago(9000) }, { id: 'u2', name: 'Luis', email: 'luis.with.a.long.name@example.com', role: 'member', sso: true, two_step: false, created_at: ago(5000) }],

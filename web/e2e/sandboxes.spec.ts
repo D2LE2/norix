@@ -188,7 +188,7 @@ test('internet: applied only when the node did it, and the node that is away say
   await expect(main(page).getByRole('alert')).toHaveText('It is saved, but fra-1 does not answer. It changes when the node comes back.')
 })
 
-test('ports: the token is shown once, and without a domain it says what is missing', async ({ page }) => {
+test('ports: the token is shown once', async ({ page }) => {
   await open(page, PAGES['sandbox-ports'])
   await button(page, 'Open a port').click()
   const form = page.getByRole('dialog')
@@ -208,8 +208,50 @@ test('ports: the token is shown once, and without a domain it says what is missi
   const closed = sent(page, 'CloseSandboxPort')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Close' }).click()
   expect(await closed).toEqual({ id: 'sb1', port: 8000 })
+})
+
+test('a panel without a domain for the ports asks for a name of yours', async ({ page }) => {
   await open(page, PAGES['sandbox-ports'], { sandbox: {}, ports: false })
-  await expect(main(page)).toContainText('NORIX_SANDBOX_DOMAIN')
+  await button(page, 'Open a port').click()
+  const form = page.getByRole('dialog')
+  await expect(form.getByText('First, point its DNS to the server of the panel.')).toBeVisible()
+  await expect(form.getByText('Use a name of yours')).toHaveCount(0)
+  await form.getByLabel('Port').fill('3000')
+  let asked = 0
+  await page.route('**/v1.SandboxService/ExposeSandboxPort', (route) => { asked += 1; return route.fulfill({ json: { port: { port: 3000, access: 'private', url: 'https://demo.example.com', domain: 'demo.example.com' } } }) })
+  await form.getByRole('button', { name: 'Open a port' }).click()
+  await expect(form.getByRole('alert')).toHaveText('Write a name of yours. This panel has no domain for the ports.')
+  await expect(form.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true')
+  expect(asked).toBe(0)
+  await form.getByLabel('Name').fill('demo.example.com')
+  const exposed = sent(page, 'ExposeSandboxPort')
+  await form.getByRole('button', { name: 'Open a port' }).click()
+  expect(await exposed).toMatchObject({ id: 'sb1', port: 3000, domain: 'demo.example.com' })
+  await expect(form).toHaveCount(0)
+})
+
+const WAITS = { port: 3000, access: 'token', url: 'https://demo.example.com', domain: 'demo.example.com', proofName: '_norix.demo.example.com', proofValue: 'norix-verify=k7q2m9x4w1' }
+test('a port with a name that is not proved does not open until the code is there (#829)', async ({ page }) => {
+  await open(page, PAGES['sandbox-ports'], { sandbox: { ports: [WAITS] } })
+  const row = page.getByRole('row', { name: /3000/ })
+  await expect(row).toContainText('Needs the code')
+  await expect(row.getByRole('link')).toHaveCount(0)
+  await row.getByRole('button', { name: 'See the code' }).click()
+  const window = page.getByRole('dialog', { name: 'Prove that demo.example.com is yours' })
+  await expect(window).toContainText('_norix.demo.example.com')
+  await expect(window).toContainText('norix-verify=k7q2m9x4w1')
+  await answer(page, 'CheckSandboxPort', { port: WAITS })
+  await window.getByRole('button', { name: 'I have created it' }).click()
+  await expect(window.getByRole('status')).toContainText('We do not see the code yet.')
+  await answer(page, 'CheckSandboxPort', { port: WAITS, dnsFailed: true })
+  await window.getByRole('button', { name: 'Check again' }).click()
+  await expect(window.getByRole('status')).toContainText('It could not be checked')
+  // The token is shown when the port opens, and not before.
+  await answer(page, 'CheckSandboxPort', { port: { ...WAITS, proofName: '', proofValue: '', token: 'secret-token' } })
+  const checked = sent(page, 'CheckSandboxPort')
+  await window.getByRole('button', { name: 'Check again' }).click()
+  expect(await checked).toEqual({ id: 'sb1', port: 3000 })
+  await expect(page.getByTestId('port-token')).toHaveText('https://demo.example.com/?norix_token=secret-token')
 })
 
 test('stop, start, more time and delete', async ({ page }) => {
@@ -397,7 +439,8 @@ const create = (page: Page) => main(page).getByRole('button', { name: NEW }).cli
 const STATES: Record<string, Options & { path: string; act?: (page: Page) => Promise<unknown> }> = {
   list: { path: PAGES.sandboxes }, empty: { path: PAGES.sandboxes, answers: { ListSandboxes: { available: true } } }, 'no-node': { path: PAGES.sandboxes, answers: { ListSandboxes: {} } },
   terminal: { path: PAGES.sandbox }, files: { path: PAGES['sandbox-files'] }, internet: { path: PAGES['sandbox-internet'] }, ports: { path: PAGES['sandbox-ports'] }, summary: { path: PAGES['sandbox-summary'] },
-  'no-domain': { path: PAGES['sandbox-ports'], sandbox: {}, ports: false }, failed: { path: PAGES.sandbox, sandbox: { state: 'SANDBOX_STATE_FAILED', stateMessage: 'it wrote more than its disk' } }, container: { path: PAGES.sandbox, sandbox: { tier: 'container', state: 'SANDBOX_STATE_STOPPED' } },
+  'no-domain': { path: PAGES['sandbox-ports'], sandbox: {}, ports: false, act: async (page) => { await main(page).getByRole('button', { name: /^(Open a port|Abrir un puerto)$/ }).click() } },
+  'port-proof': { path: PAGES['sandbox-ports'], sandbox: { ports: [WAITS] }, act: async (page) => { await main(page).getByRole('button', { name: /^(See the code|Ver el código)$/ }).click() } }, failed: { path: PAGES.sandbox, sandbox: { state: 'SANDBOX_STATE_FAILED', stateMessage: 'it wrote more than its disk' } }, container: { path: PAGES.sandbox, sandbox: { tier: 'container', state: 'SANDBOX_STATE_STOPPED' } },
   member: { path: PAGES.sandbox, role: 3 },
   create: { path: PAGES.sandboxes, act: async (page) => { await create(page); await page.getByRole('dialog').getByLabel(/^(Only these addresses|Solo estas direcciones)$/).check(); await page.getByRole('dialog').locator('summary').click() } },
   agent: { path: PAGES.sandboxes, act: async (page) => { await create(page); await page.getByRole('dialog').getByLabel(/^(A coding agent|Un agente de programación)$/).check() } },
