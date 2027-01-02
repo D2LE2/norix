@@ -1,0 +1,31 @@
+# Only in the lab branch: it is never merged.
+name: Lab
+on:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: {fail-fast: false, matrix: {n: [stage0]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.27.5", cache-dependency-path: control-plane/go.sum}
+      - if: contains(matrix.n, 'rust')
+        uses: dtolnay/rust-toolchain@master
+        with: {toolchain: "1.88.0"}
+      - if: contains(matrix.n, 'rust')
+        uses: Swatinem/rust-cache@v2
+        with: {workspaces: agent}
+      - if: contains(matrix.n, 'proto')
+        uses: bufbuild/buf-setup-action@v1
+        with: {version: "1.59.0", github_token: "${{ secrets.GITHUB_TOKEN }}"}
+      - run: |
+          mkdir -p control-plane/internal/webui/dist
+          [ -f control-plane/internal/webui/dist/index.html ] || echo '<!doctype html><title>lab</title>' > control-plane/internal/webui/dist/index.html
+          bash .github/lab/${{ matrix.n }}.sh
