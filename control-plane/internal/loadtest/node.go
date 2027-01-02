@@ -82,7 +82,7 @@ func (a address) RoundTrip(request *http.Request) (*http.Response, error) {
 }
 
 func capabilities(name string) object {
-	return object{"cpuCores": 4, "memoryTotalMb": 16000, "dockerSocket": true, "hostname": name, "agentVersion": "1.0.0"}
+	return object{"cpuCores": 4, "memoryTotalMb": 16000, "dockerSocket": true, "appUsage": true, "hostname": name, "agentVersion": "1.0.0"}
 }
 
 func (n *node) start(s *stats, stop <-chan struct{}, work *sync.WaitGroup, delay time.Duration) {
@@ -139,19 +139,22 @@ func (n *node) send(s *stats, name, method string, in, out any) error {
 func (n *node) beat(s *stats) error {
 	n.mu.Lock()
 	n.sequence++
-	found := []object{}
+	found, usage := []object{}, []object{}
 	for id, item := range n.replicas {
 		found = append(found, object{
 			"workloadId": item.workload, "replicaId": id, "state": "running", "containerId": item.container, "image": item.image,
 			"specHash": "0123456789abcdef0123456789abcdef", "generation": item.generation, "hostPort": item.port,
 		})
+		if n.sequence%3 == 0 { // The agent measures each 30 seconds.
+			usage = append(usage, object{"replicaId": id, "cpuPercent": 1.5, "memoryBytes": 80 << 20, "memoryLimitBytes": 256 << 20})
+		}
 	}
 	sequence := n.sequence
 	n.mu.Unlock()
 	var out desired
 	if err := n.send(s, "heartbeat", "Heartbeat", object{
 		"nodeId": n.id, "cpuUsagePercent": 20 + 10*math.Sin(float64(sequence)/6), "memoryFreeMb": 12000, "status": "online",
-		"capabilities": capabilities("node"), "inventory": object{"bootId": n.boot, "sequence": sequence, "replicas": found},
+		"capabilities": capabilities("node"), "inventory": object{"bootId": n.boot, "sequence": sequence, "replicas": found}, "appUsage": usage,
 	}, &out); err != nil {
 		return err
 	}
