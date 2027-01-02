@@ -4,16 +4,16 @@
 
 What has to be true before the `v1.0.0` tag exists (#470). A row is `ready` only with a link that anyone can open. The tag needs every row `ready`, or a written reason to leave it for later.
 
-**Last review:** 2027-01-02, on `main` at `e4db90c`. "CI" is [its run on that commit](https://github.com/D2LE2/norix/actions/runs/53262062817): every job passed. Since 2026-12-30 this version also has what was planned for 1.1.0 and 1.2.0, so this page replaces the gates of [#740](https://github.com/D2LE2/norix/issues/740) and [#741](https://github.com/D2LE2/norix/issues/741).
+**Last review:** 2027-01-02, on `main` at `e32566b`. "CI" is [its run on that commit](https://github.com/D2LE2/norix/actions/runs/53269617200): every job passed. Since 2026-12-30 this version also has what was planned for 1.1.0 and 1.2.0, so this page replaces the gates of [#740](https://github.com/D2LE2/norix/issues/740) and [#741](https://github.com/D2LE2/norix/issues/741).
 
 ## Trust and safety (Stage 0)
 
 | Criterion | Evidence | State |
 |---|---|---|
 | No open issue with the label `stage/0` | [Search](https://github.com/D2LE2/norix/issues?q=is%3Aopen+label%3Astage%2F0): 0 | ready |
-| Vulnerability scan without high or critical results | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Security vulnerability scans* | ready |
+| Vulnerability scan without high or critical results | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Security vulnerability scans* | ready |
 | Security review of everything that changed since rc.1 | [#678](https://github.com/D2LE2/norix/issues/678) until 2026-12-29, [#771](https://github.com/D2LE2/norix/issues/771), [#795](https://github.com/D2LE2/norix/issues/795) and [#794](https://github.com/D2LE2/norix/issues/794) for everything that came after it: sandboxes, integrations, replica, services, Terraform and their screens. What was found is fixed, with its tests. Nothing critical or high is open | ready |
-| The [security checklist](./STAGE0_RC1_CHECKLIST.md) passes on the commit of the tag | Last run: 2027-01-02, on `e4db90c`, all `pass`. Repeat it if the code changes before the tag | ready |
+| The [security checklist](./STAGE0_RC1_CHECKLIST.md) passes on the commit of the tag | Last run: 2027-01-02, on `e32566b`, all `pass`. Repeat it if the code changes before the tag | ready |
 | Each feature has an honest label | [Maturity table](../../VISION.md#3-honest-status-feature-maturity), [#354](https://github.com/D2LE2/norix/issues/354) | ready |
 
 Nobody outside the project has reviewed the security. The README says so.
@@ -22,11 +22,11 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| Three nodes in CI: deploy, empty one, kill the agent of another | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Multi-node E2E*, [`test/multinode/smoke.sh`](../../test/multinode/smoke.sh), [#312](https://github.com/D2LE2/norix/issues/312) | ready |
-| Update from the last published version | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Upgrade smoke*, [`ci-upgrade-smoke.sh`](../../scripts/ci-upgrade-smoke.sh), [#313](https://github.com/D2LE2/norix/issues/313). It finds the last release by itself. It updates one panel, not the three nodes: that is in [#595](https://github.com/D2LE2/norix/issues/595) | ready |
+| Three nodes in CI: deploy, empty one, kill the agent of another | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Multi-node E2E*, [`test/multinode/smoke.sh`](../../test/multinode/smoke.sh), [#312](https://github.com/D2LE2/norix/issues/312) | ready |
+| Update from the last published version | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Upgrade smoke*, [`ci-upgrade-smoke.sh`](../../scripts/ci-upgrade-smoke.sh), [#313](https://github.com/D2LE2/norix/issues/313). It finds the last release by itself. It updates one panel, not the three nodes: that is in [#595](https://github.com/D2LE2/norix/issues/595) | ready |
 | Published numbers of memory and limits | [Footprint](../user/footprint.md) and [scale limits](../user/scale-limits.md) | ready |
 | Load: 32 nodes and 100 apps for an hour | [Measured again](https://github.com/D2LE2/norix/actions/runs/53249107933) on 2027-01-02, with everything of this version: 0 errors, 70 MiB the panel and 286 MiB PostgreSQL at most, and the memory of the panel does not grow. The nodes are simulated. [The figures before](../user/footprint.md#100-apps-and-32-nodes) | ready |
-| Failures on purpose and all the services | [nightly run of `e4db90c`](https://github.com/D2LE2/norix/actions/runs/53262100163): the four jobs passed, with the 25 services | ready |
+| Failures on purpose and all the services | [nightly run of `e32566b`](https://github.com/D2LE2/norix/actions/runs/53269616516): the four jobs passed, with the 25 services | ready |
 | The same tests on real servers | [#595](https://github.com/D2LE2/norix/issues/595) | **pending** |
 | The [walkthrough](../user/walkthrough.md) from an empty server | Last time with rc.1 ([#318](https://github.com/D2LE2/norix/issues/318)). Repeat it with this version | **pending** |
 
@@ -46,7 +46,7 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| An app without visits stops and gives its memory back | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Logs, secrets, audit…*, [`idle-apps.sh`](../../test/smoke/idle-apps.sh). [Measured](../user/footprint.md#apps-that-sleep-without-visits) ([#725](https://github.com/D2LE2/norix/issues/725), [#362](https://github.com/D2LE2/norix/issues/362)) | ready |
+| An app without visits stops and gives its memory back | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Logs, secrets, audit…*, [`idle-apps.sh`](../../test/smoke/idle-apps.sh). [Measured](../user/footprint.md#apps-that-sleep-without-visits) ([#725](https://github.com/D2LE2/norix/issues/725), [#362](https://github.com/D2LE2/norix/issues/362)) | ready |
 | The first visit wakes it and gets its answer | The same test. p50 and p95 in the same table ([#359](https://github.com/D2LE2/norix/issues/359)) | ready |
 | 100 visits at once start it once, and none is lost | The same test, by the domain | ready |
 | Off by default, and an open connection keeps the app on | The same test, and `TestIdleApps` with PostgreSQL ([#357](https://github.com/D2LE2/norix/issues/357)). Norix cannot know that an app works when nobody enters: the panel and the guide warn | ready |
@@ -59,13 +59,13 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| The panel shows the processor and the memory of each app and database, and says when there is no data | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`idle-apps.sh`](../../test/smoke/idle-apps.sh) and [`managed-databases.sh`](../../test/smoke/managed-databases.sh), with real containers ([#820](https://github.com/D2LE2/norix/issues/820)) | ready |
+| The panel shows the processor and the memory of each app and database, and says when there is no data | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`idle-apps.sh`](../../test/smoke/idle-apps.sh) and [`managed-databases.sh`](../../test/smoke/managed-databases.sh), with real containers ([#820](https://github.com/D2LE2/norix/issues/820)) | ready |
 | Metrics of 1 hour, 1 day and 7 days, and the summary can run twice | `TestSevenDaysInQuarters` with PostgreSQL, [`metrics-period.spec.ts`](../../web/e2e/metrics-period.spec.ts) ([#821](https://github.com/D2LE2/norix/issues/821)) | ready |
 | Requests to copy for an AI assistant, and the tools that answer them | [`assistant-requests.spec.ts`](../../web/e2e/assistant-requests.spec.ts) ([#822](https://github.com/D2LE2/norix/issues/822)) | ready |
 | Each request, with a real assistant | [#822](https://github.com/D2LE2/norix/issues/822), together with [#441](https://github.com/D2LE2/norix/issues/441) | **pending** |
 | The map of a project says what depends on what, without the value of any variable | `TestProjectConnections` with PostgreSQL, [`project-map.spec.ts`](../../web/e2e/project-map.spec.ts) ([#823](https://github.com/D2LE2/norix/issues/823)) | ready |
-| A memory limit for a database, without stopping it | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`managed-databases.sh`](../../test/smoke/managed-databases.sh) with the four engines, and [`postgres-replica.sh`](../../test/smoke/postgres-replica.sh) for its replica ([#832](https://github.com/D2LE2/norix/issues/832)) | ready |
-| What a Compose app uses, and its limits are real | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`git-providers.sh`](../../test/smoke/git-providers.sh), with real containers ([#833](https://github.com/D2LE2/norix/issues/833)) | ready |
+| A memory limit for a database, without stopping it | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`managed-databases.sh`](../../test/smoke/managed-databases.sh) with the four engines, and [`postgres-replica.sh`](../../test/smoke/postgres-replica.sh) for its replica ([#832](https://github.com/D2LE2/norix/issues/832)) | ready |
+| What a Compose app uses, and its limits are real | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`git-providers.sh`](../../test/smoke/git-providers.sh), with real containers ([#833](https://github.com/D2LE2/norix/issues/833)) | ready |
 | An app does not take the name of a port of a sandbox | `TestSandboxReview` with PostgreSQL ([#828](https://github.com/D2LE2/norix/issues/828)) | ready |
 | A new domain can wait for a code in its DNS. Off by default | `TestANewDomainProvesWhoseItIs`, with a simulated DNS ([#829](https://github.com/D2LE2/norix/issues/829)) | ready |
 | The same, with a public DNS | [#595](https://github.com/D2LE2/norix/issues/595) | **pending** |
@@ -75,7 +75,7 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Sandboxes in containers and gVisor*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
+| A command runs on a node, in gVisor, from the panel, the API, the CLI, both SDKs and MCP | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Sandboxes in containers and gVisor*, [`test/smoke/sandboxes.sh`](../../test/smoke/sandboxes.sh) | ready |
 | Never less isolation than was asked | `TestChooseSandboxNode`, `TestLiveSandboxIsolationIsNeverLower` | ready |
 | Without permission: no internet, panel, nodes or other sandboxes | `TestLiveSandboxNetwork`, `TestLiveSandboxInternet`, `TestLiveSandboxesDoNotSeeEachOther` | ready |
 | Hostile code, in CI, in a container, gVisor and a micro-VM | `TestLiveHostile…`, [threat model](../threat-model-sandboxes.md) | ready |
@@ -92,15 +92,15 @@ Nobody outside the project has reviewed the security. The README says so.
 
 | Criterion | Evidence | State |
 |---|---|---|
-| A secret of Vault and one of AWS reach an app, and are not in logs, audit or API | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`test/smoke/external-secrets.sh`](../../test/smoke/external-secrets.sh). AWS is simulated ([#483](https://github.com/D2LE2/norix/issues/483)) | ready |
-| Logs, metrics and audit arrive outside. With the destination down, the apps go on and Norix says what was lost | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`test/smoke/log-drains.sh`](../../test/smoke/log-drains.sh) and [`test/smoke/audit-export.sh`](../../test/smoke/audit-export.sh) ([#481](https://github.com/D2LE2/norix/issues/481), [#485](https://github.com/D2LE2/norix/issues/485)) | ready |
+| A secret of Vault and one of AWS reach an app, and are not in logs, audit or API | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`test/smoke/external-secrets.sh`](../../test/smoke/external-secrets.sh). AWS is simulated ([#483](https://github.com/D2LE2/norix/issues/483)) | ready |
+| Logs, metrics and audit arrive outside. With the destination down, the apps go on and Norix says what was lost | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`test/smoke/log-drains.sh`](../../test/smoke/log-drains.sh) and [`test/smoke/audit-export.sh`](../../test/smoke/audit-export.sh) ([#481](https://github.com/D2LE2/norix/issues/481), [#485](https://github.com/D2LE2/norix/issues/485)) | ready |
 | The same, with real outside services: one of logs and metrics, and one of audit | [#481](https://github.com/D2LE2/norix/issues/481) and [#485](https://github.com/D2LE2/norix/issues/485): it needs an account | **pending** |
-| An app enters a cloud without a saved key | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`test/smoke/identity.sh`](../../test/smoke/identity.sh), with a real Vault. Not tried with AWS or Google Cloud ([#491](https://github.com/D2LE2/norix/issues/491)) | **pending** |
-| Terraform creates, imports, changes and destroys each resource, and a second plan is empty | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), job *Managed databases smoke* ([#333](https://github.com/D2LE2/norix/issues/333)) | ready |
-| Each service starts, and writes in its volume | [nightly run of `e4db90c`](https://github.com/D2LE2/norix/actions/runs/53262100163), `TestEveryTemplateStarts` ([#329](https://github.com/D2LE2/norix/issues/329)) | ready |
-| Each service comes back from a backup | [Nightly run of `e4db90c`](https://github.com/D2LE2/norix/actions/runs/53262100163), [`catalog-backups.sh`](../../test/smoke/catalog-backups.sh) ([#798](https://github.com/D2LE2/norix/issues/798)): the 24 that keep something. RabbitMQ keeps nothing. Not with volumes of more than 1 GB, nor on arm64 | ready |
-| A replica of PostgreSQL: the whole cycle, with the loss of a node | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`test/smoke/postgres-replica.sh`](../../test/smoke/postgres-replica.sh) ([#738](https://github.com/D2LE2/norix/issues/738)) | ready |
-| MariaDB: the whole cycle | [CI](https://github.com/D2LE2/norix/actions/runs/53262062817), [`test/smoke/managed-databases.sh`](../../test/smoke/managed-databases.sh) ([#739](https://github.com/D2LE2/norix/issues/739)). On arm64, only in CI: [#595](https://github.com/D2LE2/norix/issues/595) | ready |
+| An app enters a cloud without a saved key | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`test/smoke/identity.sh`](../../test/smoke/identity.sh), with a real Vault. Not tried with AWS or Google Cloud ([#491](https://github.com/D2LE2/norix/issues/491)) | **pending** |
+| Terraform creates, imports, changes and destroys each resource, and a second plan is empty | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), job *Managed databases smoke* ([#333](https://github.com/D2LE2/norix/issues/333)) | ready |
+| Each service starts, and writes in its volume | [nightly run of `e32566b`](https://github.com/D2LE2/norix/actions/runs/53269616516), `TestEveryTemplateStarts` ([#329](https://github.com/D2LE2/norix/issues/329)) | ready |
+| Each service comes back from a backup | [Nightly run of `e32566b`](https://github.com/D2LE2/norix/actions/runs/53269616516), [`catalog-backups.sh`](../../test/smoke/catalog-backups.sh) ([#798](https://github.com/D2LE2/norix/issues/798)): the 24 that keep something. RabbitMQ keeps nothing. Not with volumes of more than 1 GB, nor on arm64 | ready |
+| A replica of PostgreSQL: the whole cycle, with the loss of a node | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`test/smoke/postgres-replica.sh`](../../test/smoke/postgres-replica.sh) ([#738](https://github.com/D2LE2/norix/issues/738)) | ready |
+| MariaDB: the whole cycle | [CI](https://github.com/D2LE2/norix/actions/runs/53269617200), [`test/smoke/managed-databases.sh`](../../test/smoke/managed-databases.sh) ([#739](https://github.com/D2LE2/norix/issues/739)). On arm64, only in CI: [#595](https://github.com/D2LE2/norix/issues/595) | ready |
 | Their pages in the panel | [#782](https://github.com/D2LE2/norix/pull/782), [#783](https://github.com/D2LE2/norix/pull/783), [#784](https://github.com/D2LE2/norix/pull/784) and [#785](https://github.com/D2LE2/norix/pull/785), with their tests in the browser | ready |
 
 **Beta in 1.0.0:** sandboxes, and everything in the second table. **Experimental:** Wasm, apps in a micro-VM (Cloud Hypervisor and Firecracker), the part of E2B and the SDKs. All of them can change without a 2.0.
