@@ -8,7 +8,8 @@ import os
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Mapping, Optional, Sequence
+from contextlib import contextmanager
+from typing import Any, Iterator, Mapping, Optional, Sequence
 
 from .sandbox import File, Output, Port, Process, Result, Sandbox
 
@@ -78,9 +79,10 @@ class NorixClient:
         identity_audience: str = "",
         model_id: str = "",
         record: bool = False,
+        session_id: str = "",
     ) -> Sandbox:
         """Creates a sandbox and waits until it runs. ``template`` can be one of yours, and ``volumes`` is like
-        ``{"data": "/data"}``. ``model_id`` is one of ``ListSandboxModels``, whose key never enters. ``record`` saves what its commands write, without its secrets. Without a size or an isolation: the ones of its template or its copy."""
+        ``{"data": "/data"}``. ``model_id`` is one of ``ListSandboxModels``, whose key never enters. ``record`` saves what its commands write, without its secrets. ``session_id`` is one of ``session``. Without a size or an isolation: the ones of its template or its copy."""
         body = {
             "projectId": project_id,
             "name": name or f"sdk-{os.urandom(5).hex()}",
@@ -100,6 +102,7 @@ class NorixClient:
             "snapshotId": snapshot_id,
             "modelId": model_id,
             "record": record,
+            "sessionId": session_id,
             "idleAction": idle_action,
             "volumes": [{"volume": volume, "path": path} for volume, path in (volumes or {}).items()],
             "credentials": [dict(one) for one in credentials],
@@ -125,6 +128,17 @@ class NorixClient:
 
     def delete_snapshot(self, snapshot_id: str) -> None:
         self.sandbox_api("DeleteSandboxSnapshot", id=snapshot_id)
+
+    @contextmanager
+    def session(self, project_id: str, name: str, *, ttl_seconds: int = 0, max_sandboxes: int = 0) -> Iterator[dict[str, Any]]:
+        """Sandboxes that work together: ``with client.session(project, "team") as team: client.sandbox(project, "db",
+        session_id=team["id"])``. The others find that one as ``db.session``. All of them end with it."""
+        body = {"projectId": project_id, "name": name, "ttlSeconds": ttl_seconds, "maxSandboxes": max_sandboxes}
+        made = self.sandbox_api("CreateSandboxSession", **body)["session"]
+        try:
+            yield made
+        finally:
+            self.sandbox_api("DeleteSandboxSession", id=made["id"])
 
     def create_volume(self, project_id: str, name: str, *, size_mb: int = 0, isolation: str = "", source: str = "") -> dict[str, Any]:
         """Files that stay when a sandbox ends. ``source`` is another volume, to copy it."""

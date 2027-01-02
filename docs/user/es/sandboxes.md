@@ -270,7 +270,7 @@ Un programa que escribe código se equivoca. Guarda un **punto de restauración*
 
 ```bash
 norix sandbox checkpoint create --id lab --label "antes de la migración"
-norix sandbox exec lab -- ./migrate.sh                  # lo rompe todo
+norix sandbox exec --id lab -- ./migrate.sh                  # lo rompe todo
 norix sandbox checkpoint restore --id lab               # el sandbox está como estaba
 norix sandbox checkpoint ls --id lab
 norix sandbox fork --id lab --checkpoint CHECKPOINT_ID  # probar otro camino desde ahí, en otro sandbox
@@ -363,13 +363,38 @@ norix sandbox volume ls
 norix sandbox volume rm data
 ```
 
-- **Lo tiene un sandbox cada vez**, hasta que alguien elimina ese sandbox o acaba su tiempo, también mientras está parado o en pausa. Dos a la vez estropearían los archivos.
+- **Lo tiene un sandbox cada vez**, hasta que alguien elimina ese sandbox o acaba su tiempo, también mientras está parado o en pausa. Dos a la vez estropearían los archivos. La excepción es [una sesión](#sandboxes-que-trabajan-juntos) en contenedores o gVisor.
 - Solo `volume rm` lo elimina, con sus archivos y para siempre. Eliminar el sandbox no lo hace.
 - Está en un nodo, y sus sandboxes arrancan ahí. Es para micro-VM, o para contenedores y gVisor, y nunca para los dos: el nodo no abre un disco que ha escrito una micro-VM. `--isolation` lo elige, con las mismas palabras que en un sandbox; sin él, es para el mejor que haya.
 - **Copia de seguridad**: `norix sandbox volume create --project <project-id> --name data-lunes --from data` hace otro volumen con sus archivos, en el mismo nodo, cuando ningún sandbox lo tiene. Para guardar los archivos fuera del nodo, arranca un sandbox con el volumen y sácalos con `norix sandbox cp`.
 - Tiene su tamaño desde el principio (1024 MB, o `--size-mb`), y cuenta entero en el disco de la cuota del equipo. En el nodo ocupa lo que ocupan sus archivos. Una organización tiene como mucho 100.
 - Un nodo con volúmenes no se puede eliminar mientras responde: elimínalos antes. Si pierdes el servidor, pierdes sus volúmenes. La copia de un sandbox no tiene lo que hay en sus volúmenes, y uno con volúmenes no se puede copiar con su memoria.
 - No están cifrados en el disco del nodo.
+
+## Sandboxes que trabajan juntos
+
+Cada sandbox está solo: no ve a los demás. Para varios agentes que comparten una tarea, o un programa con su base de datos, crea una **sesión**. Sus sandboxes tienen una red privada entre ellos, y terminan juntos:
+
+```bash
+norix sandbox session create --project PROJECT_ID --name team --ttl 7200
+norix sandbox create --project PROJECT_ID --name data --template python --in team
+norix sandbox create --project PROJECT_ID --name web --template python --in team
+norix sandbox exec --id data --background -- python -m http.server 8000
+norix sandbox exec --id web -- python -c "import urllib.request as r; print(r.urlopen('http://data.session:8000').status)"   # los demás lo encuentran como <nombre>.session
+norix sandbox session ls
+norix sandbox session destroy team                  # con todos sus sandboxes
+```
+
+Con los SDK: `with client.session(project, "team") as team:` en Python, `createSession` en TypeScript, y `session_id` al crear un sandbox. Los asistentes tienen `norix_sandbox_session`.
+
+- **Se ven entre ellos en todos los puertos, y no entra nada más**: ni un sandbox de otra sesión, ni uno sin sesión, ni uno de otro proyecto u organización. Sus reglas de internet no cambian: con `--egress deny`, un sandbox llega a su sesión y a nada más.
+- El nombre es el del sandbox, en minúsculas y con `-` en lugar de lo que no sea una letra de la a a la z o un número. Dos de una sesión no pueden tener el mismo.
+- Están todos en **un nodo**, el del primer sandbox. Si no hay sitio ahí, el siguiente es un error que lo dice. Si se pierde el nodo, lo esperan: no se mueven a otro.
+- Pueden tener distinto aislamiento. Una micro-VM y un contenedor de una sesión también se ven.
+- `--max` es cuántos puede tener: 10, y como mucho 20. `--max-cpu` y `--max-memory-mb` son para todos juntos. La cuota del equipo también cuenta.
+- Todos terminan con la sesión, como mucho a los 7 días. `norix sandbox session extend team --ttl 7200` da más tiempo a todos.
+- **Un volumen para todos:** varios sandboxes de una sesión pueden tener el mismo [volumen](#volúmenes), si están en contenedores o gVisor. En micro-VM no pueden, porque dos sistemas que escriben en un disco lo rompen: envía los archivos por la red.
+- En lo que confías es en la sesión: un programa que se hace con uno de sus sandboxes puede hablar con los demás. Pide también ahí una contraseña en tu base de datos.
 
 ## Qué ha pasado y cuánto usa
 

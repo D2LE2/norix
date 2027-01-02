@@ -55,7 +55,7 @@ curl https://norix.example.com/api/v1.SandboxService/ExecSandbox \
 The variable `TRACEPARENT` of the command does the same, also with the CLI:
 
 ```bash
-norix sandbox exec SANDBOX_ID --env TRACEPARENT=00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01 -- python agent.py
+norix sandbox exec --id SANDBOX_ID --env TRACEPARENT=00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01 -- python agent.py
 ```
 
 Each command receives its own `TRACEPARENT`. If the program inside uses it, and sends it in its requests to the model, each request is under the step that made it.

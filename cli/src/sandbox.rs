@@ -69,6 +69,9 @@ pub enum SandboxCmd {
         /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
         #[arg(long)]
         model: Option<String>,
+        /// A session of this project, by its name or its id. The others find it as <name>.session
+        #[arg(long = "in", value_name = "SESSION")]
+        session: Option<String>,
         /// Save what its commands and its terminals write, without its secrets: `norix sandbox recording ls`
         #[arg(long)]
         record: bool,
@@ -292,6 +295,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// Sandboxes that work together, with a private network between them
+    #[command(subcommand)]
+    Session(SessionCmd),
     /// Points where a sandbox can go back to
     #[command(subcommand)]
     Checkpoint(CheckpointCmd),
@@ -513,6 +519,43 @@ pub enum HoldCmd {
     },
     /// Say no. The same question is a no for 10 minutes
     Deny { hold: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SessionCmd {
+    /// Then make its sandboxes with `norix sandbox create --in NAME`
+    Create {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        name: String,
+        /// Seconds that it lives, with all of its sandboxes
+        #[arg(long, default_value_t = 3600)]
+        ttl: i32,
+        /// The most sandboxes: 10 if you do not say it, and at most 20
+        #[arg(long, default_value_t = 0)]
+        max: i32,
+        /// The most processors of all of them together
+        #[arg(long, default_value_t = 0)]
+        max_cpu: i32,
+        #[arg(long, default_value_t = 0)]
+        max_memory_mb: i32,
+    },
+    #[command(visible_alias = "ls")]
+    List {
+        #[arg(long, default_value = "")]
+        project: String,
+    },
+    /// Give it, and its sandboxes, that many seconds from now
+    Extend {
+        /// Its name or its id
+        session: String,
+        #[arg(long)]
+        ttl: i32,
+    },
+    /// End it, with all of its sandboxes and their files. The volumes stay
+    #[command(visible_alias = "rm")]
+    Destroy { session: String },
 }
 
 #[derive(Debug, Subcommand)]
@@ -870,6 +913,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             model,
+            session,
             record,
             ttl,
             snapshot,
@@ -921,6 +965,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("snapshotId", json!(snapshot)),
                 ("modelId", json!(model)),
                 ("record", json!(record)),
+                ("sessionId", json!(session)),
                 ("volumes", json!(volumes)),
                 (
                     "credentials",
@@ -1308,6 +1353,40 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
         }
+        SandboxCmd::Session(SessionCmd::Create {
+            project,
+            name,
+            ttl,
+            max,
+            max_cpu,
+            max_memory_mb,
+        }) => {
+            let body = json!({"projectId": project, "name": name, "ttlSeconds": ttl, "maxSandboxes": max, "maxCpu": max_cpu, "maxMemoryMb": max_memory_mb});
+            print_value(output, &call(client, "CreateSandboxSession", &body, START)?)
+        }
+        SandboxCmd::Session(SessionCmd::List { project }) => {
+            let body = json!({"projectId": project});
+            let answer = call(client, "ListSandboxSessions", &body, START)?;
+            if output == OutputFormat::Json {
+                return print_value(output, &answer);
+            }
+            for it in answer["sessions"].as_array().into_iter().flatten() {
+                let text = |value: &Value| for_screen(value.as_str().unwrap_or("-")).to_string();
+                println!("{}\t{}", text(&it["id"]), text(&it["name"]));
+                for one in it["sandboxes"].as_array().into_iter().flatten() {
+                    println!("  {}\t{}", text(&one["address"]), text(&one["id"]));
+                }
+            }
+            Ok(())
+        }
+        SandboxCmd::Session(SessionCmd::Extend { session, ttl }) => {
+            let body = json!({"id": one_session(client, &session)?, "ttlSeconds": ttl});
+            print_value(output, &call(client, "ExtendSandboxSession", &body, START)?)
+        }
+        SandboxCmd::Session(SessionCmd::Destroy { session }) => {
+            let body = json!({"id": one_session(client, &session)?});
+            print_value(output, &call(client, "DeleteSandboxSession", &body, START)?)
+        }
         SandboxCmd::Checkpoint(CheckpointCmd::Create {
             id,
             label,
@@ -1663,6 +1742,11 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
 }
 
 /// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
+fn one_session(client: &ApiClient, text: &str) -> Result<String> {
+    let answer = call(client, "ListSandboxSessions", &json!({}), START)?;
+    one_id(&answer["sessions"], "session", text)
+}
+
 /// Until the sandbox ends, or somebody stops it. The panel closes the connection from time to time.
 fn watch_events(client: &ApiClient, output: OutputFormat, id: &str) -> Result<()> {
     let mut after = json!(0);

@@ -199,7 +199,7 @@ func fillPool(ctx context.Context, pool *pgxpool.Pool, tenantID string, it Sandb
 
 // takePrepared gives one that is ready, as the one that somebody asks for. Without it, the pool only counts it.
 func takePrepared(ctx context.Context, tx pgx.Tx, nodes []SandboxNode, want Sandbox) (item Sandbox, found bool, err error) {
-	if len(want.Volumes) > 0 || want.IdentityAudience != "" || want.PreparedFor != "" {
+	if len(want.Volumes) > 0 || want.IdentityAudience != "" || want.SessionID != "" || want.PreparedFor != "" {
 		return item, false, nil // They are part of its start.
 	}
 	usable := []string{}
