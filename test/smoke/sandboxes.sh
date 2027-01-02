@@ -164,7 +164,7 @@ set +eo pipefail
 LIVE_TOKEN="$(rpc AuthService/Login '{"email":"smoke@norix.test","password":"SandboxSmoke1!"}' | jq -r .token)"
 lscpu | grep -E 'Model name|^CPU\(s\)'; grep -a . /proc/pressure/cpu
 (while sleep 5; do echo "$(date +%T) load $(cut -d' ' -f1-4 /proc/loadavg) cpu $(grep -E '^cpu ' /proc/stat) psi $(head -1 /proc/pressure/cpu) vms $(pgrep -c cloud-hyperviso)"; done) >"$WORK/load" & LOADER=$!
-(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run TestLiveSandboxLatency -count=1 -v -timeout 40m 2>&1 | grep -v SKIP | tail -60)
+(cd "$ROOT/control-plane" && NORIX_TOKEN="$LIVE_TOKEN" NORIX_SANDBOX_URL="$NORIX_CP_URL" go test ./internal/api -run 'TestLive' -count=1 -v -timeout 40m 2>&1 | grep -E '^(ok|FAIL|--- FAIL)|_test.go:' | grep -v 'better one' | tail -60)
 kill $LOADER; echo "@@@ slow answers"; sed 's/\x1b\[[0-9;]*m//g' "$WORK/agent.log" | grep -a 'LAB\|WARN' | grep -v 'faulty' | cut -c1-330 | tail -150
 echo "@@@ load"; cat "$WORK/load"
 exit 0
