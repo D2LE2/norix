@@ -139,7 +139,7 @@ func TestSandboxReview(t *testing.T) {
 			refused(taken, `of the sandbox "box"`, err)
 			_, err = assign(other, stranger, taken)
 			refused(taken+" in another organization", "another organization", err)
-			if err != nil && strings.Contains(err.Error(), "box") {
+			if err != nil && strings.Contains(err.Error(), `"box"`) {
 				t.Error("another organization sees the name of the sandbox")
 			}
 		}
