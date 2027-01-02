@@ -5,7 +5,7 @@
 ## Create
 
 1. Open **Databases** → **New database**
-2. Choose the project, the environment and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here
+2. Choose the project, the environment and the engine, and write a name. Automatic backups start on, every day at 3:00 (UTC): you can change them here. In **More options**, the most memory that it can use: 512 MB
 3. The page of the database says what Norix is doing. If it fails, it says why
 4. When it is running, [connect your app](#connect-an-app)
 
@@ -29,7 +29,18 @@ The app must be in the **same [environment](./environments-variables.md#environm
 
 ## What it uses
 
-Its summary shows the processor and the memory of the last hour, [as the one of an app](projects-workloads.md#what-it-uses). A database has no memory limit of its own: it is compared with the memory of its server.
+Its summary shows the processor and the memory of the last hour, [as the one of an app](projects-workloads.md#what-it-uses).
+
+### Its memory
+
+A new one from the panel can use 512 MB at most, so it cannot leave your apps without memory. One from before, or from the API, the CLI, Terraform or a ready-made service, has no limit until you set it: its summary says so, with **Set a limit**.
+
+- Change it in **Settings**, or with `norix databases memory shop 1024`. `none` removes it. **The database does not stop.** Its replica gets the same limit
+- Norix refuses a limit that leaves less than a tenth free, because the database would start again
+- At 90 % of the limit, its summary says that it has little memory left. If it reaches the limit, it starts again
+- Redis uses 80 % of it for your data. Full, it refuses new data and never deletes what it has
+- The limit is reserved memory: it counts when Norix chooses a server for an app, and in the quota of the team
+- The agent of the server has to be 1.0.0 or later. If it is older, the panel says so and the database goes on without a limit
 
 ## Network access
 

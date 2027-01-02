@@ -142,6 +142,7 @@ resource "norix_database" "cache" {
   engine          = "redis"
   backup_schedule = "0 3 * * *"
   backup_keep     = %d
+  memory_limit_mb = %d
 }
 
 resource "norix_shared_variable" "color" {
@@ -150,7 +151,7 @@ resource "norix_shared_variable" "color" {
   value      = %q
 }
 
-%s`, endpoint, os.Getenv("NORIX_TOKEN"), name, keep, value, node)
+%s`, endpoint, os.Getenv("NORIX_TOKEN"), name, keep, 64*keep, value, node)
 	}
 	node := func(zone string, cordoned bool) string {
 		return fmt.Sprintf(`
@@ -169,6 +170,7 @@ resource "norix_node" "first" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("norix_database.cache", "status", "ready"),
 					resource.TestCheckResourceAttr("norix_database.cache", "backup_keep", "3"),
+					resource.TestCheckResourceAttr("norix_database.cache", "memory_limit_mb", "192"),
 					resource.TestMatchResourceAttr("norix_database.cache", "connection_uri", regexp.MustCompile("^redis://default:.+@")),
 					resource.TestCheckResourceAttr("norix_node.first", "labels.disk", "ssd"),
 				),
@@ -180,6 +182,7 @@ resource "norix_node" "first" {
 				Config: config(5, "red", node("tf-test", true)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("norix_database.cache", "backup_keep", "5"),
+					resource.TestCheckResourceAttr("norix_database.cache", "memory_limit_mb", "320"),
 					resource.TestCheckResourceAttr("norix_shared_variable.color", "value", "red"),
 					resource.TestCheckResourceAttr("norix_node.first", "cordoned", "true"),
 				),

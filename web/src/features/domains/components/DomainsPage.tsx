@@ -7,8 +7,10 @@ import { ResourceEmpty } from '../../../shared/ui/ResourceEmpty'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { useList } from '../../../shared/ui/useList'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import '../../../shared/i18n/domain-proof'
 import { domainState } from '../lib/domain-state'
 import { listDomainPages, type DomainPage } from '../services/domain-page-api'
+import { DomainProofSetting } from './DomainProof'
 
 // Each look asks the DNS for every domain.
 const REFRESH_MS = 10_000
@@ -99,6 +101,7 @@ export function DomainsPage() {
       ) : (
         <ResourceEmpty framed icon={<Globe />} title={t('domains.emptyTitle')} description={t('domains.emptyDesc')} actionLabel={t('app.domains.add')} actionHref="/domains/new" />
       )}
+      <DomainProofSetting />
     </section>
   )
 }

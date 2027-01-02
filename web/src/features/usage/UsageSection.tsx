@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import type { ManagedDatabase } from '../../gen/v1/database_pb'
 import type { Workload } from '../../gen/v1/workload_pb'
 import { useLocale } from '../../shared/i18n'
 import '../../shared/i18n/usage'
@@ -13,6 +14,7 @@ import { FormSelect } from '../../shared/ui/FormSelect'
 import { ErrorState, LoadingRows } from '../../shared/ui/States'
 import { UsageChart } from '../../shared/ui/UsageChart'
 import { opsFetch } from '../ops/services/ops-api'
+import { DatabaseMemory } from '../databases/components/DatabaseMemory'
 import { deployApp, patchApp } from '../projects/services/app-page-api'
 import { bytes, cpuScale, megabytes, memoryLow, nextSizes, percent, type Usage } from './lib'
 
@@ -20,16 +22,21 @@ const REFRESH_MS = 30_000
 const HOUR = 3600
 
 /** What an app or a database used during the last hour (#820). */
-export function UsageSection({ path, replicas = 1, quiet, app, mayChange = false, canDeploy = false }: {
+export function UsageSection({ path, replicas = 1, quiet, app, database, compose = false, mayChange = false, canDeploy = false, onChanged, onUsage }: {
   /** The address of its data. */
   path: string
   replicas?: number
   /** Why there is nothing to show: it does not run. */
   quiet?: 'usage.stopped' | 'usage.asleep'
-  /** To give it more memory. A database has no limit of its own. */
+  /** To give it more memory. */
   app?: Workload
+  database?: ManagedDatabase
+  compose?: boolean
   mayChange?: boolean
   canDeploy?: boolean
+  onChanged?: () => void
+  /** For a page that shows more of the same data. */
+  onUsage?: (usage: Usage) => void
 }) {
   const { t, locale, apiError } = useLocale()
   const [found, setFound] = useState<{ usage: Usage; at: number } | null>(null)
@@ -40,11 +47,12 @@ export function UsageSection({ path, replicas = 1, quiet, app, mayChange = false
     try {
       const usage = await opsFetch<Usage>(path)
       setFound({ usage, at: Math.floor(Date.now() / 1000) })
+      onUsage?.(usage)
       setError('')
     } catch (cause) {
       setError(apiError(cause))
     }
-  }, [path, apiError])
+  }, [path, apiError, onUsage])
   useRefresh(refresh, REFRESH_MS)
 
   const usage = found?.usage
@@ -61,14 +69,25 @@ export function UsageSection({ path, replicas = 1, quiet, app, mayChange = false
   else if (error) body = <ErrorState what={t('usage.title')} message={error} onRetry={() => void refresh()} />
   else if (!usage) body = <LoadingRows rows={2} />
   else if (!usage.points.length) body = old ?? <p className="text-sm text-fg-dim">{t('usage.new')}</p>
-  else body = <><Charts usage={usage} at={found.at} />{old}</>
+  else body = (
+    <>
+      <Charts usage={usage} at={found.at} compose={compose} />
+      {database && now && !database.memoryLimitMb ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="min-w-0 flex-1 basis-64 text-sm text-fg-dim">{t('usage.databaseFree', { node: now.memory_node })}</p>
+          {mayChange ? <Button type="button" variant="outline" onClick={() => setRaising(true)}>{t('usage.setLimit')}</Button> : null}
+        </div>
+      ) : null}
+      {old}
+    </>
+  )
 
   return (
     <section aria-label={t('usage.title')}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="nx-card-title">{t('usage.title')}</h2>
-          <p className="text-sm text-fg-dim">{replicas > 1 ? t('usage.replicas', { n: replicas }) : t('usage.period')}</p>
+          <p className="text-sm text-fg-dim">{compose ? t('usage.composePeriod') : replicas > 1 ? t('usage.replicas', { n: replicas }) : t('usage.period')}</p>
         </div>
         <Button asChild variant="outline"><Link to="/observability">{t('usage.compare')}</Link></Button>
       </div>
@@ -78,12 +97,37 @@ export function UsageSection({ path, replicas = 1, quiet, app, mayChange = false
             <h3 className="text-base font-[650] text-warn-text">{t('usage.low')}</h3>
             <p className="text-fg-dim">{t('usage.lowText', { used: bytes(now.memory, locale), limit: bytes(now.memory_limit, locale) })}</p>
           </div>
-          {app && mayChange ? <Button type="button" variant="outline" disabled={!canDeploy} onClick={() => setRaising(true)}>{t('usage.raise')}</Button> : null}
+          {(app || database) && mayChange ? <Button type="button" variant="outline" disabled={!!app && !canDeploy} onClick={() => setRaising(true)}>{t('usage.raise')}</Button> : null}
         </div>
       ) : null}
+      {quiet ? null : usage?.services?.filter((service) => memoryLow(service.memory, service.memory_limit)).map((service) => (
+        <div key={service.name} role="status" className="mb-4 rounded-2xl border border-[var(--nx-card-border)] bg-well px-(--nx-pad) py-4 text-sm">
+          <h3 className="text-base font-[650] text-warn-text [overflow-wrap:anywhere]">{t('usage.serviceLow', { name: service.name })}</h3>
+          <p className="text-fg-dim [overflow-wrap:anywhere]">{t('usage.serviceLowText', { used: bytes(service.memory, locale), limit: bytes(service.memory_limit, locale), name: service.name })}</p>
+        </div>
+      ))}
       <div className="nx-card">
         <div className="nx-well flex flex-col gap-6">{body}</div>
       </div>
+      {database ? (
+        <Dialog open={raising} onOpenChange={setRaising}>
+          <DialogContent>
+            {raising ? (
+              <DatabaseMemory
+                database={database}
+                head={(used) => (
+                  <DialogHeader>
+                    <DialogTitle>{t(database.memoryLimitMb ? 'usage.memoryOf' : 'usage.limitTitle', { name: database.name })}</DialogTitle>
+                    <DialogDescription>{used ? `${t('usage.limitNow', { used })} ` : ''}{t('usage.limitLive')}</DialogDescription>
+                  </DialogHeader>
+                )}
+                onClose={() => setRaising(false)}
+                onDone={() => { setRaising(false); onChanged?.() }}
+              />
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {app ? (
         <Dialog open={raising} onOpenChange={setRaising}>
           <DialogContent>{raising ? <RaiseMemory app={app} room={usage?.room ?? null} onClose={() => setRaising(false)} /> : null}</DialogContent>
@@ -93,7 +137,7 @@ export function UsageSection({ path, replicas = 1, quiet, app, mayChange = false
   )
 }
 
-function Charts({ usage, at }: { usage: Usage; at: number }) {
+function Charts({ usage, at, compose }: { usage: Usage; at: number; compose: boolean }) {
   const { t, locale } = useLocale()
   const { now, points } = usage
   const cpuTop = cpuScale(usage.cpu_peak?.value ?? 0)
@@ -119,7 +163,7 @@ function Charts({ usage, at }: { usage: Usage; at: number }) {
         <UsageChart
           {...shared}
           label={t('ui.memory')}
-          value={now ? (limit ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(limit, locale) }) : bytes(now.memory, locale)) : t('usage.noData')}
+          value={now ? (limit ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(limit, locale) }) : compose ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(now.node_memory, locale) }) : t('usage.noLimit', { value: bytes(now.memory, locale) })) : t('usage.noData')}
           points={points.map((point) => ({ at: point.at, value: point.memory }))}
           peak={usage.memory_peak}
           max={memoryTop}

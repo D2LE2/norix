@@ -15,7 +15,7 @@ func TestNewDatabaseHasOneNode(t *testing.T) {
 	paused, busy, bare := f.addNode("paused"), f.addNode("busy"), f.addNode("bare")
 	_, err := f.admin.Exec(f.ctx, `UPDATE nodes SET cordoned = id = $1::uuid, docker_socket = id <> $2::uuid WHERE organization_id = $3::uuid`, paused, bare, f.org)
 	f.must(err)
-	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "orders", "")
+	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "orders", "", 0)
 	f.must(err)
 
 	// What each node does when it asks for its work.

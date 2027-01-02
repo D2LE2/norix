@@ -161,17 +161,19 @@ func ComputeTeamUsage(ctx context.Context, pool *pgxpool.Pool, organizationID, t
 		return TeamUsageSnapshot{}, fmt.Errorf("disk usage: %w", err)
 	}
 
-	var dbDisk int64
+	var dbDisk, dbMemory int64
 	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(SUM(10 + 10 * (SELECT COUNT(*) FROM managed_database_replicas r WHERE r.database_id = md.id AND r.status NOT IN ('removing', 'old_primary'))), 0)::bigint
+		SELECT COALESCE(SUM(10 + 10 * (SELECT COUNT(*) FROM managed_database_replicas r WHERE r.database_id = md.id AND r.status NOT IN ('removing', 'old_primary'))), 0)::bigint,
+		       COALESCE(SUM(md.memory_limit_mb * (1 + (SELECT COUNT(*) FROM managed_database_replicas r WHERE r.database_id = md.id AND r.status NOT IN ('removing', 'old_primary')))), 0)::bigint
 		FROM managed_databases md
 		JOIN projects p ON p.id = md.project_id AND p.organization_id = md.organization_id
 		WHERE md.organization_id = $1::uuid AND p.team_id = $2::uuid
 		  AND md.status NOT IN ('failed')`,
-		organizationID, teamID).Scan(&dbDisk); err != nil {
-		return TeamUsageSnapshot{}, fmt.Errorf("database disk usage: %w", err)
+		organizationID, teamID).Scan(&dbDisk, &dbMemory); err != nil {
+		return TeamUsageSnapshot{}, fmt.Errorf("database usage: %w", err)
 	}
 	usage.DiskGBUsed += dbDisk
+	usage.MemoryMBUsed += dbMemory
 
 	var copies int64
 	if err := tx.QueryRow(ctx, `

@@ -43,12 +43,15 @@ func openStackSecret(ciphertext, nonce []byte) (string, error) {
 	return string(plain), nil
 }
 
-func writeStackSpec(ctx context.Context, tx pgx.Tx, stackID string, public []string, domains map[string]string) error {
+func writeStackSpec(ctx context.Context, tx pgx.Tx, tenantID, stackID string, public []string, domains map[string]string) error {
 	if public == nil {
 		public = []string{}
 	}
 	if domains == nil {
 		domains = map[string]string{}
+	}
+	if err := checkStackDomains(ctx, tx, tenantID, stackID, domains); err != nil {
+		return err
 	}
 	publicJSON, err := json.Marshal(public)
 	if err != nil {

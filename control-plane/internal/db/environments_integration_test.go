@@ -101,7 +101,7 @@ func TestEnvironmentsAreSeparate(t *testing.T) {
 		}, db.AuditActor{})
 	}
 	database := func(environment string) (db.ManagedDatabase, error) {
-		return db.CreateManagedDatabase(f.ctx, f.app, f.org, project, environment, "postgres", "data", "")
+		return db.CreateManagedDatabase(f.ctx, f.app, f.org, project, environment, "postgres", "data", "", 0)
 	}
 	staging, err := db.CreateEnvironment(f.ctx, f.app, f.org, project, "Staging", "", db.AuditActor{})
 	f.must(err)

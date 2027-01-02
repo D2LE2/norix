@@ -1,0 +1,27 @@
+import type { en } from '../domain-proof'
+
+export const es: Record<keyof typeof en, string> = {
+  'proof.title': 'Demostrar que un dominio es tuyo',
+  'proof.off': 'Desactivado. Basta con que el DNS del dominio apunte a tu nodo.',
+  'proof.offHint': 'Actívalo si en este panel trabaja gente que no se conoce. Los dominios que ya abren siguen igual.',
+  'proof.on': 'Activado. Un dominio nuevo no abre hasta que añadas un código a su DNS.',
+  'proof.turnOn': 'Activar',
+  'proof.turnOff': 'Desactivar',
+  'proof.two': 'Crea estos dos registros donde compraste el dominio',
+  'proof.visits': 'Lleva las visitas a tu nodo',
+  'proof.yours': 'Demuestra que el dominio es tuyo',
+  'proof.copyCode': 'Copiar el código',
+  'proof.done': 'Ya los he creado',
+  'proof.doneOne': 'Ya lo he creado',
+  'proof.again': 'Comprobar otra vez',
+  'proof.state': 'Falta el código',
+  'proof.missing': 'Todavía no vemos el código. El DNS puede tardar unos minutos: no hace falta que lo crees otra vez.',
+  'proof.unknown': 'No se ha podido comprobar: el DNS no respondió. Prueba dentro de un momento.',
+  'proof.portTitle': 'Demuestra que {name} es tuyo',
+  'proof.portHint': 'Crea este registro donde compraste el dominio. El puerto no abre hasta que lo encontremos.',
+  'proof.see': 'Ver el código',
+  'proof.stack': '{name}: demuestra que es tuyo. Crea el registro TXT {record} con el valor {value} y guarda otra vez.',
+  'error.domainOfSandbox': 'Ya lo usa el sandbox {name}. Cierra antes su puerto.',
+  'error.domainOfAnother': 'Lo usa un sandbox de otra organización. Elige otro.',
+  'error.domainOfPanel': '{name} es la dirección del panel. Elige otro.',
+}

@@ -17,9 +17,27 @@ The page of a domain has four steps. When one fails, it says what to do:
 
 The list shows the first thing that is left to do. The panel knows the address of its own server from `NORIX_PUBLIC_URL`. Without it, the page asks for the public IP of the node.
 
-A domain opens one app. To move it to another app, remove it from the first one.
+A domain opens one app. To move it to another app, remove it from the first one. If a [port of a sandbox](./sandboxes.md#ports) has the name, or a name that `*.example.com` covers, Norix says which sandbox it is: close that port first. An app cannot have the address of the panel.
 
 **Removing a domain** closes it when the proxy confirms, usually in a few seconds. The other domains of the app and the panel stay open. The DNS record is yours: delete it where you bought the domain.
+
+## Prove that a domain is yours
+
+Off by default: it is enough that the DNS of the domain points to your node. Turn it on if people who do not know each other work in your panel. Without it, one of them could use a name that another person forgot in the DNS.
+
+The owner changes it at the end of **Domains**, or with `norix domain-proof on`. Then a new domain needs two records:
+
+1. The usual one, which takes the visits to your node
+2. A `TXT` record called `_norix.<domain>`, with the value `norix-verify=<code>` that the page shows
+
+Until the code is there, the domain says **Needs the code**: it does not open, and Norix does not ask for its certificate. Norix looks when you open **Domains** or run `norix domains`, and with **Check again**. The DNS can take some minutes.
+
+- When `example.com` is proved, its subdomains need no code
+- Once it is proved, it stays so: a failure of the DNS does not close it
+- The domains that open when you turn it on stay the same. When you turn it off, the ones that wait open too
+- A local name, such as `app.localhost`, needs no code
+- The [ports of the sandboxes](./sandboxes.md#ports) and the previews need it too. A Compose app does not save a name without its code: the message says which record to create
+- The code is of your organization and of that domain. It is not a secret
 
 ## How it works
 

@@ -3659,8 +3659,11 @@ type DomainRoute struct {
 	LastError      string                 `protobuf:"bytes,6,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	HttpsUrl       string                 `protobuf:"bytes,7,opt,name=https_url,json=httpsUrl,proto3" json:"https_url,omitempty"`
 	EdgeGeneration int64                  `protobuf:"varint,8,opt,name=edge_generation,json=edgeGeneration,proto3" json:"edge_generation,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The TXT record that it still needs, because it does not open until it is there (#829). Empty: it needs none.
+	ProofName     string `protobuf:"bytes,9,opt,name=proof_name,json=proofName,proto3" json:"proof_name,omitempty"`
+	ProofValue    string `protobuf:"bytes,10,opt,name=proof_value,json=proofValue,proto3" json:"proof_value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DomainRoute) Reset() {
@@ -3747,6 +3750,20 @@ func (x *DomainRoute) GetEdgeGeneration() int64 {
 		return x.EdgeGeneration
 	}
 	return 0
+}
+
+func (x *DomainRoute) GetProofName() string {
+	if x != nil {
+		return x.ProofName
+	}
+	return ""
+}
+
+func (x *DomainRoute) GetProofValue() string {
+	if x != nil {
+		return x.ProofValue
+	}
+	return ""
 }
 
 type AssignDomainRequest struct {
@@ -9240,7 +9257,7 @@ const file_v1_workload_proto_rawDesc = "" +
 	"tail_lines\x18\x02 \x01(\x05R\ttailLines\"M\n" +
 	"\x14GetBuildLogsResponse\x12\x1f\n" +
 	"\x05build\x18\x01 \x01(\v2\t.v1.BuildR\x05build\x12\x14\n" +
-	"\x05lines\x18\x02 \x03(\tR\x05lines\"\xf2\x01\n" +
+	"\x05lines\x18\x02 \x03(\tR\x05lines\"\xb2\x02\n" +
 	"\vDomainRoute\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -9251,7 +9268,12 @@ const file_v1_workload_proto_rawDesc = "" +
 	"\n" +
 	"last_error\x18\x06 \x01(\tR\tlastError\x12\x1b\n" +
 	"\thttps_url\x18\a \x01(\tR\bhttpsUrl\x12'\n" +
-	"\x0fedge_generation\x18\b \x01(\x03R\x0eedgeGeneration\"m\n" +
+	"\x0fedge_generation\x18\b \x01(\x03R\x0eedgeGeneration\x12\x1d\n" +
+	"\n" +
+	"proof_name\x18\t \x01(\tR\tproofName\x12\x1f\n" +
+	"\vproof_value\x18\n" +
+	" \x01(\tR\n" +
+	"proofValue\"m\n" +
 	"\x13AssignDomainRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12\x1a\n" +

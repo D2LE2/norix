@@ -70,11 +70,11 @@ The summary of an app and of a database has **Use**: the processor, as a part of
 - The memory is the one of `docker stats`: the files that the system can forget do not count.
 - A minute without data is a gap in the line, and not a zero. An app that is stopped or asleep has no graph.
 - With 90 % of its memory or more, the page says **It has little memory left**. An owner or an administrator can press **Give it more memory**: the app is deployed with the new limit. The window says how much memory of the server nobody reserved.
-- An app without a limit, like the databases that Norix manages, is compared with the memory of its server and has no warning.
+- What has no limit, like a [database](databases.md#its-memory) until you set one, is compared with the memory of its server and has no warning.
 
-The data arrives about a minute after the app starts, and stays for two hours. If the page says that a server does not send it yet, [update its agent](nodes-agents.md#update-agents). The services of a Compose file are not measured.
+The data arrives about a minute after the app starts, and stays for two hours. If the page says that a server does not send it yet, [update its agent](nodes-agents.md#update-agents). A Compose app shows [the sum of its services, and each one](compose-stacks.md#what-it-uses).
 
-From a program, with a token: `GET /api/apps/<id>/usage` and `GET /api/databases/<id>/usage`. The memory is in bytes.
+From a program, with a token: `GET /api/apps/<id>/usage`, `GET /api/databases/<id>/usage` and `GET /api/compose/<id>/usage`. The memory is in bytes.
 
 ## Lifecycle tips
 

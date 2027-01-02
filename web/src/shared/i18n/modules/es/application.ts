@@ -112,7 +112,6 @@ export const es: Record<keyof typeof en, string> = {
   'app.deploy.autoRollback': 'Norix volvió solo a esta versión',
   'app.logHint': 'Lo que escribe la app, en directo.',
   'app.vars.hint': 'La app las lee al arrancar. Un cambio funciona desde el siguiente despliegue.',
-  'app.domains.name': 'Dominio',
   'app.domains.add': 'Añadir dominio',
   'app.domains.hint': 'El nombre con el que se abre la app. Después, Norix te dice qué registro DNS necesitas.',
   'app.volumes.hint': 'Lo que se guarda aquí no se pierde al desplegar otra vez.',

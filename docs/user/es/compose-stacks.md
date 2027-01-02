@@ -40,6 +40,21 @@ docker compose -p norix-<prefijo del stack id> --env-file stack.env \
 
 El build y el `up` corren en segundo plano, así que el agente sigue enviando avisos durante builds largos. El timeout por defecto es una hora. Cámbialo con `NORIX_COMPOSE_UP_TIMEOUT_SECS` en el agente (60–21600).
 
+## Lo que gasta
+
+Su página tiene **Consumo**: el procesador y la memoria de todos sus servicios juntos, durante la última hora, comparados con el servidor. La tabla de servicios dice lo que gasta cada uno ahora, con todos sus contenedores, y su límite. Uno parado no tiene número.
+
+Norix no cambia tu archivo. Para limitar un servicio, escríbelo ahí y despliega otra vez:
+
+```yaml
+services:
+  cache:
+    image: redis:7-alpine
+    mem_limit: 512m
+```
+
+`deploy.resources.limits.memory` también funciona. Cuando un servicio usa el 90 % de su límite, la página dice cuál es.
+
 ## Red
 
 Un stack es del entorno donde lo creas. Todos los stacks y apps de un entorno comparten una red Docker, y los stacks están en el mismo nodo. La red de Producción es `norix-p-<id del proyecto en hex>`; los demás entornos tienen la suya ([Entornos](./environments-variables.md)). El resto de su entorno llega a cada servicio con dos nombres, y otro entorno no:

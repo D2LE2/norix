@@ -40,6 +40,21 @@ docker compose -p norix-<stack id prefix> --env-file stack.env \
 
 The build and `up` run in the background, so the agent keeps sending check-ins during long builds. The default timeout is one hour. Change it with `NORIX_COMPOSE_UP_TIMEOUT_SECS` on the agent (60–21600).
 
+## What it uses
+
+Its page has **Use**: the processor and the memory of all its services together, during the last hour, compared with the server. The table of services says what each one uses now, with all its containers, and its limit. One that is stopped has no number.
+
+Norix does not change your file. To limit a service, write it there and deploy again:
+
+```yaml
+services:
+  cache:
+    image: redis:7-alpine
+    mem_limit: 512m
+```
+
+`deploy.resources.limits.memory` also works. When a service uses 90 % of its limit, the page says which one.
+
 ## Networking
 
 A stack belongs to the environment where you create it. All the stacks and apps of an environment share one Docker network, and the stacks are on the same node. The network of Production is `norix-p-<project id hex>`; the other environments have their own ([Environments](./environments-variables.md)). Each service is reachable from the rest of its environment by two names, and not from another environment:

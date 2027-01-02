@@ -229,6 +229,9 @@ pub struct DesiredManagedDatabase {
     /// Only for a database that has, had or is a replica (#738).
     #[serde(default)]
     pub replication: Option<DesiredReplication>,
+    /// 0: without a limit (#832).
+    #[serde(default, deserialize_with = "deserialize_i64")]
+    pub memory_limit_mb: i64,
 }
 
 /// It has the key of the replica: never write it to the log.

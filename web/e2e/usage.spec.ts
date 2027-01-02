@@ -105,6 +105,78 @@ test('a database shows it before its backups', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('heading', { name: /^(Use|Backups)$/ })).toHaveText(['Use', 'Backups'])
 })
 
+const UNLIMITED = { now: { ...CURRENT, memory: 342 * MB, memory_limit: 0 }, room: { node: 'nodo-2', free_mb: 5018 } }
+/** The panel with one database, and what it gets when somebody saves its memory. */
+async function openDatabase(page: Page, memoryLimitMb: string, usage: object, { path = PAGES.database as string, answer = { json: { database: {} } } as object, ...more } = {}) {
+  await open(page, usage, { path: '/', ...more })
+  await page.route('**/v1.DatabaseService/SetManagedDatabaseMemory', (route) => route.fulfill(answer))
+  await page.route('**/v1.DatabaseService/GetManagedDatabase', (route) => route.fulfill({ json: { database: { id: 'd1', projectId: 'p1', environmentId: 'e1', engine: 'MANAGED_DATABASE_ENGINE_POSTGRES', name: 'orders', status: 'ready', nodeId: 'n1', connectionUri: 'postgres://x', memoryLimitMb } } }))
+  await page.goto(path)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+}
+
+test('a database without a limit gets one in the same place', async ({ page }) => {
+  await openDatabase(page, '0', UNLIMITED)
+  await expect(section(page).getByText('342 MB with no limit')).toBeVisible()
+  await expect(section(page).getByText('It has no memory limit. If it grows a lot, it can leave the other apps of nodo-2 without memory.')).toBeVisible()
+  await section(page).getByRole('button', { name: 'Set a limit' }).click()
+  const window = page.getByRole('dialog', { name: 'Set a limit for orders' })
+  await expect(window.getByText('It uses 342 MB now. The change applies at once, without stopping the database.')).toBeVisible()
+  await expect(window.getByText('nodo-2 has 4.9 GB that nobody reserved.')).toBeVisible()
+  const size = window.getByLabel('Memory, at most')
+  await expect(size).toContainText('512 MB')
+  await size.click()
+  await page.getByRole('option', { name: '256 MB' }).click()
+  await window.getByRole('button', { name: 'Save' }).click()
+  await expect(window.getByRole('alert')).toHaveText('It uses 342 MB now. Choose more, or it would restart.')
+  await size.click()
+  await page.getByRole('option', { name: '1 GB' }).click()
+  const sent = page.waitForRequest(/SetManagedDatabaseMemory$/)
+  await window.getByRole('button', { name: 'Save' }).click()
+  expect((await sent).postDataJSON()).toEqual({ id: 'd1', memoryLimitMb: '1024' })
+  await expect(window).toHaveCount(0)
+})
+
+test('a database with a limit has the same warning as an app, and its settings change it', async ({ page }) => {
+  await openDatabase(page, '768', {})
+  await expect(page.getByText('It has little memory left')).toBeVisible()
+  await expect(page.getByText('It has no memory limit')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Give it more memory' }).click()
+  await expect(page.getByRole('dialog', { name: 'Memory of orders' }).getByLabel('Memory, at most')).toContainText('1 GB')
+  // The panel knows better than this page.
+  await openDatabase(page, '512', UNLIMITED, { path: PAGES['database-settings'], answer: { status: 400, json: { code: 'failed_precondition', message: 'orders uses 700 MB now: choose more, or it would start again' } } })
+  await expect(page.getByLabel('Memory, at most')).toContainText('512 MB')
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await page.getByLabel('Memory, at most').click()
+  await page.getByRole('option', { name: 'No limit' }).click()
+  const sent = page.waitForRequest(/SetManagedDatabaseMemory$/)
+  await page.getByRole('button', { name: 'Save' }).click()
+  expect((await sent).postDataJSON()).toEqual({ id: 'd1' })
+  await expect(page.getByRole('alert')).toHaveText('It uses 700 MB now. Choose more, or it would restart.')
+  await openDatabase(page, '0', { now: null, points: [], old_node: { id: 'n1', name: 'nodo-2' } }, { path: PAGES['database-settings'] })
+  await expect(page.getByText('The agent of nodo-2 is older and cannot limit the memory of a database. Update it.')).toBeVisible()
+})
+
+const COMPOSE = { now: { ...CURRENT, memory: 432 * MB, memory_limit: 0, node_memory: 4096 * MB }, services: [{ name: 'web', cpu: 9, memory: 214 * MB, memory_limit: 0 }, { name: 'cache', cpu: 0.4, memory: 60 * MB, memory_limit: 64 * MB }] }
+
+test('a Compose app has its total, and what each service uses', async ({ page }) => {
+  await open(page, COMPOSE, { path: PAGES.compose })
+  await expect(section(page).getByText('The last hour, with all its services together.')).toBeVisible()
+  await expect(section(page).getByText('432 MB of 4 GB')).toBeVisible()
+  await expect(section(page).getByText('All of nodo-2: 4 GB')).toBeVisible()
+  await expect(section(page).getByRole('status')).toHaveText('cache has little memory leftIt uses 60 MB of 64 MB. That limit is in your Compose file: raise mem_limit in cache and deploy again.')
+  await expect(section(page).getByRole('button')).toHaveCount(0)
+  const row = (name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) })
+  await expect(row('web')).toContainText('214 MB, no limit')
+  await expect(row('cache')).toContainText('60 MB of 64 MB')
+  await expect(row('cache')).toContainText('Little memory')
+  // It ended: there is nothing to say, and not a zero.
+  await expect(row('migrate').getByRole('cell')).toHaveText(['migrate', 'Finished', '—', '—', '—'])
+  await expect(page.getByText('To keep a service from using too much, write mem_limit: 512m in your Compose file.')).toBeVisible()
+  await open(page, { now: null, points: [], old_node: { id: 'n1', name: 'nodo-2' } }, { path: PAGES.compose })
+  await expect(section(page).getByText('nodo-2 does not say yet what its apps use. Update its agent.')).toBeVisible()
+})
+
 test('it looks good', async ({ page }) => {
   test.setTimeout(180_000)
   await looksGood(page, 'usage-app', (look) => open(page, {}, look))
@@ -113,5 +185,12 @@ test('it looks good', async ({ page }) => {
     await page.getByRole('button', { name: /Give it more memory|Subir la memoria/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
   })
-  await looksGood(page, 'usage-database', (look) => open(page, { now: { ...CURRENT, memory_limit: 0 }, room: null }, { ...look, path: PAGES.database }))
+  await looksGood(page, 'usage-database', (look) => openDatabase(page, '0', UNLIMITED, look))
+  await looksGood(page, 'usage-database-limit', async (look) => {
+    await openDatabase(page, '0', UNLIMITED, look)
+    await page.getByRole('button', { name: /Set a limit|Poner un límite/ }).click()
+    await expect(page.getByRole('dialog').getByRole('combobox')).toBeVisible()
+  })
+  await looksGood(page, 'usage-compose', (look) => open(page, COMPOSE, { ...look, path: PAGES.compose }))
+  await looksGood(page, 'usage-database-settings', (look) => openDatabase(page, '512', UNLIMITED, { ...look, path: PAGES['database-settings'] }))
 })

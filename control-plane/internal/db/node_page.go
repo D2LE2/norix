@@ -41,7 +41,7 @@ func ListNodeResources(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID
 			WHERE w.status <> 'deleting'
 			GROUP BY w.id
 			UNION ALL
-			SELECT 'database', d.id::text, COALESCE(d.project_id::text, ''), d.name, d.status, 1, 0, TRUE
+			SELECT 'database', d.id::text, COALESCE(d.project_id::text, ''), d.name, d.status, 1, d.memory_limit_mb, TRUE
 			FROM managed_databases d JOIN nodes n ON n.id = d.node_id
 			WHERE d.node_id::text = $1 AND (d.status <> 'deleting' OR n.status = 'online')
 			UNION ALL

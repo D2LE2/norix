@@ -35,6 +35,8 @@ message ManagedDatabase {
   int64 next_backup_at = 15;
   string environment_id = 16;
   string environment_name = 17;
+  // The most memory that it can use. 0: without a limit.
+  int64 memory_limit_mb = 18;
 }
 
 message ListManagedDatabasesRequest {
@@ -126,9 +128,22 @@ message CreateManagedDatabaseRequest {
   string backup_schedule = 4;
   // Empty: Production (#616).
   string environment_id = 5;
+  // The most memory that it can use. 0: without a limit.
+  int64 memory_limit_mb = 6;
 }
 
 message CreateManagedDatabaseResponse {
+  ManagedDatabase database = 1;
+}
+
+// It changes while the database runs, without stopping it (#832).
+message SetManagedDatabaseMemoryRequest {
+  string id = 1;
+  // 0: without a limit.
+  int64 memory_limit_mb = 2;
+}
+
+message SetManagedDatabaseMemoryResponse {
   ManagedDatabase database = 1;
 }
 
@@ -212,6 +227,7 @@ service DatabaseService {
   rpc DeleteManagedDatabase(DeleteManagedDatabaseRequest) returns (DeleteManagedDatabaseResponse);
   rpc BackupManagedDatabase(BackupManagedDatabaseRequest) returns (BackupManagedDatabaseResponse);
   rpc RestoreManagedDatabase(RestoreManagedDatabaseRequest) returns (RestoreManagedDatabaseResponse);
+  rpc SetManagedDatabaseMemory(SetManagedDatabaseMemoryRequest) returns (SetManagedDatabaseMemoryResponse);
   rpc SetManagedDatabaseBackups(SetManagedDatabaseBackupsRequest) returns (SetManagedDatabaseBackupsResponse);
   rpc DeleteManagedDatabaseBackup(DeleteManagedDatabaseBackupRequest) returns (DeleteManagedDatabaseBackupResponse);
   rpc RevealManagedDatabaseUri(RevealManagedDatabaseUriRequest) returns (RevealManagedDatabaseUriResponse);

@@ -420,6 +420,9 @@ message DomainRoute {
   string last_error = 6;
   string https_url = 7;
   int64 edge_generation = 8;
+  // The TXT record that it still needs, because it does not open until it is there (#829). Empty: it needs none.
+  string proof_name = 9;
+  string proof_value = 10;
 }
 
 message AssignDomainRequest {

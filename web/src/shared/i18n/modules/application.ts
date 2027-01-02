@@ -111,7 +111,6 @@ export const en = {
   'app.deploy.autoRollback': 'Norix went back to this version by itself',
   'app.logHint': 'What the app writes, live.',
   'app.vars.hint': 'The app reads them when it starts. A change works from the next deployment.',
-  'app.domains.name': 'Domain',
   'app.domains.add': 'Add domain',
   'app.domains.hint': 'The name that opens the app. Norix then says which DNS record you need.',
   'app.volumes.hint': 'What is saved here is not lost when you deploy again.',

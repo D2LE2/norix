@@ -51,7 +51,7 @@ func TestManagedDatabaseOperations(t *testing.T) {
 	if _, err := admin.Exec(ctx, `INSERT INTO environments (organization_id, project_id, name, slug) VALUES ($1::uuid, $2::uuid, 'Production', 'production')`, org, project); err != nil {
 		t.Fatal(err)
 	}
-	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "", "postgres", "shop", "")
+	created, err := db.CreateManagedDatabase(ctx, pool, org, project, "", "postgres", "shop", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

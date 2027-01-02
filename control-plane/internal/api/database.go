@@ -52,6 +52,7 @@ func managedDBToProto(item db.ManagedDatabase) *paasv1.ManagedDatabase {
 		ContainerId:     item.ContainerID,
 		LastError:       item.LastError,
 		BackupKeep:      item.BackupKeep,
+		MemoryLimitMb:   item.MemoryLimitMB,
 	}
 	if item.NextBackupAt != nil {
 		out.NextBackupAt = item.NextBackupAt.Unix()
@@ -103,14 +104,14 @@ func (service DatabaseService) CreateManagedDatabase(ctx context.Context, reques
 		return nil, invalidArgument("engine is required")
 	}
 	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), db.QuotaDelta{
-		AdditionalDiskGB: 10,
+		AdditionalDiskGB: 10, AdditionalMemoryMB: request.GetMemoryLimitMb(),
 	}); err != nil {
 		return nil, err
 	}
 	if err := requireNodeInHostedMode(ctx, service.pool, identity.OrganizationID); err != nil {
 		return nil, err
 	}
-	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId(), engine, request.GetName(), request.GetBackupSchedule())
+	item, err := db.CreateManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetProjectId(), request.GetEnvironmentId(), engine, request.GetName(), request.GetBackupSchedule(), request.GetMemoryLimitMb())
 	if err != nil {
 		if errors.Is(err, db.ErrEnvironmentInvalid) {
 			return nil, environmentError("create managed database", err)
@@ -276,6 +277,39 @@ func (service DatabaseService) SetManagedDatabaseBackups(ctx context.Context, re
 		return nil, internalError("set database backups", err)
 	}
 	return &paasv1.SetManagedDatabaseBackupsResponse{Database: managedDBToProto(item)}, nil
+}
+
+func (service DatabaseService) SetManagedDatabaseMemory(ctx context.Context, request *paasv1.SetManagedDatabaseMemoryRequest) (*paasv1.SetManagedDatabaseMemoryResponse, error) {
+	identity, actor, err := replicaCaller(ctx, request.GetId())
+	if err != nil {
+		return nil, err
+	}
+	item, err := db.GetManagedDatabase(ctx, service.pool, identity.OrganizationID, request.GetId())
+	if err != nil {
+		return nil, replicaError("load the database", err)
+	}
+	more := request.GetMemoryLimitMb() - item.MemoryLimitMB
+	if more > 0 {
+		replicas, err := db.ListManagedReplicas(ctx, service.pool, identity.OrganizationID, item.ID)
+		if err != nil {
+			return nil, internalError("list database replicas", err)
+		}
+		copies := int64(1)
+		for _, replica := range replicas {
+			if replica.Status != "removing" && replica.Status != "old_primary" {
+				copies++
+			}
+		}
+		if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, item.ProjectID, db.QuotaDelta{AdditionalMemoryMB: more * copies}); err != nil {
+			return nil, err
+		}
+	}
+	if err := db.SetManagedDatabaseMemory(ctx, service.pool, identity.OrganizationID, item.ID, request.GetMemoryLimitMb(), actor); err != nil {
+		return nil, replicaError("set the memory of a database", err)
+	}
+	item.MemoryLimitMB = request.GetMemoryLimitMb()
+	NotifyDesiredChanged("")
+	return &paasv1.SetManagedDatabaseMemoryResponse{Database: managedDBToProto(item)}, nil
 }
 
 func (service DatabaseService) DeleteManagedDatabaseBackup(ctx context.Context, request *paasv1.DeleteManagedDatabaseBackupRequest) (*paasv1.DeleteManagedDatabaseBackupResponse, error) {

@@ -111,6 +111,11 @@ enum Commands {
         #[arg(long)]
         project: String,
     },
+    /// Whether a new domain needs a code in its DNS before it opens. Without a value, it says how it is
+    DomainProof {
+        #[arg(value_parser = ["on", "off"])]
+        value: Option<String>,
+    },
     /// List the nodes, stop new apps on one, empty it or remove it
     Nodes {
         #[command(subcommand)]
@@ -523,6 +528,18 @@ fn run() -> Result<()> {
                 "/v1.WorkloadService/ListDomains",
                 &json!({ "projectId": project }),
             )?;
+            print_value(cli.output, &body)?;
+        }
+        Commands::DomainProof { value } => {
+            client.require_token()?;
+            let path = "/api/domain-proof";
+            let request = match value {
+                Some(value) => client
+                    .request(reqwest::Method::PUT, path)
+                    .json(&json!({ "enabled": value == "on" })),
+                None => client.request(reqwest::Method::GET, path),
+            };
+            let body: serde_json::Value = client.send(request)?.json()?;
             print_value(cli.output, &body)?;
         }
         Commands::Nodes { command } => {

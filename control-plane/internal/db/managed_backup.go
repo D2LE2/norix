@@ -235,14 +235,14 @@ func GetManagedDatabase(ctx context.Context, pool *pgxpool.Pool, tenantID, datab
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, project_id::text, environment_id::text, (SELECT e.name FROM environments e WHERE e.id = environment_id) AS environment_name, engine, name, status,
 		       COALESCE(node_id::text, ''), volume_path, backup_schedule, last_backup_at,
-		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at
+		       COALESCE(host_port, 0), COALESCE(container_id, ''), COALESCE(connection_uri, ''), COALESCE(last_error, ''), backup_keep, backup_next_at, memory_limit_mb
 		FROM managed_databases
 		WHERE id = $1::uuid AND organization_id = $2::uuid`,
 		databaseID, tenantID,
 	).Scan(
 		&item.ID, &item.OrganizationID, &item.ProjectID, &item.EnvironmentID, &item.EnvironmentName, &item.Engine, &item.Name, &item.Status,
 		&item.NodeID, &item.VolumePath, &item.BackupSchedule, &lastBackup,
-		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt,
+		&item.HostPort, &item.ContainerID, &item.ConnectionURI, &item.LastError, &item.BackupKeep, &item.NextBackupAt, &item.MemoryLimitMB,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {

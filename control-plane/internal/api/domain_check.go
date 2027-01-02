@@ -29,6 +29,8 @@ type domainCheck struct {
 	Found []string `json:"found"`
 	// Certificate: internal, ok, waiting (no valid one yet), closed (port 443 does not answer), unknown.
 	Certificate string `json:"certificate"`
+	// Proof is the record that is missing. Until it is there, the domain does not open (#829).
+	Proof *proofCheck `json:"proof"`
 }
 
 type hostResolver interface {
@@ -54,7 +56,20 @@ func DomainsHandler(appPool, systemPool *pgxpool.Pool) http.HandlerFunc {
 			http.Error(response, internalError("read for a page", err).Error(), http.StatusInternalServerError)
 			return
 		}
+		proofs, proved, err := proveWaiting(request.Context(), appPool, identity.OrganizationID, pages)
+		if err == nil && proved {
+			pages, err = db.ListDomainPages(request.Context(), appPool, identity.OrganizationID, id)
+		}
+		if err != nil {
+			http.Error(response, internalError("look for the codes of the domains", err).Error(), http.StatusInternalServerError)
+			return
+		}
 		checks := checkDomains(request.Context(), net.DefaultResolver, pages, panelAddress(request.Context(), net.DefaultResolver), ownPrefixes())
+		for i := range checks {
+			if checks[i].DomainPage.Proof != nil {
+				checks[i].Proof = proofs[checks[i].ID]
+			}
+		}
 		if id == "" {
 			writeJSON(response, map[string]any{"domains": checks})
 			return
@@ -81,7 +96,7 @@ func checkDomains(ctx context.Context, resolver hostResolver, pages []db.DomainP
 			switch {
 			case check.TLSMode == "internal":
 				check.Certificate = "internal"
-			case check.Address == "" || check.DNS == "missing": // no certificate without DNS
+			case check.Address == "" || check.DNS == "missing" || page.Proof != nil: // no certificate without DNS
 				check.Certificate = "unknown"
 			default:
 				check.Certificate = certificateState(ctx, net.JoinHostPort(check.Address, db.EdgeHTTPSPort()), check.Hostname, nil)

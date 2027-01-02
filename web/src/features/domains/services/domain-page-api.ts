@@ -19,6 +19,8 @@ export type DomainPage = {
   address: string
   dns: 'local' | 'missing' | 'other' | 'ok' | 'unknown'
   found: string[]
+  /** The TXT record that is missing: the domain does not open until it is there (#829). */
+  proof: { name: string; value: string; state: 'missing' | 'unknown' } | null
   certificate: 'internal' | 'ok' | 'waiting' | 'closed' | 'unknown'
 }
 

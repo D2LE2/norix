@@ -69,11 +69,11 @@ El resumen de una app y de una base de datos tiene **Consumo**: el procesador, c
 - La memoria es la de `docker stats`: no cuentan los archivos que el sistema puede soltar.
 - Un minuto sin datos es un hueco en la línea, y no un cero. Una app parada o dormida no tiene gráfico.
 - Con el 90 % de su memoria o más, la página dice **Le queda poca memoria**. Un propietario o un administrador puede pulsar **Subir la memoria**: la app se despliega con el límite nuevo. La ventana dice cuánta memoria del servidor queda sin reservar.
-- Una app sin límite, como las bases de datos que gestiona Norix, se compara con la memoria de su servidor y no tiene aviso.
+- Lo que no tiene límite, como una [base de datos](databases.md#su-memoria) hasta que le pones uno, se compara con la memoria de su servidor y no tiene aviso.
 
-Los datos llegan un minuto después de que la app arranque, más o menos, y se guardan dos horas. Si la página dice que un servidor todavía no los envía, [actualiza su agente](nodes-agents.md#actualizar-los-agents). Los servicios de un archivo Compose no se miden.
+Los datos llegan un minuto después de que la app arranque, más o menos, y se guardan dos horas. Si la página dice que un servidor todavía no los envía, [actualiza su agente](nodes-agents.md#actualizar-los-agents). Una app de Compose enseña [la suma de sus servicios, y cada uno](compose-stacks.md#lo-que-gasta).
 
-Desde un programa, con un token: `GET /api/apps/<id>/usage` y `GET /api/databases/<id>/usage`. La memoria va en bytes.
+Desde un programa, con un token: `GET /api/apps/<id>/usage`, `GET /api/databases/<id>/usage` y `GET /api/compose/<id>/usage`. La memoria va en bytes.
 
 ## Consejos
 

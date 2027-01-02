@@ -5,7 +5,7 @@
 ## Crear
 
 1. Abre **Bases de datos** → **Nueva base de datos**
-2. Elige el proyecto, el entorno y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas
+2. Elige el proyecto, el entorno y el motor, y escribe un nombre. Las copias automáticas vienen activadas, cada día a las 3:00 (UTC): ahí mismo puedes cambiarlas. En **Más opciones**, la memoria como máximo: 512 MB
 3. La página de la base de datos dice qué está haciendo Norix. Si falla, dice por qué
 4. Cuando está en marcha, [conecta tu app](#conectar-una-app)
 
@@ -29,7 +29,18 @@ La app tiene que estar en el **mismo [entorno](./environments-variables.md#entor
 
 ## Lo que gasta
 
-Su resumen enseña el procesador y la memoria de la última hora, [como el de una app](projects-workloads.md#lo-que-gasta). Una base de datos no tiene un límite de memoria propio: se compara con la memoria de su servidor.
+Su resumen enseña el procesador y la memoria de la última hora, [como el de una app](projects-workloads.md#lo-que-gasta).
+
+### Su memoria
+
+Una nueva del panel puede usar 512 MB como máximo, y así no deja sin memoria a tus apps. Una de antes, o creada con la API, la CLI, Terraform o un servicio preparado, no tiene límite hasta que lo pones: su resumen lo dice, con **Poner un límite**.
+
+- Cámbialo en **Ajustes**, o con `norix databases memory shop 1024`. Con `none` lo quitas. **La base de datos no se para.** Su réplica tiene el mismo límite
+- Norix no acepta un límite que deje libre menos de una décima parte, porque la base de datos se reiniciaría
+- Al 90 % del límite, su resumen dice que le queda poca memoria. Si llega al límite, se reinicia
+- Redis usa el 80 % para tus datos. Si se llena, rechaza datos nuevos y nunca borra los que tiene
+- El límite es memoria reservada: cuenta cuando Norix elige un servidor para una app, y en la cuota del equipo
+- El agente del servidor tiene que ser 1.0.0 o posterior. Si es anterior, el panel lo dice y la base de datos sigue sin límite
 
 ## Acceso por red
 

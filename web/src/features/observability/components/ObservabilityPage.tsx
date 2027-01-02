@@ -167,16 +167,16 @@ function Apps({ page }: { page: Shown }) {
         </thead>
         <tbody>
           {page.apps.map((app) => {
-            const low = memoryLow(app.memory, app.memory_limit)
+            const low = app.low || memoryLow(app.memory, app.memory_limit)
             const used = bytes(app.memory, locale)
             return (
               <tr key={app.id}>
                 <td className="nx-cell-primary">
-                  <Link to={`/projects/${app.project_id}/workloads/${app.id}`} className="inline-block min-h-6 min-w-6 leading-6 hover:underline [overflow-wrap:anywhere]">{app.name}</Link>
+                  <Link to={app.kind === 'database' ? `/databases/${app.id}` : `/projects/${app.project_id}/${app.kind === 'compose' ? 'compose' : 'workloads'}/${app.id}`} className="inline-block min-h-6 min-w-6 leading-6 hover:underline [overflow-wrap:anywhere]">{app.name}</Link>
                   <span className="block text-sm font-normal text-fg-dim [overflow-wrap:anywhere]">{[app.project, app.environment].filter(Boolean).join(' / ')}</span>
                 </td>
                 <td data-label={t('ui.cpu')}>{percent(app.cpu, locale)}</td>
-                <td data-label={t('ui.memory')}>{app.memory_limit ? t('usage.of', { value: used, whole: bytes(app.memory_limit, locale) }) : used}</td>
+                <td data-label={t('ui.memory')}>{app.memory_limit ? t('usage.of', { value: used, whole: bytes(app.memory_limit, locale) }) : app.kind === 'compose' ? t(app.services === 1 ? 'usage.oneService' : 'usage.services', { value: used, n: app.services }) : t('usage.free', { value: used })}</td>
                 <td data-label={t('ui.state')}><StatusBadge tone={low ? 'warn' : 'ok'} label={t(low ? 'metrics.appLow' : 'metrics.appFine')} /></td>
               </tr>
             )

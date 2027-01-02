@@ -18,6 +18,11 @@ type Peak = { at: number; value: number } | null
 
 /** The highest use of an app during the period. The memory is in bytes. */
 export type AppMetrics = {
+  kind: 'app' | 'compose' | 'database'
+  /** Only for a Compose app. */
+  services: number
+  /** One of its services was near its limit in the last hour. */
+  low: boolean
   id: string
   name: string
   project_id: string

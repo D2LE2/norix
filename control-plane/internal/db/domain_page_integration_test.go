@@ -37,7 +37,7 @@ func TestDomainNameIsValid(t *testing.T) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
-	for _, name := range []string{"https://Shop.example.com/", "app.localhost", "*.example.com", "xn--ao-zja.example.com", "192.0.2.1"} {
+	for _, name := range []string{"https://Shop.example.com/", "app.localhost", "*.wild.example.com", "xn--ao-zja.example.com", "192.0.2.1"} {
 		if _, err := db.AssignDomain(f.ctx, f.app, f.org, f.workload, name, "", db.AuditActor{}); err != nil {
 			t.Errorf("%q: %v", name, err)
 		}
