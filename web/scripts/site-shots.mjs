@@ -26,7 +26,7 @@ const FIX = {
   '/api/metrics': ({ nodes: [first], ...metrics }) => {
     const all = first.points.flatMap((point, i) => [point, ...(first.points[i + 1]?.at - point.at > 60 ? Array.from({ length: (first.points[i + 1].at - point.at) / 60 - 1 }, (_, n) => ({ ...point, at: point.at + (n + 1) * 60 })) : [])])
     const second = { ...first, id: 'n2', name: 'fra-2', cpu: 34, disk_free_mb: 41_000, points: all.map((point, i) => ({ at: point.at, cpu: 30 + (i % 7) * 2, memory_free_mb: 1100 - i * 4 })), cpu_peak: { ...first.cpu_peak, value: 43 }, memory_peak: { ...first.memory_peak, value: 3190 } }
-    return { ...metrics, nodes: [{ ...first, points: all }, second], apps: metrics.apps.map((app) => ({ ...app, memory: Math.min(app.memory, 190 * 1048576) })) }
+    return { ...metrics, nodes: [{ ...first, points: all }, second], apps: metrics.apps.map((app) => ({ ...app, memory: Math.min(app.memory, 190 * 1048576), low: false })) }
   },
   '/api/apps/a1/usage': (usage) => ({ ...usage, now: { ...usage.now, memory: usage.now.memory * 0.7 }, memory_peak: { ...usage.memory_peak, value: usage.memory_peak.value * 0.7 }, points: usage.points.map((point) => ({ ...point, memory: point.memory * 0.7 })) }),
   '/api/projects/p1': (project) => ({ ...project, resources: project.resources.map((item) => (item.kind === 'job' ? { ...item, status: 'succeeded' } : item)) }),
