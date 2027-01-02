@@ -505,6 +505,14 @@ if [[ -n "${NORIX_SANDBOX_EXAMPLES:-}" ]]; then
       PATH="$WORK/bin:$PATH" sh "$starter" "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$starter: $(tail -30 "$WORK/starter")"
       log "$(basename "$starter") builds its template"
     done
+    # The kits (#439, #493), with what a sandbox reaches while it prepares them.
+    for kit in browser mcp-files; do
+      on_second kit prepare "$kit" --project "$NORIX_SANDBOX_PROJECT" >"$WORK/starter" 2>&1 || fail "$kit: $(tail -30 "$WORK/starter")"
+      log "the kit $kit is ready"
+    done
+    on_second create --project "$NORIX_SANDBOX_PROJECT" --name shop --template browser --memory-mb 1024 >/dev/null
+    on_second screen --id shop --file "$WORK/shop.png" && [[ "$(head -c 4 "$WORK/shop.png" | tail -c 3)" == PNG ]] || fail "the screen of a browser"
+    on_second kill --id shop >/dev/null
   fi
   until_is 0 there
 fi
