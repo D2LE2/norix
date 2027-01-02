@@ -172,13 +172,13 @@ export class Sandbox {
 
   /** What the screen of a browser or a desktop shows, a PNG. */
   async screen(): Promise<Uint8Array> {
-    return Buffer.from((await this.client.sandboxApi<{ png: string }>("GetSandboxScreen", { id: this.id })).png, "base64");
+    return decode((await this.client.sandboxApi<{ png: string }>("GetSandboxScreen", { id: this.id })).png);
   }
 
   /** Uses the mouse and the keyboard, and gives the screen after that. */
   async input(...actions: ScreenAction[]): Promise<Uint8Array> {
     const { screen } = await this.client.sandboxApi<{ screen: { png: string } }>("SendSandboxInput", { id: this.id, actions, screen: true });
-    return Buffer.from(screen.png, "base64");
+    return decode(screen.png);
   }
 
   /** The path in the panel, and the token, of its browser (CDP) or of its server of tools (MCP). */
