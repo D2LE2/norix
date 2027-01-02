@@ -33,10 +33,11 @@ func drainError(format string, args ...any) error {
 	return fmt.Errorf("%w"+format, append([]any{ErrLogDrain}, args...)...)
 }
 
-// LogDrain is a place outside of Norix for the logs, the metrics and the traces of the apps (#481).
+// LogDrain is a place outside of Norix for the logs, the metrics and the traces of the apps, and for what the
+// commands of the sandboxes write (#481).
 type LogDrain struct {
 	ID, Name, ProjectID, WorkloadID, Kind, Target string
-	Logs, Metrics, Traces, Enabled                bool
+	Logs, Metrics, Traces, Sandboxes, Enabled     bool
 	Nodes                                         []LogDrainNode
 	Config                                        LogDrainConfig
 }
@@ -69,14 +70,16 @@ func (d *LogDrain) check() error {
 		return drainError("write a name of 80 characters at most")
 	case !slices.Contains([]string{"http", "syslog", "otlp"}, d.Kind):
 		return drainError("the kind is http, syslog or otlp")
-	case !d.Logs && !d.Metrics && !d.Traces:
-		return drainError("choose what to send: logs, metrics or traces")
+	case !d.Logs && !d.Metrics && !d.Traces && !d.Sandboxes:
+		return drainError("choose what to send: logs, metrics, traces or sandboxes")
 	case d.Kind != "otlp" && (d.Metrics || d.Traces):
 		return drainError("metrics and traces need the kind otlp")
 	case d.Traces && d.ProjectID == "":
 		return drainError("traces need a project: its apps receive the address and its headers")
 	case d.WorkloadID != "" && d.ProjectID == "":
 		return drainError("an app needs its project")
+	case d.Sandboxes && d.WorkloadID != "":
+		return drainError("the sandboxes are not of an app: choose a project, or everything")
 	}
 	return nil
 }
@@ -125,13 +128,13 @@ func (c *LogDrainConfig) check(kind string) (target string, err error) {
 }
 
 const drainColumns = `d.id::text, d.name, COALESCE(d.project_id::text, ''), COALESCE(d.workload_id::text, ''), d.kind, d.target_hint,
-	d.logs, d.metrics, d.traces, d.enabled, d.config_ciphertext, d.config_nonce`
+	d.logs, d.metrics, d.traces, d.sandboxes, d.enabled, d.config_ciphertext, d.config_nonce`
 
 func scanDrain(row pgx.CollectableRow) (LogDrain, error) {
 	var d LogDrain
 	var ciphertext, nonce []byte
 	if err := row.Scan(&d.ID, &d.Name, &d.ProjectID, &d.WorkloadID, &d.Kind, &d.Target,
-		&d.Logs, &d.Metrics, &d.Traces, &d.Enabled, &ciphertext, &nonce); err != nil {
+		&d.Logs, &d.Metrics, &d.Traces, &d.Sandboxes, &d.Enabled, &ciphertext, &nonce); err != nil {
 		return d, err
 	}
 	plain, err := openVariableValue(ciphertext, nonce)
@@ -251,13 +254,13 @@ func SaveLogDrain(ctx context.Context, pool *pgxpool.Pool, tenantID string, in L
 			return err
 		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO log_drains (id, organization_id, project_id, workload_id, name, kind, target_hint, config_ciphertext, config_nonce, logs, metrics, traces, enabled)
-			VALUES (COALESCE(NULLIF($1, '')::uuid, gen_random_uuid()), $2::uuid, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			INSERT INTO log_drains (id, organization_id, project_id, workload_id, name, kind, target_hint, config_ciphertext, config_nonce, logs, metrics, traces, sandboxes, enabled)
+			VALUES (COALESCE(NULLIF($1, '')::uuid, gen_random_uuid()), $2::uuid, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			ON CONFLICT (id) DO UPDATE SET project_id = excluded.project_id, workload_id = excluded.workload_id, name = excluded.name,
 				kind = excluded.kind, target_hint = excluded.target_hint, config_ciphertext = excluded.config_ciphertext, config_nonce = excluded.config_nonce,
-				logs = excluded.logs, metrics = excluded.metrics, traces = excluded.traces, enabled = excluded.enabled, updated_at = NOW()
+				logs = excluded.logs, metrics = excluded.metrics, traces = excluded.traces, sandboxes = excluded.sandboxes, enabled = excluded.enabled, updated_at = NOW()
 			RETURNING id::text`, in.ID, tenantID, in.ProjectID, in.WorkloadID, in.Name, in.Kind, in.Target, ciphertext, nonce,
-			in.Logs, in.Metrics, in.Traces, in.Enabled).Scan(&in.ID); err != nil {
+			in.Logs, in.Metrics, in.Traces, in.Sandboxes, in.Enabled).Scan(&in.ID); err != nil {
 			return err
 		}
 		out = in
@@ -285,24 +288,31 @@ func DeleteLogDrain(ctx context.Context, pool *pgxpool.Pool, tenantID, id string
 // HasLogDrains is all that a node asks while nobody uses them.
 func HasLogDrains(ctx context.Context, pool *pgxpool.Pool, tenantID string) (found bool, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM log_drains WHERE enabled AND (logs OR metrics))`).Scan(&found)
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM log_drains WHERE enabled AND (logs OR metrics OR sandboxes))`).Scan(&found)
 	})
 	return found, err
 }
 
-// LogDrainApp is an app, or a Compose app, that a node runs.
-type LogDrainApp struct{ ID, Name, ProjectID, ProjectName, EnvironmentName string }
+// LogDrainApp is an app, a Compose app or a sandbox that a node runs.
+type LogDrainApp struct {
+	ID, Name, ProjectID, ProjectName, EnvironmentName string
+	Sandbox                                           bool
+}
 
 // LogDrainsOfNode gives a node its apps, and only the drains that take something from them.
 func LogDrainsOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string) (drains []LogDrain, apps []LogDrainApp, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT a.id::text, a.name, p.id::text, p.name, COALESCE(e.name, '')
+			SELECT a.id::text, a.name, p.id::text, p.name, COALESCE(e.name, ''), a.sandbox
 			FROM (
-				SELECT w.id, w.name, w.project_id, w.environment_id FROM workloads w
+				SELECT w.id, w.name, w.project_id, w.environment_id, FALSE AS sandbox FROM workloads w
 				WHERE EXISTS (SELECT 1 FROM workload_replicas r WHERE r.workload_id = w.id AND r.assigned_node_id = $1::uuid)
 				UNION ALL
-				SELECT s.id, s.name, s.project_id, s.environment_id FROM compose_stacks s WHERE s.assigned_node_id = $1::uuid
+				SELECT s.id, s.name, s.project_id, s.environment_id, FALSE FROM compose_stacks s WHERE s.assigned_node_id = $1::uuid
+				UNION ALL
+				-- One can end before its node asks who it was.
+				SELECT s.id, s.name, s.project_id, NULL, TRUE FROM sandboxes s
+				WHERE s.node_id = $1::uuid AND (s.state NOT IN ('expired', 'deleted') OR s.updated_at > NOW() - INTERVAL '10 minutes')
 			) a JOIN projects p ON p.id = a.project_id LEFT JOIN environments e ON e.id = a.environment_id`, nodeID)
 		if err != nil {
 			return err
@@ -310,7 +320,7 @@ func LogDrainsOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 		if apps, err = pgx.CollectRows(rows, pgx.RowToStructByPos[LogDrainApp]); err != nil {
 			return err
 		}
-		rows, err = tx.Query(ctx, `SELECT `+drainColumns+` FROM log_drains d WHERE d.enabled AND (d.logs OR d.metrics) ORDER BY d.created_at`)
+		rows, err = tx.Query(ctx, `SELECT `+drainColumns+` FROM log_drains d WHERE d.enabled AND (d.logs OR d.metrics OR d.sandboxes) ORDER BY d.created_at`)
 		if err != nil {
 			return err
 		}
@@ -323,7 +333,8 @@ func LogDrainsOfNode(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 		})
 		drains = slices.DeleteFunc(all, func(d LogDrain) bool {
 			return d.ID == "" || !slices.ContainsFunc(apps, func(app LogDrainApp) bool {
-				return (d.ProjectID == "" || d.ProjectID == app.ProjectID) && (d.WorkloadID == "" || d.WorkloadID == app.ID)
+				return (app.Sandbox && d.Sandboxes || !app.Sandbox && (d.Logs || d.Metrics)) &&
+					(d.ProjectID == "" || d.ProjectID == app.ProjectID) && (d.WorkloadID == "" || d.WorkloadID == app.ID)
 			})
 		})
 		return err

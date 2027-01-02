@@ -619,15 +619,17 @@ message DesiredLogDrain {
   string workload_id = 7;
   bool logs = 8;
   bool metrics = 9;
+  bool sandboxes = 10;
 }
 
 message LogDrainApp {
-  // Of the app, or of the Compose app.
+  // Of the app, of the Compose app, or of the sandbox.
   string id = 1;
   string name = 2;
   string project_id = 3;
   string project_name = 4;
   string environment_name = 5;
+  bool sandbox = 6;
 }
 
 message ReportLogDrainsRequest {

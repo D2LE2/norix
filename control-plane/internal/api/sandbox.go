@@ -558,7 +558,7 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 		}
 		return output, code, err
 	}
-	stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "exec", Command: argv, TimeoutSeconds: int32(timeout.Seconds())})
+	stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "exec", Logged: true, Command: argv, TimeoutSeconds: int32(timeout.Seconds())})
 	if err != nil {
 		return "", 1, err
 	}
@@ -622,7 +622,7 @@ func (service SandboxService) streamExec(ctx context.Context, request *paasv1.St
 	var stream sandboxStream
 	if err == nil {
 		stream, err = openSandbox(ctx, service.pool, item, sandboxOperation{
-			Op: "exec", Command: request.GetCommand(), Env: request.GetEnv(), Cwd: request.GetCwd(), TimeoutSeconds: request.GetTimeoutSeconds(),
+			Op: "exec", Logged: true, Command: request.GetCommand(), Env: request.GetEnv(), Cwd: request.GetCwd(), TimeoutSeconds: request.GetTimeoutSeconds(),
 		})
 	}
 	if err != nil {

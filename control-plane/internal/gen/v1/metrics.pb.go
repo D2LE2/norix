@@ -886,10 +886,12 @@ type LogDrain struct {
 	// Only with otlp.
 	Metrics bool `protobuf:"varint,8,opt,name=metrics,proto3" json:"metrics,omitempty"`
 	// Only with otlp and a project. The apps receive the address and its headers in the OTEL_… variables.
-	Traces        bool            `protobuf:"varint,9,opt,name=traces,proto3" json:"traces,omitempty"`
-	Enabled       bool            `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	HeaderNames   []string        `protobuf:"bytes,11,rep,name=header_names,json=headerNames,proto3" json:"header_names,omitempty"`
-	Nodes         []*LogDrainNode `protobuf:"bytes,12,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Traces      bool            `protobuf:"varint,9,opt,name=traces,proto3" json:"traces,omitempty"`
+	Enabled     bool            `protobuf:"varint,10,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	HeaderNames []string        `protobuf:"bytes,11,rep,name=header_names,json=headerNames,proto3" json:"header_names,omitempty"`
+	Nodes       []*LogDrainNode `protobuf:"bytes,12,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	// What the commands of the sandboxes write, without the terminals. Not with a workload_id.
+	Sandboxes     bool `protobuf:"varint,13,opt,name=sandboxes,proto3" json:"sandboxes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1006,6 +1008,13 @@ func (x *LogDrain) GetNodes() []*LogDrainNode {
 		return x.Nodes
 	}
 	return nil
+}
+
+func (x *LogDrain) GetSandboxes() bool {
+	if x != nil {
+		return x.Sandboxes
+	}
+	return false
 }
 
 type LogDrainNode struct {
@@ -1487,7 +1496,7 @@ const file_v1_metrics_proto_rawDesc = "" +
 	"\x16UpsertAlertRuleRequest\x12!\n" +
 	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"<\n" +
 	"\x17UpsertAlertRuleResponse\x12!\n" +
-	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"\xc5\x02\n" +
+	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"\xe3\x02\n" +
 	"\bLogDrain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -1503,7 +1512,8 @@ const file_v1_metrics_proto_rawDesc = "" +
 	"\aenabled\x18\n" +
 	" \x01(\bR\aenabled\x12!\n" +
 	"\fheader_names\x18\v \x03(\tR\vheaderNames\x12&\n" +
-	"\x05nodes\x18\f \x03(\v2\x10.v1.LogDrainNodeR\x05nodes\"\x91\x02\n" +
+	"\x05nodes\x18\f \x03(\v2\x10.v1.LogDrainNodeR\x05nodes\x12\x1c\n" +
+	"\tsandboxes\x18\r \x01(\bR\tsandboxes\"\x91\x02\n" +
 	"\fLogDrainNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
 	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12\x12\n" +

@@ -217,6 +217,7 @@ type sandboxOperation struct {
 	Session        string            `json:"session,omitempty"`
 	Seen           *uint64           `json:"seen,omitempty"`
 	Background     bool              `json:"background,omitempty"`
+	Logged         bool              `json:"logged,omitempty"` // A command of a person: a log drain can take what it writes (#481).
 	Signal         int32             `json:"signal,omitempty"`
 	Snapshot       string            `json:"snapshot,omitempty"`
 	Memory         bool              `json:"memory,omitempty"`

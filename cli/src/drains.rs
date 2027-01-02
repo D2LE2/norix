@@ -1,4 +1,5 @@
-//! `norix drains`: the logs, the metrics and the traces of the apps, outside of Norix (#481).
+//! `norix drains`: the logs, the metrics and the traces of the apps, and the output of the sandboxes, outside of
+//! Norix (#481).
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Subcommand};
@@ -16,7 +17,7 @@ pub enum DrainsCmd {
         #[arg(long)]
         project: Option<String>,
     },
-    /// Send the logs, the metrics or the traces of the apps to another place
+    /// Send the logs, the metrics or the traces of the apps, or the output of the sandboxes, to another place
     Add(Add),
     /// Start to send again
     On { id: String },
@@ -58,6 +59,9 @@ pub struct Add {
     /// The apps of the project send their traces. Only with otlp, and after their next deploy
     #[arg(long, requires = "project")]
     traces: bool,
+    /// What the commands in the sandboxes write. Not their terminals
+    #[arg(long, conflicts_with = "workload_id")]
+    sandboxes: bool,
 }
 
 fn headers(list: &[String]) -> Result<Map<String, Value>> {
@@ -79,13 +83,14 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: DrainsCmd) -> Resu
     let body = match &command {
         DrainsCmd::Ls { project } => list(project.as_deref().unwrap_or_default())?,
         DrainsCmd::Add(add) => {
-            let nothing = !add.logs && !add.metrics && !add.traces;
+            let nothing = !add.logs && !add.metrics && !add.traces && !add.sandboxes;
             client.connect_json(
                 "/v1.MetricsService/SaveLogDrain",
                 &json!({
                     "drain": {
                         "name": add.name, "kind": add.kind, "projectId": add.project, "workloadId": add.workload_id,
-                        "logs": add.logs || nothing, "metrics": add.metrics, "traces": add.traces, "enabled": true,
+                        "logs": add.logs || nothing, "metrics": add.metrics, "traces": add.traces,
+                        "sandboxes": add.sandboxes, "enabled": true,
                     },
                     "address": add.address,
                     "headers": headers(&add.headers)?,
@@ -140,7 +145,7 @@ fn lines(drain: &Value) -> String {
     let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
     let number =
         |value: &Value| -> i64 { value.as_str().and_then(|n| n.parse().ok()).unwrap_or(0) };
-    let what: Vec<_> = ["logs", "metrics", "traces"]
+    let what: Vec<_> = ["logs", "metrics", "traces", "sandboxes"]
         .into_iter()
         .filter(|name| drain[name] == true)
         .collect();

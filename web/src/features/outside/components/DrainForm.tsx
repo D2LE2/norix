@@ -7,6 +7,7 @@ import { useLocale } from '../../../shared/i18n'
 import { FormField } from '../../../shared/ui/Form'
 import { FormSelect } from '../../../shared/ui/FormSelect'
 import { PasswordInput } from '../../../shared/ui/PasswordInput'
+import { DATA } from '../lib/drain'
 import { addDrain, type Place } from '../services/outside-api'
 import { Options } from './parts'
 
@@ -20,12 +21,14 @@ export function DrainForm({ places, onClose, onAdded }: { places: Place[]; onClo
   const [header, setHeader] = useState('Authorization')
   const [key, setKey] = useState('')
   const [scope, setScope] = useState(ALL)
-  const [what, setWhat] = useState({ logs: true, metrics: false, traces: false })
+  const [what, setWhat] = useState({ logs: true, metrics: false, traces: false, sandboxes: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const otlp = kind === 'otlp'
   const [projectId = '', workloadId = ''] = scope === ALL ? [] : scope.split('/')
-  const sends = otlp ? { ...what, traces: what.traces && !!projectId } : { logs: true, metrics: false, traces: false }
+  // The sandboxes are not of an app.
+  const can = { logs: true, metrics: otlp, traces: otlp, sandboxes: !workloadId }
+  const sends = { logs: what.logs, metrics: otlp && what.metrics, traces: otlp && what.traces && !!projectId, sandboxes: what.sandboxes && !workloadId }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -78,18 +81,16 @@ export function DrainForm({ places, onClose, onAdded }: { places: Place[]; onClo
           ]} />
         )}
       </FormField>
-      {otlp ? (
-        <fieldset className="flex flex-col gap-2" disabled={busy}>
-          <legend className="mb-2 text-sm font-medium text-fg-dim">{t('drains.what')}</legend>
-          {(['logs', 'metrics', 'traces'] as const).map((item) => (
-            <label key={item} className="flex min-h-6 items-center gap-2 text-sm has-disabled:text-fg-faint">
-              <input type="checkbox" className="size-4 shrink-0 accent-[var(--nx-brand)]" checked={sends[item]} disabled={item === 'traces' && !projectId} onChange={(event) => setWhat({ ...what, [item]: event.target.checked })} />
-              {t(`drains.${item}`)}
-            </label>
-          ))}
-          {!projectId || sends.traces ? <p className="text-xs text-fg-dim">{t(projectId ? 'drains.tracesHint' : 'drains.tracesNeed')}</p> : null}
-        </fieldset>
-      ) : null}
+      <fieldset className="flex flex-col gap-2" disabled={busy}>
+        <legend className="mb-2 text-sm font-medium text-fg-dim">{t('drains.what')}</legend>
+        {DATA.filter((item) => can[item]).map((item) => (
+          <label key={item} className="flex min-h-6 items-center gap-2 text-sm has-disabled:text-fg-faint">
+            <input type="checkbox" className="size-4 shrink-0 accent-[var(--nx-brand)]" checked={sends[item]} disabled={item === 'traces' && !projectId} onChange={(event) => setWhat({ ...what, [item]: event.target.checked })} />
+            {t(`drains.${item}`)}
+          </label>
+        ))}
+        {otlp && (!projectId || sends.traces) ? <p className="text-xs text-fg-dim">{t(projectId ? 'drains.tracesHint' : 'drains.tracesNeed')}</p> : null}
+      </fieldset>
       {error ? <p role="alert" className="text-sm text-err [overflow-wrap:anywhere]">{error}</p> : null}
       <DialogFooter>
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t('ui.cancel')}</Button>

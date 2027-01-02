@@ -4,6 +4,8 @@ Ready-made apps that you deploy with one click. Each one is a normal app of a pr
 
 ## Catalog
 
+All of them start on amd64 and on arm64: CI tries it every night.
+
 | Template | Image | You write | Database | Memory limit | Good to know |
 |---|---|---|---|---|---|
 | Actual Budget | `actualbudget/actual-server:26.12.0-alpine` | — | — | 512 MB | Add a domain with HTTPS before you use it. The first time you open it, you choose a password. |

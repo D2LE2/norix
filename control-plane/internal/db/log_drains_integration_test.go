@@ -146,6 +146,21 @@ func TestLogDrains(t *testing.T) {
 	if err != nil || len(release.Environment) != 1 || release.Environment["OWN"] != "1" {
 		t.Fatalf("the version keeps %v, %v", release.Environment, err)
 	}
+	// The sandboxes: only for who asks for them, and also one that ended a moment ago.
+	one(`INSERT INTO sandboxes (organization_id, project_id, name, expires_at, node_id, state) VALUES ($1::uuid, $2::uuid, 'lab', NOW(), $3::uuid, 'deleted') RETURNING id::text`, a.org, a.project, a.node)
+	one(`INSERT INTO sandboxes (organization_id, project_id, name, expires_at, node_id, state, updated_at) VALUES ($1::uuid, $2::uuid, 'old', NOW(), $3::uuid, 'deleted', NOW() - INTERVAL '1 hour') RETURNING id::text`, a.org, a.project, a.node)
+	if _, err := pools.admin.Exec(ctx, `DELETE FROM workload_replicas WHERE workload_id = $1::uuid`, a.app); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.SaveLogDrain(ctx, pools.app, a.org, db.LogDrain{
+		Name: "sandboxes", Kind: "syslog", Sandboxes: true, Enabled: true, Config: db.LogDrainConfig{Address: "203.0.113.7:6514"},
+	}, false, actor); err != nil {
+		t.Fatal(err)
+	}
+	drains, apps, err = db.LogDrainsOfNode(ctx, pools.app, a.org, a.node)
+	if err != nil || len(drains) != 1 || !drains[0].Sandboxes || len(apps) != 1 || apps[0].Name != "lab" || !apps[0].Sandbox {
+		t.Fatalf("a node with only sandboxes gets %+v, %+v, %v", drains, apps, err)
+	}
 	// A drain of only traces asks nothing of the nodes.
 	drains, _, err = db.LogDrainsOfNode(ctx, pools.app, a.org, a.node)
 	if err != nil || slices.ContainsFunc(drains, func(d db.LogDrain) bool { return d.Name == "traces" }) {
@@ -158,10 +173,13 @@ func TestLogDrainRefuses(t *testing.T) {
 	org, _ := seedTenant(t, ctx, pools.admin, "Drains bad", "drains-bad"+time.Now().Format("150405.000000")+"@example.com")
 	good := db.LogDrain{Name: "x", Kind: "http", Logs: true}
 	for name, change := range map[string]func(*db.LogDrain, *db.LogDrainConfig){
-		"no name":             func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Name = " " },
-		"nothing to send":     func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Logs = false },
-		"metrics by http":     func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Metrics = true },
-		"traces of all":       func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Kind, d.Traces = "otlp", true },
+		"no name":         func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Name = " " },
+		"nothing to send": func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Logs = false },
+		"metrics by http": func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Metrics = true },
+		"traces of all":   func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Kind, d.Traces = "otlp", true },
+		"sandboxes of an app": func(d *db.LogDrain, _ *db.LogDrainConfig) {
+			d.Sandboxes, d.ProjectID, d.WorkloadID = true, org, org
+		},
 		"this machine":        func(_ *db.LogDrain, c *db.LogDrainConfig) { c.Address = "http://127.0.0.1:9200" },
 		"private network":     func(_ *db.LogDrain, c *db.LogDrainConfig) { c.Address = "http://10.0.0.4" },
 		"cloud metadata":      func(_ *db.LogDrain, c *db.LogDrainConfig) { c.Address = "http://169.254.169.254/latest" },

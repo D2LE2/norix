@@ -4,12 +4,17 @@ import { MIB, size } from '../../../shared/lib/size'
 import type { StatusTone } from '../../../shared/ui/StatusBadge'
 import type { Place } from '../services/outside-api'
 
+export const DATA = ['logs', 'metrics', 'traces', 'sandboxes'] as const
+
+/** The nodes send something, and not only the apps. */
+export const fromNodes = (drain: LogDrain) => drain.logs || drain.metrics || drain.sandboxes
+
 export const failingNodes = (drain: LogDrain) => (drain.enabled ? drain.nodes.filter((node) => node.lastError) : [])
 
 export function drainState(drain: LogDrain): { tone: StatusTone; label: MessageKey } {
   if (!drain.enabled) return { tone: 'idle', label: 'outside.state.stopped' }
   if (failingNodes(drain).length) return { tone: 'err', label: 'drains.state.failed' }
-  if (!drain.logs && !drain.metrics) return { tone: 'idle', label: 'drains.state.traces' }
+  if (!fromNodes(drain)) return { tone: 'idle', label: 'drains.state.traces' }
   return drain.nodes.some((node) => node.sent > 0n) ? { tone: 'ok', label: 'drains.state.ok' } : { tone: 'idle', label: 'drains.state.nothing' }
 }
 
