@@ -452,6 +452,24 @@ Nothing.
 |---|---|---|
 | `port` | `SandboxPort` |  |
 
+### CheckSandboxPort
+
+**You send**
+
+For a port whose name waits for a TXT record (#829): it looks at the DNS again.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `port` | `int32` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `port` | `SandboxPort` | Without proof_name when it opens. Then an access by token has a new token. |
+| `dns_failed` | `bool` | The DNS did not answer, so nobody knows if the record is there. |
+
 ### CloseSandboxPort
 
 **You send**
@@ -923,6 +941,8 @@ A copy of a sandbox. It is in the node where the sandbox was.
 | `url` | `string` |  |
 | `token` | `string` | Only in the answer of ExposeSandboxPort, for "token". |
 | `domain` | `string` | A name of yours that also opens it, or empty. Then `url` has it. |
+| `proof_name` | `string` | The TXT record that the name still needs: the port does not open until it is there (#829). Empty: none. |
+| `proof_value` | `string` |  |
 
 ### SandboxError
 
