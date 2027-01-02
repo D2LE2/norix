@@ -21,6 +21,7 @@ use crate::client::ApiClient;
 use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
 use crate::sandbox_batches::BatchCmd;
 use crate::sandbox_models::{find_model, ModelCmd};
+use crate::sandbox_triggers::TriggerCmd;
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
@@ -340,6 +341,9 @@ pub enum SandboxCmd {
     /// The same work many times, each one in its own sandbox
     #[command(subcommand)]
     Batch(BatchCmd),
+    /// Start a sandbox alone: with a signed webhook, at a time, or with each message of a queue
+    #[command(subcommand)]
+    Trigger(TriggerCmd),
     /// Sandboxes that work together, with a private network between them
     #[command(subcommand)]
     Session(SessionCmd),
@@ -1522,6 +1526,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             println!("{}", for_screen(answer["url"].as_str().unwrap_or("-")));
             Ok(())
         }
+        SandboxCmd::Trigger(command) => crate::sandbox_triggers::run(client, output, command),
         SandboxCmd::Batch(command) => crate::sandbox_batches::run(client, output, command),
         SandboxCmd::Session(SessionCmd::Create {
             project,

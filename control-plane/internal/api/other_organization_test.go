@@ -52,6 +52,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	session := insert(`INSERT INTO sandbox_sessions (organization_id, project_id, name, max_sandboxes, expires_at) VALUES ($1::uuid, $2::uuid, 'team', 5, NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project)
 	batch := insert(`INSERT INTO sandbox_batches (organization_id, project_id, name, template, command, max_concurrency, attempts, timeout_seconds, artifacts, sandbox_ciphertext, sandbox_nonce)
 		VALUES ($1::uuid, $2::uuid, 'evals', 'blank', '{true}', 1, 1, 60, '{}', 'x', 'x') RETURNING id::text`, f.org, project)
+	trigger := insert(`INSERT INTO sandbox_triggers (organization_id, project_id, batch_id, name, kind, variables, events) VALUES ($1::uuid, $2::uuid, $3::uuid, 'daily', 'cron', '{}', '{}') RETURNING id::text`, f.org, project, batch)
 	checkpoint := insert(`INSERT INTO sandbox_snapshots (organization_id, project_id, name, sandbox_id, node_id, state, tier, template, cpu, memory_mb, disk_mb, expires_at, checkpoint)
 		VALUES ($1::uuid, $2::uuid, 'point', $3::uuid, $4::uuid, 'ready', 'gvisor', 'blank', 1, 64, 64, NOW() + INTERVAL '1 hour', TRUE) RETURNING id::text`, f.org, project, sandbox, node)
 	recording := insert(`INSERT INTO sandbox_recordings (id, organization_id, project_id, sandbox_id, sandbox_name, node_id, terminal, command, started_at)
@@ -116,6 +117,13 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/ListSandboxRuns", `{"batchId":"ID"}`, batch},
 		{"SandboxService/CancelSandboxBatch", `{"id":"ID"}`, batch},
 		{"SandboxService/DeleteSandboxBatch", `{"id":"ID"}`, batch},
+		{"SandboxService/CreateSandboxTrigger", `{"name":"x","sandbox":{"projectId":"ID"},"command":["true"],"webhook":{}}`, project},
+		{"SandboxService/ListSandboxTriggers", `{"projectId":"ID"}`, project},
+		{"SandboxService/ListSandboxRuns", `{"triggerId":"ID"}`, trigger},
+		{"SandboxService/PauseSandboxTrigger", `{"id":"ID","paused":true}`, trigger},
+		{"SandboxService/RenewSandboxTriggerSecrets", `{"id":"ID"}`, trigger},
+		{"SandboxService/FireSandboxTrigger", `{"id":"ID"}`, trigger},
+		{"SandboxService/DeleteSandboxTrigger", `{"id":"ID"}`, trigger},
 		{"SandboxService/GetSandboxDiff", `{"id":"ID"}`, sandbox},
 		{"SandboxService/OpenSandboxPullRequest", `{"id":"ID","title":"x"}`, sandbox},
 		{"SandboxService/RunSandboxCode", `{"id":"ID","code":"1"}`, sandbox},

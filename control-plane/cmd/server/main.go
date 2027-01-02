@@ -70,6 +70,7 @@ func newHandler(authService api.AuthService) http.Handler {
 	mux.HandleFunc("GET /status", statuspage.Handler(appPool, version.Current()))
 	mux.HandleFunc("GET /api/status", statuspage.Handler(appPool, version.Current()))
 	if systemPool != nil {
+		mux.HandleFunc("POST /hooks/sandbox/{triggerID}", api.SandboxTriggerHook(appPool, systemPool))
 		mux.HandleFunc("POST /hooks/github/{token}", api.GitHubWebhook(appPool, systemPool))
 		webhookTokens := api.WebhookTokensHandler(appPool, systemPool)
 		mux.HandleFunc("GET /api/webhooks/workloads/{workloadID}", webhookTokens)

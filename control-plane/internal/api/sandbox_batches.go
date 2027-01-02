@@ -67,6 +67,7 @@ func runToProto(r db.SandboxRun) *paasv1.SandboxRun {
 	out := &paasv1.SandboxRun{
 		Id: r.ID, BatchId: r.BatchID, Position: r.Position, Name: r.Name, State: r.State, Attempt: r.Attempt, ExitCode: r.ExitCode,
 		Stdout: r.Stdout, Stderr: r.Stderr, OutputCut: r.Cut, Message: r.Message, SandboxId: r.SandboxID, ArtifactsBytes: r.ArtifactsBytes,
+		DeliveryId: r.DeliveryID, ResultState: r.ResultState, ResultError: r.ResultError,
 	}
 	if r.StartedAt != nil {
 		out.StartedAtMs = r.StartedAt.UnixMilli()
@@ -165,7 +166,9 @@ func (service SandboxService) ListSandboxRuns(ctx context.Context, request *paas
 	if err != nil {
 		return nil, err
 	}
-	runs, err := db.ListSandboxRuns(ctx, service.pool, identity.OrganizationID, request.GetBatchId(), request.GetAfter(), request.GetLimit(), request.GetState())
+	runs, err := db.ListSandboxRuns(ctx, service.pool, identity.OrganizationID, db.RunsAsked{
+		BatchID: request.GetBatchId(), TriggerID: request.GetTriggerId(), After: request.GetAfter(), Limit: request.GetLimit(), State: request.GetState(), Newest: request.GetNewestFirst(),
+	})
 	if err != nil {
 		return nil, sandboxError("list the results", err)
 	}
@@ -185,12 +188,17 @@ func (service SandboxService) CancelSandboxBatch(ctx context.Context, request *p
 	if err != nil {
 		return nil, sandboxError("cancel a batch", err)
 	}
-	for _, id := range sandboxes {
-		if err := service.destroy(context.WithoutCancel(ctx), identity.OrganizationID, id); err != nil {
-			slog.Warn("the sandbox of a batch that was cancelled stays until its time ends", "sandbox", id, "error", err)
+	service.destroyAll(ctx, identity.OrganizationID, sandboxes)
+	return &paasv1.CancelSandboxBatchResponse{Batch: batchToProto(found)}, nil
+}
+
+// destroyAll is for the sandboxes of what somebody stopped.
+func (service SandboxService) destroyAll(ctx context.Context, org string, ids []string) {
+	for _, id := range ids {
+		if err := service.destroy(context.WithoutCancel(ctx), org, id); err != nil {
+			slog.Warn("a sandbox stays until its time ends", "sandbox", id, "error", err)
 		}
 	}
-	return &paasv1.CancelSandboxBatchResponse{Batch: batchToProto(found)}, nil
 }
 
 func (service SandboxService) DeleteSandboxBatch(ctx context.Context, request *paasv1.DeleteSandboxBatchRequest) (*paasv1.DeleteSandboxBatchResponse, error) {
@@ -233,11 +241,13 @@ type runWorker struct {
 	system  *pgxpool.Pool
 	mu      sync.Mutex
 	mine    map[db.RunTicket]context.CancelFunc
+	sending sync.Mutex // The results of the triggers.
 }
 
-// RunSandboxBatches works until ctx ends: only in the panel that leads.
+// RunSandboxBatches runs batches and triggers until ctx ends: only in the panel that leads.
 func RunSandboxBatches(ctx context.Context, appPool, systemPool *pgxpool.Pool) {
 	worker := &runWorker{service: NewSandboxService(appPool), system: systemPool, mine: map[db.RunTicket]context.CancelFunc{}}
+	go readQueues(ctx, appPool, systemPool)
 	tick := time.NewTicker(runTick)
 	defer tick.Stop()
 	var kept, cleaned time.Time
@@ -291,6 +301,24 @@ func (w *runWorker) step(ctx context.Context, kept *time.Time) error {
 				return err
 			}
 		}
+	}
+	batches, triggers, results, err := db.SandboxWorkDue(ctx, w.system)
+	if err != nil {
+		return err
+	}
+	if triggers {
+		if err := db.FireDueTriggers(ctx, w.system, w.service.pool); err != nil {
+			return err
+		}
+	}
+	if results && w.sending.TryLock() {
+		go func() {
+			defer w.sending.Unlock()
+			w.sendResults(ctx)
+		}()
+	}
+	if !batches && !triggers {
+		return nil
 	}
 	tickets, err := db.TakeSandboxRuns(ctx, w.system)
 	if err != nil {
@@ -405,6 +433,9 @@ func (w *runWorker) run(ctx context.Context, ticket db.RunTicket) {
 		command = batch.Command
 	}
 	env := map[string]string{"NORIX_ITEM": item.Name, "NORIX_BATCH_ID": batch.ID, "NORIX_ATTEMPT": fmt.Sprint(ticket.Attempt)}
+	if item.DeliveryID != "" {
+		delete(env, "NORIX_BATCH_ID")
+	}
 	maps.Copy(env, item.Env)
 	end, err := service.runToEnd(ctx, box, command, env, item.Input, limit)
 	if err != nil {

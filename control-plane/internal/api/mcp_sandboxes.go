@@ -383,7 +383,7 @@ func (call assistantCall) batchResults(args assistantArgs) (any, error) {
 	if err != nil {
 		return nil, assistantError(err)
 	}
-	runs, err := db.ListSandboxRuns(call.ctx, call.appPool, org, args.Batch, args.After, 20, "")
+	runs, err := db.ListSandboxRuns(call.ctx, call.appPool, org, db.RunsAsked{BatchID: args.Batch, After: args.After, Limit: 20})
 	if err != nil {
 		return nil, assistantError(err)
 	}

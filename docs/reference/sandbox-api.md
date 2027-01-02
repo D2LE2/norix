@@ -1187,14 +1187,16 @@ The newest 200.
 
 **You send**
 
-In the order of the items.
+Of a batch or of a trigger.
 
 | Field | Type | |
 |---|---|---|
 | `batch_id` | `string` |  |
-| `after` | `int32` | The ones after this position. |
+| `after` | `int32` | The ones after this position, or before it with newest_first. |
 | `limit` | `int32` | 0: 50. At most 100. |
 | `state` | `string` | Empty: all of them. |
+| `trigger_id` | `string` |  |
+| `newest_first` | `bool` |  |
 
 **You get**
 
@@ -1223,6 +1225,112 @@ What ended stays. What runs stops, and its sandbox ends.
 **You send**
 
 With its results and its artifacts. One that did not end has to be cancelled first.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
+### CreateSandboxTrigger
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `name` | `string` |  |
+| `sandbox` | `CreateSandboxRequest` | As in CreateSandboxBatch. Here is also the project. |
+| `command` | `repeated string` | What came with the delivery is never part of it: it is in the standard input, and in `variables`. |
+| `webhook` | `SandboxTriggerWebhook` | Exactly one of these three. |
+| `cron` | `SandboxTriggerCron` |  |
+| `nats` | `SandboxTriggerNats` |  |
+| `variables` | `map<string, string>` | NAME: where it is in the JSON of the delivery, such as issue.title or commits.0.id. |
+| `max_concurrency` | `int32` | 0: 1, one after the other. At most 50. |
+| `timeout_seconds` | `int32` |  |
+| `attempts` | `int32` |  |
+| `artifacts` | `repeated string` |  |
+| `result_url` | `string` | Where to send the result of each one, signed. Empty: nowhere. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `trigger` | `SandboxTrigger` |  |
+| `secret` | `string` | Only now. The one that signs what comes to a webhook, and the one that signs the results. |
+| `result_secret` | `string` |  |
+
+### ListSandboxTriggers
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `triggers` | `repeated SandboxTrigger` |  |
+
+### PauseSandboxTrigger
+
+**You send**
+
+While it is paused, a webhook gets a 409, a time passes, and the messages wait in their queue. What runs goes on.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `paused` | `bool` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `trigger` | `SandboxTrigger` |  |
+
+### RenewSandboxTriggerSecrets
+
+**You send**
+
+New secrets. The ones before do not work from now on.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `secret` | `string` |  |
+| `result_secret` | `string` |  |
+
+### FireSandboxTrigger
+
+**You send**
+
+As if a delivery came now.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `input` | `bytes` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `run_id` | `string` |  |
+
+### DeleteSandboxTrigger
+
+**You send**
+
+With its results. What runs stops.
 
 | Field | Type | |
 |---|---|---|
@@ -1648,6 +1756,9 @@ One item. Its state is waiting, running, succeeded, failed, timeout or cancelled
 | `started_at_ms` | `int64` |  |
 | `finished_at_ms` | `int64` |  |
 | `artifacts_bytes` | `int64` | 0: none. They are in GET /api/sandbox-runs/{id}/artifacts, a .tar.gz. |
+| `delivery_id` | `string` | Only of a trigger. Two deliveries with the same one are one run. |
+| `result_state` | `string` | The message with its result: waiting, sent or failed. Empty when nobody asked for it. |
+| `result_error` | `string` |  |
 
 ### SandboxBatchItem
 
@@ -1657,6 +1768,62 @@ One item. Its state is waiting, running, succeeded, failed, timeout or cancelled
 | `command` | `repeated string` | Empty: the one of the batch. |
 | `input` | `bytes` | What the command reads from its standard input, up to 256 KiB. |
 | `env` | `map<string, string>` |  |
+
+### SandboxTrigger
+
+What starts a sandbox alone (#495): a signed webhook, a time or a message of a queue. Each delivery is one SandboxRun.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `kind` | `string` | webhook, cron or nats. |
+| `paused` | `bool` |  |
+| `template` | `string` |  |
+| `command` | `repeated string` |  |
+| `max_concurrency` | `int32` |  |
+| `attempts` | `int32` |  |
+| `timeout_seconds` | `int32` |  |
+| `artifacts` | `repeated string` |  |
+| `variables` | `map<string, string>` |  |
+| `events` | `repeated string` |  |
+| `path` | `string` | webhook: where to send the deliveries, after the address of the panel: /hooks/sandbox/{id}. |
+| `schedule` | `string` |  |
+| `time_zone` | `string` |  |
+| `next_at` | `int64` | cron: the next time. 0: none. |
+| `queue_address` | `string` |  |
+| `queue_stream` | `string` |  |
+| `queue_subject` | `string` |  |
+| `result_url` | `string` |  |
+| `last_at` | `int64` | The last delivery. 0: none yet. |
+| `last_error` | `string` | Why the last one did not run, or why the queue does not answer. |
+| `created_at` | `int64` |  |
+| `summary` | `SandboxBatchSummary` | The ones of the last 30 days. |
+
+### SandboxTriggerWebhook
+
+| Field | Type | |
+|---|---|---|
+| `events` | `repeated string` | Only these events of GitHub (X-GitHub-Event), such as issues. Empty: everything. |
+
+### SandboxTriggerCron
+
+| Field | Type | |
+|---|---|---|
+| `schedule` | `string` | Five fields: 0 9 * * 1-5. |
+| `time_zone` | `string` | Empty: UTC. |
+
+### SandboxTriggerNats
+
+A stream of NATS JetStream.
+
+| Field | Type | |
+|---|---|---|
+| `address` | `string` | nats://host:4222, or tls://. |
+| `stream` | `string` |  |
+| `subject` | `string` | Empty: all the subjects of the stream. |
+| `credentials` | `string` | A token, user:password, or the content of a file .creds. Empty: none. |
 
 ### SandboxSession
 

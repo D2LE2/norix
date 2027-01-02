@@ -69,6 +69,9 @@ type SandboxRun struct {
 	Message, SandboxID       string
 	StartedAt, FinishedAt    *time.Time
 	ArtifactsBytes           int64
+
+	// Only of a trigger (#495).
+	DeliveryID, ResultState, ResultError string
 }
 
 // check fills in what is missing and says what is wrong.
@@ -153,7 +156,7 @@ func CreateSandboxBatch(ctx context.Context, pool *pgxpool.Pool, tenantID string
 			}
 		}
 		var open int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sandbox_batches WHERE finished_at IS NULL`).Scan(&open); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sandbox_batches WHERE finished_at IS NULL AND NOT for_trigger`).Scan(&open); err != nil {
 			return err
 		}
 		if open >= maxOpenBatches {
@@ -222,7 +225,7 @@ func queryBatches(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]
 }
 
 func oneBatch(ctx context.Context, tx pgx.Tx, id string) (SandboxBatch, error) {
-	found, err := queryBatches(ctx, tx, `WHERE b.id::text = $1`, id)
+	found, err := queryBatches(ctx, tx, `WHERE b.id::text = $1 AND NOT b.for_trigger`, id)
 	if err == nil && len(found) == 0 {
 		err = SandboxProblemf(SandboxNotFound, "this batch does not exist")
 	}
@@ -242,27 +245,47 @@ func GetSandboxBatch(ctx context.Context, pool *pgxpool.Pool, tenantID, id strin
 
 func ListSandboxBatches(ctx context.Context, pool *pgxpool.Pool, tenantID, projectID string) (all []SandboxBatch, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		all, err = queryBatches(ctx, tx, `WHERE $1 = '' OR b.project_id::text = $1 ORDER BY b.created_at DESC, b.id LIMIT $2`, projectID, maxBatchesKept)
+		all, err = queryBatches(ctx, tx, `WHERE ($1 = '' OR b.project_id::text = $1) AND NOT b.for_trigger ORDER BY b.created_at DESC, b.id LIMIT $2`, projectID, maxBatchesKept)
 		return err
 	})
 	return all, err
 }
 
-const runColumns = `id::text, batch_id::text, position, name, state, attempt, command, env, exit_code, stdout, stderr, output_cut, message, sandbox_id, started_at, finished_at, stored_bytes`
+// wantsResult is the message with the result of a run that ended.
+const wantsResult = `result_state = CASE WHEN EXISTS (SELECT 1 FROM sandbox_triggers t WHERE t.batch_id = sandbox_runs.batch_id AND t.result_url <> '') THEN 'waiting' ELSE '' END, result_next_at = NOW()`
+
+const runColumns = `id::text, batch_id::text, position, name, state, attempt, command, env, exit_code, stdout, stderr, output_cut, message, sandbox_id, started_at, finished_at, stored_bytes, delivery_id, result_state, result_error`
 
 func scanRun(row pgx.CollectableRow) (r SandboxRun, err error) {
-	return r, row.Scan(&r.ID, &r.BatchID, &r.Position, &r.Name, &r.State, &r.Attempt, &r.Command, &r.Env, &r.ExitCode, &r.Stdout, &r.Stderr, &r.Cut, &r.Message, &r.SandboxID, &r.StartedAt, &r.FinishedAt, &r.ArtifactsBytes)
+	return r, row.Scan(&r.ID, &r.BatchID, &r.Position, &r.Name, &r.State, &r.Attempt, &r.Command, &r.Env, &r.ExitCode, &r.Stdout, &r.Stderr, &r.Cut, &r.Message, &r.SandboxID, &r.StartedAt, &r.FinishedAt, &r.ArtifactsBytes, &r.DeliveryID, &r.ResultState, &r.ResultError)
 }
 
-func ListSandboxRuns(ctx context.Context, pool *pgxpool.Pool, tenantID, batchID string, after, limit int32, state string) (runs []SandboxRun, err error) {
-	if limit <= 0 {
-		limit = 50
+// RunsAsked says which ones to list: of a batch or of a trigger.
+type RunsAsked struct {
+	BatchID, TriggerID, State string
+	After, Limit              int32
+	Newest                    bool // The last ones first, before After.
+}
+
+func ListSandboxRuns(ctx context.Context, pool *pgxpool.Pool, tenantID string, asked RunsAsked) (runs []SandboxRun, err error) {
+	if asked.Limit <= 0 {
+		asked.Limit = 50
+	}
+	which := `position > $2 AND ($3 = '' OR state = $3) ORDER BY position`
+	if asked.Newest {
+		which = `($2 = 0 OR position < $2) AND ($3 = '' OR state = $3) ORDER BY position DESC`
 	}
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		if _, err := oneBatch(ctx, tx, batchID); err != nil {
+		if asked.TriggerID != "" {
+			trigger, err := oneTrigger(ctx, tx, asked.TriggerID)
+			if err != nil {
+				return err
+			}
+			asked.BatchID = trigger.BatchID
+		} else if _, err := oneBatch(ctx, tx, asked.BatchID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+runColumns+` FROM sandbox_runs WHERE batch_id = $1::uuid AND position > $2 AND ($3 = '' OR state = $3) ORDER BY position LIMIT $4`, batchID, after, state, min(limit, 100))
+		rows, err := tx.Query(ctx, `SELECT `+runColumns+` FROM sandbox_runs WHERE batch_id = $1::uuid AND `+which+` LIMIT $4`, asked.BatchID, asked.After, asked.State, min(asked.Limit, 100))
 		if err != nil {
 			return err
 		}
@@ -272,29 +295,34 @@ func ListSandboxRuns(ctx context.Context, pool *pgxpool.Pool, tenantID, batchID 
 	return runs, err
 }
 
+// stopBatch returns the sandboxes that were running.
+func stopBatch(ctx context.Context, tx pgx.Tx, id string) (sandboxes []string, err error) {
+	if _, err := tx.Exec(ctx, `UPDATE sandbox_batches SET cancelled_at = NOW(), finished_at = NOW() WHERE id = $1::uuid`, id); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `
+		UPDATE sandbox_runs r SET state = 'cancelled', message = '', finished_at = NOW(), lease_until = NULL, sandbox_id = ''
+		FROM sandbox_runs old WHERE old.id = r.id AND r.batch_id = $1::uuid AND r.state IN ('waiting', 'running') RETURNING old.sandbox_id`, id)
+	if err != nil {
+		return nil, err
+	}
+	all, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, sandbox := range all {
+		if sandbox != "" {
+			sandboxes = append(sandboxes, sandbox)
+		}
+	}
+	return sandboxes, err
+}
+
 // CancelSandboxBatch returns also the sandboxes that were running: the caller destroys them.
 func CancelSandboxBatch(ctx context.Context, pool *pgxpool.Pool, tenantID, id string, actor AuditActor) (found SandboxBatch, sandboxes []string, err error) {
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		if found, err = oneBatch(ctx, tx, id); err != nil || found.FinishedAt != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE sandbox_batches SET cancelled_at = NOW(), finished_at = NOW() WHERE id = $1::uuid`, id); err != nil {
+		if sandboxes, err = stopBatch(ctx, tx, id); err != nil {
 			return err
-		}
-		rows, err := tx.Query(ctx, `
-			UPDATE sandbox_runs r SET state = 'cancelled', message = '', finished_at = NOW(), lease_until = NULL, sandbox_id = ''
-			FROM sandbox_runs old WHERE old.id = r.id AND r.batch_id = $1::uuid AND r.state IN ('waiting', 'running') RETURNING old.sandbox_id`, id)
-		if err != nil {
-			return err
-		}
-		all, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		for _, sandbox := range all {
-			if sandbox != "" {
-				sandboxes = append(sandboxes, sandbox)
-			}
 		}
 		if found, err = oneBatch(ctx, tx, id); err != nil {
 			return err
@@ -343,11 +371,7 @@ type RunTicket struct {
 // TakeSandboxRuns gives the next items to the panel that leads: never more at once than what the batch says, and the
 // organization gives one place to each of its batches before a second one to any. The pool is the one of the system.
 func TakeSandboxRuns(ctx context.Context, pool *pgxpool.Pool) ([]RunTicket, error) {
-	var open bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_batches WHERE finished_at IS NULL)`).Scan(&open); err != nil || !open {
-		return nil, err
-	}
-	if _, err := pool.Exec(ctx, `UPDATE sandbox_runs SET state = 'failed', finished_at = NOW(), message = 'it waited 7 days: ' || message
+	if _, err := pool.Exec(ctx, `UPDATE sandbox_runs SET state = 'failed', finished_at = NOW(), message = 'it waited 7 days: ' || message, `+wantsResult+`
 		WHERE state = 'waiting' AND created_at < NOW() - $1::interval AND batch_id IN (SELECT id FROM sandbox_batches WHERE finished_at IS NULL)`, sandboxRunPatience); err != nil {
 		return nil, err
 	}
@@ -422,9 +446,11 @@ func LostSandboxRuns(ctx context.Context, pool *pgxpool.Pool) ([]RunTicket, erro
 // RunOfBatch is all that is needed to run an item. The person has the role that they have now.
 func RunOfBatch(ctx context.Context, pool *pgxpool.Pool, ticket RunTicket) (run SandboxRun, batch SandboxBatch, sandbox []byte, email, role string, err error) {
 	err = withTenantTx(ctx, pool, ticket.OrganizationID, func(tx pgx.Tx) error {
-		if batch, err = oneBatch(ctx, tx, ticket.BatchID); err != nil {
-			return err
+		found, err := queryBatches(ctx, tx, `WHERE b.id::text = $1`, ticket.BatchID) // Also the one of a trigger.
+		if err != nil || len(found) == 0 {
+			return errors.Join(err, pgx.ErrNoRows)
 		}
+		batch = found[0]
 		rows, err := tx.Query(ctx, `SELECT `+runColumns+` FROM sandbox_runs WHERE id = $1::uuid`, ticket.RunID)
 		if err != nil {
 			return err
@@ -490,6 +516,9 @@ func EndSandboxRun(ctx context.Context, pool *pgxpool.Pool, ticket RunTicket, at
 			       stored_key = $9, stored_in = NULLIF($10, '')::uuid, stored_bytes = $11, next_at = NOW() + CASE WHEN $12 THEN attempt * INTERVAL '5 seconds' ELSE INTERVAL '0' END
 			WHERE id = $1::uuid AND attempt = $2 AND state = 'running'`,
 			ticket.RunID, ticket.Attempt, state, end.Message, end.ExitCode, end.Stdout, end.Stderr, end.Cut, files.key, files.storeID, files.Bytes, again)
+		if err == nil && tag.RowsAffected() > 0 && !again {
+			_, err = tx.Exec(ctx, `UPDATE sandbox_runs SET `+wantsResult+` WHERE id = $1::uuid`, ticket.RunID)
+		}
 		if err == nil && tag.RowsAffected() == 0 && files.key != "" {
 			_, err = tx.Exec(ctx, `INSERT INTO sandbox_stored_gone (organization_id, stored_key, stored_in) VALUES ($1::uuid, $2, NULLIF($3, '')::uuid)`, ticket.OrganizationID, files.key, files.storeID)
 		}
@@ -552,14 +581,17 @@ func CleanSandboxBatches(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := cleanTriggerRuns(ctx, tx); err != nil {
+		return err
+	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text FROM (SELECT id, finished_at, ROW_NUMBER() OVER (PARTITION BY organization_id ORDER BY created_at DESC) AS place FROM sandbox_batches) b
+		SELECT id::text FROM (SELECT id, finished_at, ROW_NUMBER() OVER (PARTITION BY organization_id ORDER BY created_at DESC) AS place FROM sandbox_batches WHERE NOT for_trigger) b
 		WHERE finished_at IS NOT NULL AND (finished_at < NOW() - INTERVAL '30 days' OR place > $1) LIMIT 100`, maxBatchesKept)
 	if err != nil {
 		return err
 	}
 	old, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(old) == 0 {
+	if err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, forgetRunFiles+`batch_id = ANY($1::uuid[])`, old); err != nil {

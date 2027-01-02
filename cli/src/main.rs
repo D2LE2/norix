@@ -10,6 +10,7 @@ mod output;
 mod sandbox;
 mod sandbox_batches;
 mod sandbox_models;
+mod sandbox_triggers;
 mod secrets;
 
 use std::io::{self, Write};

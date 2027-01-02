@@ -26,6 +26,7 @@ Documentación oficial para quien **usa Norix**, después de instalarlo. Está c
 3i. [Grabaciones de un sandbox](./sandbox-recordings.md) — vuelve a ver lo que mostraron sus comandos (Beta)
 3j. [Código de un repositorio](./sandbox-git.md) — un sandbox que empieza con él, y una pull request con lo que cambió (Beta)
 3k. [El mismo trabajo muchas veces](./sandbox-batches.md) — un sandbox por elemento, y sus resultados (Beta)
+3l. [Sandboxes que empiezan solos](./sandbox-triggers.md) — con un webhook firmado, una hora o una cola (Beta)
 3d. [Plantillas de apps](./app-templates.md)
 3e. [Nuevo recurso: Norix y Coolify](./new-resource-vs-coolify.md)
 4. [Desplegar](./deploying.md)

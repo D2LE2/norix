@@ -144,7 +144,7 @@ fn ended(run: &Value) -> bool {
     !["waiting", "running"].contains(&run["state"].as_str().unwrap_or_default())
 }
 
-fn show(run: &Value) {
+pub(crate) fn show(run: &Value) {
     let text = |key: &str| run[key].as_str().unwrap_or_default();
     let message = text("message");
     let more = if message.is_empty() { "" } else { ": " };

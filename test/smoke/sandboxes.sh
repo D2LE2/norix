@@ -11,6 +11,7 @@ set -euo pipefail
 
 PG_PORT="${PG_PORT:-15440}"
 S3_PORT="${S3_PORT:-17440}"
+NATS_PORT="${NATS_PORT:-17441}"
 CP_PORT="${CP_PORT:-18337}"
 export NORIX_SANDBOX_TIERS="${NORIX_SANDBOX_TIERS:-container gvisor}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,7 +24,7 @@ done
 
 WORK="$(mktemp -d)"
 LAB="norix-sbx-$$"
-PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" CP_PID="" CP2_PID="" DOOR_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
+PG="norix-smoke-sandboxes-$$" S3="norix-smoke-sandboxes-s3-$$" NATS="norix-smoke-sandboxes-nats-$$" CP_PID="" CP2_PID="" DOOR_PID="" AGENT_PID="" LAB_PID="" AGAIN="" NODE=""
 log() { printf '[sandboxes] %s\n' "$*"; }
 fail() {
   echo "error: $*" >&2
@@ -43,7 +44,7 @@ cleanup() {
   [[ -z "$NODE" ]] || docker ps -aq --filter "label=norix.sandbox_node=$NODE" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   for id in $(vms); do systemctl stop "norix-vm-$id" 2>/dev/null; ip link delete "nxv$(tr -d - <<<"$id" | cut -c1-12)" 2>/dev/null || true; done
   [[ -z "$NODE" ]] || docker images -q --filter "label=norix.snapshot_node=$NODE" | xargs -r docker rmi -f >/dev/null 2>&1 || true
-  docker rm -fv "$PG" "$S3" >/dev/null 2>&1 || true
+  docker rm -fv "$PG" "$S3" "$NATS" >/dev/null 2>&1 || true
   nft delete table inet norix_sandbox 2>/dev/null || true
   nft delete table bridge norix_sandbox 2>/dev/null || true
   docker network rm norix-sandboxes >/dev/null 2>&1 || true
@@ -68,6 +69,8 @@ sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
 docker run -d --name "$S3" -p "127.0.0.1:${S3_PORT}:7070" -e ROOT_ACCESS_KEY=smoke -e ROOT_SECRET_KEY=smoke-secret \
   versity/versitygw:v1.12.0 posix /tmp >/dev/null
 docker exec "$S3" mkdir /tmp/norix
+export NORIX_SMOKE_NATS="nats://127.0.0.1:${NATS_PORT}" NORIX_SMOKE_NATS_TOKEN=smoke-nats
+docker run -d --name "$NATS" -p "127.0.0.1:${NATS_PORT}:4222" nats:2.12-alpine -js --auth "$NORIX_SMOKE_NATS_TOKEN" >/dev/null
 until_is() {
   local want="$1" got=""; shift
   for _ in $(seq 240); do
@@ -310,6 +313,16 @@ cli batch artifacts cli-squares 2 --file "$WORK/out.tar.gz"
 ! cli batch run --project "$NORIX_SANDBOX_PROJECT" --name cli-bad --count 1 -- false >/dev/null 2>&1 || fail "a batch that fails ends well"
 [[ "$(cli batch results cli-bad)" == *"1 items: 1 failed"* ]] || fail "the results of a batch"
 cli batch rm cli-squares >/dev/null; cli batch rm cli-bad >/dev/null
+made="$(cli trigger create --project "$NORIX_SANDBOX_PROJECT" --name cli-hook --webhook --take WHO=user.name -- sh -c 'echo "hello $WHO"')" || fail "a trigger: $made"
+hook="$(sed -n 2p <<<"$made")" secret="$(sed -n 3p <<<"$made" | cut -f1)" body='{"user":{"name":"Ada"}}'
+signature="$(printf %s "$body" | openssl dgst -sha256 -hmac "$secret" -r | cut -d' ' -f1)"
+[[ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-Hub-Signature-256: sha256=$signature" -d "$body" "$hook")" == 202 ]] || fail "the webhook $hook"
+hello() { cli trigger runs cli-hook | grep -c '^hello Ada$'; }
+until_is 1 hello
+cli trigger fire cli-hook --input <(echo '{"user":{"name":"Ada"}}') >/dev/null
+until_is 2 hello
+cli trigger pause cli-hook >/dev/null; ! cli trigger fire cli-hook 2>/dev/null || fail "a paused trigger runs"
+cli trigger rm cli-hook >/dev/null
 until_is 0 there
 log "the CLI does the same"
 

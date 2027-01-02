@@ -529,6 +529,7 @@ fn every_procedure_exists_in_the_api() {
     let sandboxes = concat!(
         include_str!("../src/sandbox.rs"),
         include_str!("../src/sandbox_batches.rs"),
+        include_str!("../src/sandbox_triggers.rs"),
         include_str!("../src/sandbox_models.rs")
     );
     for before in ["call(client, \"", "simple(\"", "simple(\n            \""] {

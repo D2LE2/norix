@@ -465,6 +465,11 @@ message SandboxRun {
   int64 finished_at_ms = 14;
   // 0: none. They are in GET /api/sandbox-runs/{id}/artifacts, a .tar.gz.
   int64 artifacts_bytes = 15;
+  // Only of a trigger. Two deliveries with the same one are one run.
+  string delivery_id = 16;
+  // The message with its result: waiting, sent or failed. Empty when nobody asked for it.
+  string result_state = 17;
+  string result_error = 18;
 }
 
 message SandboxBatchItem {
@@ -517,15 +522,17 @@ message ListSandboxBatchesResponse {
   repeated SandboxBatch batches = 1;
 }
 
-// In the order of the items.
+// Of a batch or of a trigger.
 message ListSandboxRunsRequest {
   string batch_id = 1;
-  // The ones after this position.
+  // The ones after this position, or before it with newest_first.
   int32 after = 2;
   // 0: 50. At most 100.
   int32 limit = 3;
   // Empty: all of them.
   string state = 4;
+  string trigger_id = 5;
+  bool newest_first = 6;
 }
 
 message ListSandboxRunsResponse {
@@ -547,6 +554,138 @@ message DeleteSandboxBatchRequest {
 }
 
 message DeleteSandboxBatchResponse {}
+
+// What starts a sandbox alone (#495): a signed webhook, a time or a message of a queue. Each delivery is one SandboxRun.
+message SandboxTrigger {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // webhook, cron or nats.
+  string kind = 4;
+  bool paused = 5;
+  string template = 6;
+  repeated string command = 7;
+  int32 max_concurrency = 8;
+  int32 attempts = 9;
+  int32 timeout_seconds = 10;
+  repeated string artifacts = 11;
+  map<string, string> variables = 12;
+  repeated string events = 13;
+  // webhook: where to send the deliveries, after the address of the panel: /hooks/sandbox/{id}.
+  string path = 14;
+  string schedule = 15;
+  string time_zone = 16;
+  // cron: the next time. 0: none.
+  int64 next_at = 17;
+  string queue_address = 18;
+  string queue_stream = 19;
+  string queue_subject = 20;
+  string result_url = 21;
+  // The last delivery. 0: none yet.
+  int64 last_at = 22;
+  // Why the last one did not run, or why the queue does not answer.
+  string last_error = 23;
+  int64 created_at = 24;
+  // The ones of the last 30 days.
+  SandboxBatchSummary summary = 25;
+}
+
+message CreateSandboxTriggerRequest {
+  string name = 1;
+  // As in CreateSandboxBatch. Here is also the project.
+  CreateSandboxRequest sandbox = 2;
+  // What came with the delivery is never part of it: it is in the standard input, and in `variables`.
+  repeated string command = 3;
+  // Exactly one of these three.
+  SandboxTriggerWebhook webhook = 4;
+  SandboxTriggerCron cron = 5;
+  SandboxTriggerNats nats = 6;
+  // NAME: where it is in the JSON of the delivery, such as issue.title or commits.0.id.
+  map<string, string> variables = 7;
+  // 0: 1, one after the other. At most 50.
+  int32 max_concurrency = 8;
+  int32 timeout_seconds = 9;
+  int32 attempts = 10;
+  repeated string artifacts = 11;
+  // Where to send the result of each one, signed. Empty: nowhere.
+  string result_url = 12;
+}
+
+message SandboxTriggerWebhook {
+  // Only these events of GitHub (X-GitHub-Event), such as issues. Empty: everything.
+  repeated string events = 1;
+}
+
+message SandboxTriggerCron {
+  // Five fields: 0 9 * * 1-5.
+  string schedule = 1;
+  // Empty: UTC.
+  string time_zone = 2;
+}
+
+// A stream of NATS JetStream.
+message SandboxTriggerNats {
+  // nats://host:4222, or tls://.
+  string address = 1;
+  string stream = 2;
+  // Empty: all the subjects of the stream.
+  string subject = 3;
+  // A token, user:password, or the content of a file .creds. Empty: none.
+  string credentials = 4;
+}
+
+message CreateSandboxTriggerResponse {
+  SandboxTrigger trigger = 1;
+  // Only now. The one that signs what comes to a webhook, and the one that signs the results.
+  string secret = 2;
+  string result_secret = 3;
+}
+
+message ListSandboxTriggersRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxTriggersResponse {
+  repeated SandboxTrigger triggers = 1;
+}
+
+// While it is paused, a webhook gets a 409, a time passes, and the messages wait in their queue. What runs goes on.
+message PauseSandboxTriggerRequest {
+  string id = 1;
+  bool paused = 2;
+}
+
+message PauseSandboxTriggerResponse {
+  SandboxTrigger trigger = 1;
+}
+
+// New secrets. The ones before do not work from now on.
+message RenewSandboxTriggerSecretsRequest {
+  string id = 1;
+}
+
+message RenewSandboxTriggerSecretsResponse {
+  string secret = 1;
+  string result_secret = 2;
+}
+
+// As if a delivery came now.
+message FireSandboxTriggerRequest {
+  string id = 1;
+  bytes input = 2;
+}
+
+message FireSandboxTriggerResponse {
+  string run_id = 1;
+}
+
+// With its results. What runs stops.
+message DeleteSandboxTriggerRequest {
+  string id = 1;
+}
+
+message DeleteSandboxTriggerResponse {}
 
 // Sandboxes that work together (#488): each one reaches all the ports of the others as "<name>.session", and nobody else
 // reaches them. They are in one node.
@@ -1766,6 +1905,12 @@ service SandboxService {
   rpc ListSandboxRuns(ListSandboxRunsRequest) returns (ListSandboxRunsResponse);
   rpc CancelSandboxBatch(CancelSandboxBatchRequest) returns (CancelSandboxBatchResponse);
   rpc DeleteSandboxBatch(DeleteSandboxBatchRequest) returns (DeleteSandboxBatchResponse);
+  rpc CreateSandboxTrigger(CreateSandboxTriggerRequest) returns (CreateSandboxTriggerResponse);
+  rpc ListSandboxTriggers(ListSandboxTriggersRequest) returns (ListSandboxTriggersResponse);
+  rpc PauseSandboxTrigger(PauseSandboxTriggerRequest) returns (PauseSandboxTriggerResponse);
+  rpc RenewSandboxTriggerSecrets(RenewSandboxTriggerSecretsRequest) returns (RenewSandboxTriggerSecretsResponse);
+  rpc FireSandboxTrigger(FireSandboxTriggerRequest) returns (FireSandboxTriggerResponse);
+  rpc DeleteSandboxTrigger(DeleteSandboxTriggerRequest) returns (DeleteSandboxTriggerResponse);
   rpc CreateSandboxSession(CreateSandboxSessionRequest) returns (CreateSandboxSessionResponse);
   rpc ListSandboxSessions(ListSandboxSessionsRequest) returns (ListSandboxSessionsResponse);
   rpc ExtendSandboxSession(ExtendSandboxSessionRequest) returns (ExtendSandboxSessionResponse);

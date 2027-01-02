@@ -83,6 +83,7 @@ func TestWhatAReadOnlyTokenCanCall(t *testing.T) {
 		SandboxService/ListSandboxSessions
 		SandboxService/ListSandboxSnapshots
 		SandboxService/ListSandboxTemplates
+		SandboxService/ListSandboxTriggers
 		SandboxService/ListSandboxUsage
 		SandboxService/ListSandboxVolumes
 		SandboxService/ListSandboxes

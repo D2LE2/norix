@@ -126,7 +126,7 @@ func TestSandboxBatches(t *testing.T) {
 	if s := got.Summary; most > 6 || s.Total != 100 || s.Succeeded+s.Failed != 100 || s.Failed == 0 || got.FinishedAt == nil {
 		t.Errorf("at the end, %d at once: %+v", most, got)
 	}
-	runs, err := db.ListSandboxRuns(ctx, pools.app, org, large.ID, 90, 5, "")
+	runs, err := db.ListSandboxRuns(ctx, pools.app, org, db.RunsAsked{BatchID: large.ID, After: 90, Limit: 5})
 	must(err)
 	if len(runs) != 5 || runs[0].Position != 91 || runs[0].Name != "91" || runs[0].FinishedAt == nil {
 		t.Errorf("a page: %+v", runs)
