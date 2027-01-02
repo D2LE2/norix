@@ -241,14 +241,23 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 	if err != nil {
 		return nil, err
 	}
+	item, err := service.createAsked(ctx, identity, request, false)
+	if err != nil {
+		return nil, err
+	}
+	return &paasv1.CreateSandboxResponse{Sandbox: sandboxToProto(item)}, nil
+}
+
+// askedSandbox is what a request says. With spare, it leaves room for the rest.
+func (service SandboxService) askedSandbox(ctx context.Context, org string, request *paasv1.CreateSandboxRequest, spare bool) (db.Sandbox, error) {
 	if request.GetSessionId() != "" && request.GetTtlSeconds() == 0 {
 		request.TtlSeconds = db.MaxSandboxTTLSeconds // Until the session ends.
 	}
-	model, err := service.modelForSandbox(ctx, identity.OrganizationID, request.GetModelId())
+	model, err := service.modelForSandbox(ctx, org, request.GetModelId())
 	if err != nil {
-		return nil, sandboxError("create sandbox", err)
+		return db.Sandbox{}, err
 	}
-	asked, err := withSandboxAgent(request.GetAgent(), db.Sandbox{
+	return withSandboxAgent(request.GetAgent(), db.Sandbox{
 		ProjectID:   request.GetProjectId(),
 		Name:        request.GetName(),
 		Template:    request.GetTemplate(),
@@ -272,20 +281,26 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		ModelProvider:    model.Provider,
 		Record:           request.GetRecord(),
 		SessionID:        request.GetSessionId(),
+		Spare:            spare,
+		NeedsNode:        spare,
 	}, request.GetSecrets())
+}
+
+func (service SandboxService) createAsked(ctx context.Context, identity auth.SessionIdentity, request *paasv1.CreateSandboxRequest, spare bool) (db.Sandbox, error) {
+	asked, err := service.askedSandbox(ctx, identity.OrganizationID, request, spare)
 	if err != nil {
-		return nil, sandboxError("create sandbox", err)
+		return db.Sandbox{}, sandboxError("create sandbox", err)
 	}
 	var code gitSource
 	if request.GetGit() != nil {
 		if code, err = service.findGit(ctx, identity.OrganizationID, request.GetGit()); err != nil {
-			return nil, sandboxError("create sandbox", err)
+			return db.Sandbox{}, sandboxError("create sandbox", err)
 		}
 		asked.NeedsNode = true
 	}
 	item, err := service.create(ctx, identity, asked, request.GetSecrets())
 	if err != nil {
-		return nil, err
+		return db.Sandbox{}, err
 	}
 	if request.GetGit() != nil {
 		with, err := service.putGit(ctx, item, code)
@@ -293,11 +308,11 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 			if destroyErr := service.destroy(context.WithoutCancel(ctx), identity.OrganizationID, item.ID); destroyErr != nil {
 				slog.Warn("a sandbox without its code stays", "sandbox", item.ID, "error", destroyErr)
 			}
-			return nil, sandboxError("create sandbox", err)
+			return db.Sandbox{}, sandboxError("create sandbox", err)
 		}
 		item = with
 	}
-	return &paasv1.CreateSandboxResponse{Sandbox: sandboxToProto(item)}, nil
+	return item, nil
 }
 
 // create makes the sandbox on a node and waits until it runs. Without a node for it, what 1.0.0 could do still

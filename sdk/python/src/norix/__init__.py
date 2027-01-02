@@ -11,12 +11,17 @@ import urllib.request
 from contextlib import contextmanager
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
+from .batch import Batch
 from .sandbox import CodeResult, File, Output, Port, Process, Result, Sandbox
 
 REASONS = (
     "", "INVALID", "NOT_FOUND", "QUOTA", "NO_NODE", "ISOLATION", "NODE_OFFLINE", "NOT_RUNNING", "FILE", "UNSUPPORTED", "START",
     "POLICY",
 )
+
+
+def _base64(data: Any) -> str:
+    return base64.b64encode(data.encode() if isinstance(data, str) else data).decode()
 
 
 class NorixError(RuntimeError):
@@ -142,6 +147,38 @@ class NorixClient:
             yield made
         finally:
             self.sandbox_api("DeleteSandboxSession", id=made["id"])
+
+    def batch(
+        self,
+        project_id: str,
+        command: Sequence[str],
+        items: Sequence[Mapping[str, Any]],
+        *,
+        name: str = "batch",
+        sandbox: Optional[Mapping[str, Any]] = None,
+        max_concurrency: int = 0,
+        timeout_seconds: int = 0,
+        attempts: int = 0,
+        artifacts: Sequence[str] = (),
+    ) -> Batch:
+        """Runs a command for each item, each one in its own sandbox, and returns at once: ``for run in client.batch(project,
+        ["python3", "-c", "print(int(input()) ** 2)"], [{"input": str(n)} for n in range(20)], sandbox={"template": "python"}).results(): …``.
+        An item can have ``name``, ``command``, ``input`` and ``env``. ``sandbox`` is as in CreateSandbox: ``template``, ``memoryMb``,
+        ``egressAllow``, ``secrets``, ``modelId``…"""
+        body = {
+            "name": name,
+            "command": list(command),
+            "sandbox": {"projectId": project_id, **(sandbox or {})},
+            "items": [{**item, "input": _base64(item.get("input", b""))} for item in items],
+            "maxConcurrency": max_concurrency,
+            "timeoutSeconds": timeout_seconds,
+            "attempts": attempts,
+            "artifacts": list(artifacts),
+        }
+        return Batch(self, self.sandbox_api("CreateSandboxBatch", 60, **body)["batch"])
+
+    def get_batch(self, batch_id: str) -> Batch:
+        return Batch(self, self.sandbox_api("GetSandboxBatch", id=batch_id)["batch"])
 
     def create_volume(self, project_id: str, name: str, *, size_mb: int = 0, isolation: str = "", source: str = "") -> dict[str, Any]:
         """Files that stay when a sandbox ends. ``source`` is another volume, to copy it."""

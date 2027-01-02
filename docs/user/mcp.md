@@ -52,6 +52,7 @@ A question that makes no sense is not there: for example, to go back when there 
 | `norix_sandbox_code` | Run Python or JavaScript [that keeps its variables](./sandboxes.md#run-code-as-a-notebook), and see its charts | No |
 | `norix_sandbox_read`, `norix_sandbox_write` | Read and write its files | No |
 | `norix_sandbox_session`, `norix_sandbox_session_end` | Start and end a group of [sandboxes that work together](./sandboxes.md#sandboxes-that-work-together) | No |
+| `norix_sandbox_batch`, `norix_sandbox_batch_results`, `norix_sandbox_batch_cancel` | Run a command [for many inputs](./sandbox-batches.md), each one in its sandbox | No |
 | `norix_sandbox_diff`, `norix_sandbox_pull_request` | See what a sandbox changed in [its repository](./sandbox-git.md), and open a pull request | No |
 | `norix_sandbox_checkpoint` | Save a sandbox as it is, to [go back to it](./sandboxes.md#go-back-to-where-it-was) | No |
 | `norix_sandbox_checkpoints` | What was saved of a sandbox | Yes |

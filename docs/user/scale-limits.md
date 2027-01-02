@@ -21,6 +21,7 @@ Creating past a cap returns an invalid-argument error that names the env var. Re
 | Sandboxes on a node, by address | 4,093 | Its network is a `/20` |
 | Sandboxes on a node, by memory | its memory | Memory is never promised twice; stopped and paused ones use none |
 | Processors of sandboxes for each one of the node | 16 | `NORIX_SANDBOX_CPU_FACTOR` |
+| Items of batches of sandboxes at the same time, in an organization | 20 | `NORIX_SANDBOX_RUNS` |
 | Destinations remembered of each sandbox | 2,000 | One that scans does not fill the database |
 | Copies, and volumes, of an organization | 100 and 100 | Also in the disk of the quota of the team |
 | Requests in a minute of one token to create, destroy or `ExecSandbox` | 120 | `StreamExecSandbox`, which the CLI and the SDKs use, does not count |

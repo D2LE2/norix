@@ -81,6 +81,8 @@ type SandboxNode struct {
 	Used       int  // Sandboxes that it has.
 	FreeMB     int64
 	FreeCPU    int32 // Of the ones that it can promise: more than it has.
+	KeepMB     int64 // A quarter of all: a batch leaves it for the rest.
+	KeepCPU    int32
 }
 
 // SandboxChoice is why a node was chosen, or not.
@@ -105,6 +107,9 @@ func (n SandboxNode) best(tiers []string) string {
 }
 
 func (n SandboxNode) full(sandbox Sandbox) string {
+	if sandbox.Spare {
+		n.FreeMB, n.FreeCPU = n.FreeMB-n.KeepMB, n.FreeCPU-n.KeepCPU
+	}
 	switch {
 	case n.FreeMB < int64(sandbox.MemoryMB):
 		return fmt.Sprintf("%d MB of memory are free, and %d are needed", max(n.FreeMB, 0), sandbox.MemoryMB)
@@ -206,6 +211,9 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 			best = i
 		}
 	}
+	if best < 0 && sandbox.Spare {
+		return choices, SandboxProblemf(SandboxNoNode, "it waits for room: a batch leaves a quarter of each node free, and it needs %d MB of memory and %d processors more", sandbox.MemoryMB, sandbox.CPU)
+	}
 	if best < 0 {
 		return choices, SandboxProblemf(SandboxNoNode, "no node has room for this sandbox: it needs %d MB of free memory and %d processors", sandbox.MemoryMB, sandbox.CPU)
 	}
@@ -225,7 +233,7 @@ func sandboxCPUPromise() int32 {
 func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models, n.sandbox_recordings, n.sandbox_sessions,
-		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
+		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id), n.memory_total_mb / 4, GREATEST(n.cpu_cores, 1) * $2::int / 4,
 		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0)),
 		       (GREATEST(n.cpu_cores, 1) * $2::int - COALESCE(SUM(s.cpu) FILTER (WHERE s.state IN ('creating', 'running')), 0))::int
 		FROM nodes n LEFT JOIN sandboxes s ON s.node_id = n.id AND s.state NOT IN ('expired', 'deleted')
@@ -234,7 +242,7 @@ func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]Sandbox
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Recordings, &n.Sessions, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Recordings, &n.Sessions, &n.Usable, &n.Used, &n.KeepMB, &n.KeepCPU, &n.FreeMB, &n.FreeCPU)
 	})
 }
 
@@ -300,7 +308,7 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		}
 		node, tier, err := ChooseSandboxNode(nodes, sandbox, HostedMode())
 		var problem *SandboxProblem
-		if errors.As(err, &problem) && problem.Reason == SandboxNoNode {
+		if errors.As(err, &problem) && problem.Reason == SandboxNoNode && !sandbox.Spare {
 			if made, roomErr := makeRoom(ctx, tx); roomErr != nil {
 				return roomErr
 			} else if made {

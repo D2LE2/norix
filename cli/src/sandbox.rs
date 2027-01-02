@@ -19,7 +19,9 @@ use tokio_tungstenite::WebSocketStream;
 
 use crate::client::ApiClient;
 use crate::output::{for_errors, for_screen, print_value, ready_for, OutputFormat};
+use crate::sandbox_batches::BatchCmd;
 use crate::sandbox_models::{find_model, ModelCmd};
+use crate::sandbox_triggers::TriggerCmd;
 
 /// What a sandbox can live. A command can take as long.
 const LONGEST: Duration = Duration::from_secs(7 * 86400);
@@ -44,6 +46,60 @@ pub struct Shape {
     egress: String,
 }
 
+/// How a sandbox is, apart from its name and its life.
+#[derive(Debug, Args)]
+pub struct Kind {
+    #[command(flatten)]
+    shape: Shape,
+    /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --model or
+    /// --secret
+    #[arg(long)]
+    agent: Option<String>,
+    /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
+    #[arg(long)]
+    model: Option<String>,
+    /// Start with the code of a repository: owner/name of an account of Repositories, or the address of a public one
+    #[arg(long)]
+    git: Option<String>,
+    /// Its branch, tag or commit. Without it, the main branch
+    #[arg(long, default_value = "", requires = "git")]
+    git_ref: String,
+    /// Where the code goes: /root/ and its name, if you do not say it
+    #[arg(long, default_value = "", requires = "git")]
+    git_path: String,
+    /// Save what its commands and its terminals write, without its secrets: `norix sandbox recording ls`
+    #[arg(long)]
+    record: bool,
+    /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
+    #[arg(long)]
+    snapshot: Option<String>,
+    /// A key that the sandbox never has: api.example.com=VARIABLE sends "Bearer" and the variable of this
+    /// terminal, and api.example.com=x-api-key:VARIABLE sends another header. Its programs ask
+    /// http://api.example.com.norix:4180
+    #[arg(long = "credential")]
+    credentials: Vec<String>,
+    /// What the credentials are for: "api.example.com POST /v1/chat/*". Without it, everything
+    #[arg(long = "credential-allow")]
+    credential_rules: Vec<String>,
+    /// best-available, require-microvm, require-gvisor or allow-container
+    #[arg(long)]
+    isolation: Option<String>,
+    #[arg(long)]
+    disk_mb: Option<i32>,
+    /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
+    #[arg(long)]
+    allow: Vec<String>,
+    /// NAME=value. It can be repeated
+    #[arg(long)]
+    env: Vec<String>,
+    /// The name of a variable of this terminal, whose value is a secret. It can be repeated
+    #[arg(long)]
+    secret: Vec<String>,
+    /// Give it a token to enter a cloud, for this audience: sts.amazonaws.com for AWS
+    #[arg(long)]
+    identity: Option<String>,
+}
+
 #[derive(Debug, Subcommand)]
 // There is one in each run: its size does not matter.
 #[allow(clippy::large_enum_variant)]
@@ -59,71 +115,24 @@ pub enum SandboxCmd {
     /// Create a sandbox that stays until its time ends
     Create {
         #[command(flatten)]
-        shape: Shape,
+        kind: Kind,
         #[arg(long)]
         name: String,
-        /// A coding agent that opens with `norix sandbox shell`: `norix sandbox agents` has them. Needs --model or
-        /// --secret
-        #[arg(long)]
-        agent: Option<String>,
-        /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
-        #[arg(long)]
-        model: Option<String>,
-        /// Start with the code of a repository: owner/name of an account of Repositories, or the address of a public one
-        #[arg(long)]
-        git: Option<String>,
-        /// Its branch, tag or commit. Without it, the main branch
-        #[arg(long, default_value = "", requires = "git")]
-        git_ref: String,
-        /// Where the code goes: /root/ and its name, if you do not say it
-        #[arg(long, default_value = "", requires = "git")]
-        git_path: String,
         /// A session of this project, by its name or its id. The others find it as <name>.session
         #[arg(long = "in", value_name = "SESSION")]
         session: Option<String>,
-        /// Save what its commands and its terminals write, without its secrets: `norix sandbox recording ls`
-        #[arg(long)]
-        record: bool,
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
-        /// Start from this copy, by its name or its id, and not from a template: `norix sandbox snapshot ls`
-        #[arg(long)]
-        snapshot: Option<String>,
-        /// A key that the sandbox never has: api.example.com=VARIABLE sends "Bearer" and the variable of this
-        /// terminal, and api.example.com=x-api-key:VARIABLE sends another header. Its programs ask
-        /// http://api.example.com.norix:4180
-        #[arg(long = "credential")]
-        credentials: Vec<String>,
-        /// What the credentials are for: "api.example.com POST /v1/chat/*". Without it, everything
-        #[arg(long = "credential-allow")]
-        credential_rules: Vec<String>,
         /// A volume and its folder: data:/data. It stays when the sandbox ends: `norix sandbox volume ls`
         #[arg(long = "volume")]
         volumes: Vec<String>,
-        /// best-available, require-microvm, require-gvisor or allow-container
-        #[arg(long)]
-        isolation: Option<String>,
         /// Seconds without use until it stops
         #[arg(long)]
         idle: Option<i32>,
         /// What it does then: stop, or pause with its programs (only with require-microvm)
         #[arg(long)]
         idle_action: Option<String>,
-        #[arg(long)]
-        disk_mb: Option<i32>,
-        /// An address that it can reach, such as example.com or *.example.com:443. It can be repeated
-        #[arg(long)]
-        allow: Vec<String>,
-        /// NAME=value. It can be repeated
-        #[arg(long)]
-        env: Vec<String>,
-        /// The name of a variable of this terminal, whose value is a secret. It can be repeated
-        #[arg(long)]
-        secret: Vec<String>,
-        /// Give it a token to enter a cloud, for this audience: sts.amazonaws.com for AWS
-        #[arg(long)]
-        identity: Option<String>,
     },
     /// Run a command in a sandbox and show its output while it runs
     Exec {
@@ -329,6 +338,12 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// The same work many times, each one in its own sandbox
+    #[command(subcommand)]
+    Batch(BatchCmd),
+    /// Start a sandbox alone: with a signed webhook, at a time, or with each message of a queue
+    #[command(subcommand)]
+    Trigger(TriggerCmd),
     /// Sandboxes that work together, with a private network between them
     #[command(subcommand)]
     Session(SessionCmd),
@@ -458,7 +473,7 @@ fn find(client: &ApiClient, text: &str) -> Result<String> {
     }
 }
 
-fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
+pub(crate) fn variables(items: &[String]) -> Result<BTreeMap<&str, &str>> {
     items
         .iter()
         .map(|item| {
@@ -940,6 +955,75 @@ fn read_credentials(texts: &[String], rules: &[String]) -> Result<Vec<Value>> {
     Ok(out)
 }
 
+impl Kind {
+    pub(crate) fn body(self, client: &ApiClient) -> Result<Value> {
+        let Kind {
+            shape,
+            agent,
+            model,
+            git,
+            git_ref,
+            git_path,
+            record,
+            snapshot,
+            credentials,
+            credential_rules,
+            isolation,
+            disk_mb,
+            allow,
+            env,
+            secret,
+            identity,
+        } = self;
+        let secrets: BTreeMap<&String, String> = secret
+            .iter()
+            .map(|name| {
+                let value = std::env::var(name);
+                Ok((
+                    name,
+                    value.with_context(|| {
+                        format!("the variable {name} is not set in this terminal")
+                    })?,
+                ))
+            })
+            .collect::<Result<_>>()?;
+        let mut body = json!({
+            "projectId": shape.project, "template": shape.template,
+            "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
+        });
+        let snapshot = snapshot
+            .map(|text| find_snapshot(client, &text))
+            .transpose()?;
+        let model = model.map(|text| find_model(client, &text)).transpose()?;
+        // A panel of 1.0.0 does not know the rest.
+        for (key, value) in [
+            ("agent", json!(agent)),
+            ("isolation", json!(isolation)),
+            ("snapshotId", json!(snapshot)),
+            ("modelId", json!(model)),
+            ("record", json!(record)),
+            (
+                "git",
+                json!(git.map(|it| json!({"repository": it, "ref": git_ref, "path": git_path}))),
+            ),
+            (
+                "credentials",
+                json!(read_credentials(&credentials, &credential_rules)?),
+            ),
+            ("diskMb", json!(disk_mb)),
+            ("egressAllow", json!(allow)),
+            ("env", json!(variables(&env)?)),
+            ("secrets", json!(secrets)),
+            ("identityAudience", json!(identity)),
+        ] {
+            if !matches!(&value, Value::Null) && value != json!([]) && value != json!({}) {
+                body[key] = value;
+            }
+        }
+        Ok(body)
+    }
+}
+
 pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Result<()> {
     client.require_token()?;
     let simple = |method: &str, id: &str, mut body: Value| -> Result<()> {
@@ -976,49 +1060,17 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             Ok(())
         }
         SandboxCmd::Create {
-            shape,
+            kind,
             name,
-            agent,
-            model,
-            git,
-            git_ref,
-            git_path,
             session,
-            record,
             ttl,
-            snapshot,
-            credentials,
-            credential_rules,
             volumes,
-            isolation,
             idle,
             idle_action,
-            disk_mb,
-            allow,
-            env,
-            secret,
-            identity,
         } => {
-            let secrets: BTreeMap<&String, String> = secret
-                .iter()
-                .map(|name| {
-                    let value = std::env::var(name);
-                    Ok((
-                        name,
-                        value.with_context(|| {
-                            format!("the variable {name} is not set in this terminal")
-                        })?,
-                    ))
-                })
-                .collect::<Result<_>>()?;
-            let mut body = json!({
-                "projectId": shape.project, "name": name, "template": shape.template, "ttlSeconds": ttl,
-                "cpu": shape.cpu, "memoryMb": shape.memory_mb, "egressMode": shape.egress,
-            });
-            let snapshot = snapshot
-                .map(|text| find_snapshot(client, &text))
-                .transpose()?;
-            let model = model.map(|text| find_model(client, &text)).transpose()?;
+            let mut body = kind.body(client)?;
+            body["name"] = json!(name);
+            body["ttlSeconds"] = json!(ttl);
             let volumes: Vec<Value> = volumes
                 .iter()
                 .map(|text| {
@@ -1029,30 +1081,12 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 .collect::<Result<_>>()?;
             // A panel of 1.0.0 does not know the rest.
             for (key, value) in [
-                ("agent", json!(agent)),
-                ("isolation", json!(isolation)),
                 ("idleAction", json!(idle_action)),
-                ("snapshotId", json!(snapshot)),
-                ("modelId", json!(model)),
-                ("record", json!(record)),
                 ("sessionId", json!(session)),
-                (
-                    "git",
-                    json!(git.map(|it| json!({"repository": it, "ref": git_ref, "path": git_path}))),
-                ),
                 ("volumes", json!(volumes)),
-                (
-                    "credentials",
-                    json!(read_credentials(&credentials, &credential_rules)?),
-                ),
                 ("idleTimeoutSeconds", json!(idle)),
-                ("diskMb", json!(disk_mb)),
-                ("egressAllow", json!(allow)),
-                ("env", json!(variables(&env)?)),
-                ("secrets", json!(secrets)),
-                ("identityAudience", json!(identity)),
             ] {
-                if !matches!(&value, Value::Null) && value != json!([]) && value != json!({}) {
+                if !matches!(&value, Value::Null) && value != json!([]) {
                     body[key] = value;
                 }
             }
@@ -1492,6 +1526,8 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             println!("{}", for_screen(answer["url"].as_str().unwrap_or("-")));
             Ok(())
         }
+        SandboxCmd::Trigger(command) => crate::sandbox_triggers::run(client, output, command),
+        SandboxCmd::Batch(command) => crate::sandbox_batches::run(client, output, command),
         SandboxCmd::Session(SessionCmd::Create {
             project,
             name,
@@ -2053,7 +2089,7 @@ fn one_process(client: &ApiClient, id: &str, text: &str) -> Result<String> {
     }
 }
 
-fn leave_with(code: i64) {
+pub(crate) fn leave_with(code: i64) {
     let _ = io::stdout().flush();
     if code != 0 {
         std::process::exit(code.clamp(1, 255) as i32);
@@ -2180,6 +2216,23 @@ fn remote(text: &str) -> Option<(&str, &str)> {
         .filter(|(_, path)| path.starts_with('/'))
 }
 
+/// The file of before stays if this one does not arrive complete.
+pub(crate) fn save(mut answer: reqwest::blocking::Response, target: &Path) -> Result<()> {
+    let part = part_of(target);
+    let done = File::create(&part)
+        .with_context(|| format!("write {}", part.display()))
+        .and_then(|mut file| {
+            answer
+                .copy_to(&mut file)
+                .context("the file did not arrive complete")
+        })
+        .and_then(|_| std::fs::rename(&part, target).context("save the file"));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
+}
+
 fn copy(client: &ApiClient, from: &str, to: &str) -> Result<()> {
     let name = |path: &str| {
         path.rsplit(['/', '\\'])
@@ -2214,21 +2267,10 @@ fn copy(client: &ApiClient, from: &str, to: &str) -> Result<()> {
                 target.push(name(path));
             }
             ensure!(!name(path).is_empty(), "{path} has no name of a file");
-            let mut answer = client.send(request(reqwest::Method::GET, id, path)?)?;
-            // The file of before stays if this one does not arrive complete.
-            let part = part_of(&target);
-            let done = File::create(&part)
-                .with_context(|| format!("write {}", part.display()))
-                .and_then(|mut file| {
-                    answer
-                        .copy_to(&mut file)
-                        .context("the file did not arrive complete")
-                })
-                .and_then(|_| std::fs::rename(&part, &target).context("save the file"));
-            if done.is_err() {
-                let _ = std::fs::remove_file(&part);
-            }
-            done?;
+            save(
+                client.send(request(reqwest::Method::GET, id, path)?)?,
+                &target,
+            )?;
         }
         _ => bail!("one of the two must be in a sandbox, such as lab:/root/file"),
     }

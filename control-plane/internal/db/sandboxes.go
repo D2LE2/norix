@@ -60,6 +60,7 @@ type Sandbox struct {
 	SessionID, SessionName string
 
 	NeedsNode bool // Only to create it: never on the server of the panel.
+	Spare     bool // Only to create it: it waits when its node would not keep room for the rest (#494).
 
 	Git *SandboxGit // The repository that it started with (#492).
 

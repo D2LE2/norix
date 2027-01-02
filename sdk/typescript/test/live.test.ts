@@ -94,6 +94,11 @@ test.skipIf(!project)(
     expect(ran.outputs[0]!.table!.columns).toEqual(["a"]);
     expect((await lab.runCode("null.y", { language: "javascript" })).error!.name).toBe("TypeError");
     await lab.destroy();
+    const batch = await client.batch({ sandbox: { projectId: project }, command: ["sh", "-c", "cat; echo \" $NORIX_ITEM\"; mkdir /root/out"], items: [{ input: "a", name: "one" }, { input: "b" }], artifacts: ["/root/out"] });
+    const runs = await batch.wait();
+    expect(runs.map((run) => [run.state, run.stdout])).toEqual([["succeeded", "a one\n"], ["succeeded", "b 2\n"]]);
+    expect((await new Response(await batch.artifacts(runs[0]!)).bytes()).slice(0, 2)).toEqual(new Uint8Array([0x1f, 0x8b]));
+    await batch.delete();
     // A node with micro-VMs has what this one asks for.
     if (box.data.tier !== "microvm") expect(client.createSandbox({ projectId: project, isolation: "require-microvm" })).rejects.toMatchObject({ code: "failed_precondition", reason: "ISOLATION" });
   },

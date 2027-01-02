@@ -54,7 +54,7 @@ func (s *liveSandbox) request(method, path string, body io.Reader) *http.Respons
 // call returns the answer, or "code: message".
 func (s *liveSandbox) call(method string, body object) (answer object, problem string) {
 	s.Helper()
-	if _, given := body["id"]; !given && method != "CreateSandbox" && method != "CreateSandboxSession" && method != "ListSandboxes" {
+	if _, given := body["id"]; !given && method != "CreateSandbox" && method != "CreateSandboxBatch" && method != "CreateSandboxTrigger" && method != "CreateSandboxSession" && method != "ListSandboxes" {
 		body["id"] = s.id
 	}
 	data, _ := json.Marshal(body)
