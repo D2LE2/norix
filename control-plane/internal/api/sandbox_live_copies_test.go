@@ -148,7 +148,7 @@ func TestLiveSandboxPause(t *testing.T) {
 func TestLiveSandboxFullMemory(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
 		if s.tier != "microvm" {
-			t.Skip("only a micro-VM keeps its memory")
+			return
 		}
 		s.create(object{"memoryMb": 512})
 		s.sh("head -c 210M /dev/urandom >/dev/shm/one; for n in 1 2 3; do head -c 180M /dev/urandom >/root/disk; cat /root/disk >/dev/null; done")
