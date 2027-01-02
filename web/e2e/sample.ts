@@ -69,6 +69,7 @@ const REST: Record<string, unknown> = {
   },
   'apps/a1/deployments': { deployments: [deployment(3, 'failed'), deployment(2, 'running', { live: true }), deployment(1, 'running')] },
   'apps/a1/usage': usage(236, 256),
+  'apps/a2/usage': { now: null, points: [], cpu_peak: null, memory_peak: null, old_node: null, room: null },
   'databases/d1/usage': usage(310, 0),
   domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
   'domains/dom1': DOMAIN,
