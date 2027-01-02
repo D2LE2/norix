@@ -97,7 +97,7 @@ export type CodeResult = {
 export type File = { path: string; size: number; directory: boolean; modifiedAt: number; mode: number };
 export type Port = { port: number; access: string; url?: string; token?: string; domain?: string };
 
-const encode = (data: Uint8Array | string) => {
+export const encode = (data: Uint8Array | string) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
   let text = "";
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -172,13 +172,13 @@ export class Sandbox {
 
   /** What the screen of a browser or a desktop shows, a PNG. */
   async screen(): Promise<Uint8Array> {
-    return Buffer.from((await this.client.sandboxApi<{ png: string }>("GetSandboxScreen", { id: this.id })).png, "base64");
+    return decode((await this.client.sandboxApi<{ png: string }>("GetSandboxScreen", { id: this.id })).png);
   }
 
   /** Uses the mouse and the keyboard, and gives the screen after that. */
   async input(...actions: ScreenAction[]): Promise<Uint8Array> {
     const { screen } = await this.client.sandboxApi<{ screen: { png: string } }>("SendSandboxInput", { id: this.id, actions, screen: true });
-    return Buffer.from(screen.png, "base64");
+    return decode(screen.png);
   }
 
   /** The path in the panel, and the token, of its browser (CDP) or of its server of tools (MCP). */

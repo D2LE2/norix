@@ -38,8 +38,6 @@ export type BatchRun = {
   artifactsBytes?: string;
 };
 
-export const toBase64 = (data: string | Uint8Array): string => Buffer.from(data as Uint8Array).toString("base64");
-
 /** The same work many times. `data` is what the panel said the last time. */
 export class Batch {
   constructor(private readonly client: NorixClient, public data: BatchData) {}
