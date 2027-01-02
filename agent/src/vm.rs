@@ -340,9 +340,12 @@ impl Call {
             ensure!(line.starts_with("OK "), "the micro-VM does not answer");
             Ok(Self { read, write })
         };
-        let mut call = timeout(Duration::from_secs(5), connect)
-            .await
-            .context("the micro-VM does not answer")??;
+        let began = Instant::now();
+        let call = timeout(Duration::from_secs(120), connect).await;
+        if began.elapsed() > Duration::from_secs(2) {
+            warn!(dir = %dir.display(), took = ?began.elapsed(), ok = matches!(call, Ok(Ok(_))), "LAB connect");
+        }
+        let mut call = call.context("the micro-VM does not answer")??;
         call.send(JSON, &serde_json::to_vec(request)?).await?;
         Ok(call)
     }
@@ -401,9 +404,12 @@ pub(crate) async fn ask(dir: &Path, request: &Request, limit: Duration) -> Resul
         let (_, body) = receive(&mut call.read).await?;
         answer(&body)
     };
-    timeout(limit, work)
-        .await
-        .context("the micro-VM does not answer")?
+    let began = Instant::now();
+    let done = timeout(limit.max(Duration::from_secs(120)), work).await;
+    if began.elapsed() > Duration::from_secs(2) {
+        warn!(dir = %dir.display(), took = ?began.elapsed(), ?limit, ok = matches!(done, Ok(Ok(_))), "LAB ask");
+    }
+    done.context("the micro-VM does not answer")?
 }
 
 impl Vms {

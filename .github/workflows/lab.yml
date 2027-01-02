@@ -1,0 +1,45 @@
+# Only in the lab branch: it is never merged.
+name: Lab
+on:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+jobs:
+  many:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}}
+    steps:
+      - uses: actions/checkout@v4
+      - id: vendor
+        run: echo "name=$(cut -d' ' -f1 /sys/class/dmi/id/sys_vendor)" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: ./.github/actions/require-kvm
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: actions/setup-go@v7
+        with: {go-version: "1.27.5", cache-dependency-path: control-plane/go.sum}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: dtolnay/rust-toolchain@master
+        with: {toolchain: "1.88.0", targets: x86_64-unknown-linux-musl}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: oven-sh/setup-bun@v2
+      - if: steps.vendor.outputs.name == 'Amazon'
+        uses: Swatinem/rust-cache@v2
+        with: {workspaces: "agent\ncli\nguest"}
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: |
+          cat /sys/class/dmi/id/sys_vendor
+          mkdir -p control-plane/internal/webui/dist bin
+          echo '<!doctype html><title>lab</title>' > control-plane/internal/webui/dist/index.html
+          export NORIX_GUEST_BIN="$(scripts/microvm/build-guest.sh)"
+          (cd control-plane && CGO_ENABLED=0 go build -o ../bin/cp ./cmd/server) &
+          (cd agent && cargo build -q && cp target/debug/norix-agent ../bin/agent) &
+          (cd cli && cargo build -q && cp target/debug/norix ../bin/norix) &
+          wait; ls -la bin
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: sudo ./scripts/microvm/fetch.sh
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: sudo env "PATH=$PATH" "NORIX_CP_BIN=$PWD/bin/cp" "NORIX_AGENT_BIN=$PWD/bin/agent" "NORIX_CLI_BIN=$PWD/bin/norix" "NORIX_SANDBOX_TIERS=container microvm" "NORIX_SANDBOX_LATENCY=$PWD/latency.md" NORIX_LAB_ROUNDS=6 RUN=TestLiveSandboxLatency ./test/smoke/sandboxes.sh
+      - if: steps.vendor.outputs.name == 'Amazon'
+        run: cat latency.md
