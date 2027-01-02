@@ -32,6 +32,8 @@ import {
 } from '../services/projects-api'
 
 const REFRESH_MS = 4000
+/** What a person writes in the file. */
+const LIMIT = 'mem_limit: 512m'
 const SECTIONS = ['logs', 'settings', 'danger']
 
 /** A Compose app. It was a card inside its project, with everything in it (#299). */
@@ -209,7 +211,7 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
               <p className="text-sm text-fg-dim">{t('compose.noServices')}</p>
             )}
           </LayerCard>
-          <p className="text-sm text-fg-dim">{before}<code className="nx-mono">mem_limit: 512m</code>{after}</p>
+          <p className="text-sm text-fg-dim">{before}<code className="nx-mono">{LIMIT}</code>{after}</p>
           <LayerCard title={t('compose.access')}><StackSettings stack={stack} /></LayerCard>
         </>
       )}

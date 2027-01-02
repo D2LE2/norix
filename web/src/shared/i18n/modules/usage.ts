@@ -43,7 +43,7 @@ export const en = {
   'usage.tooMuch': '{node} has {total} in total. Choose less.',
   'usage.composePeriod': 'The last hour, with all its services together.',
   'usage.serviceLow': '{name} has little memory left',
-  'usage.serviceLowText': 'It uses {used} of {limit}. That limit is in your Compose file: raise `mem_limit` in {name} and deploy again.',
+  'usage.serviceLowText': 'It uses {used} of {limit}. That limit is in your Compose file: raise mem_limit in {name} and deploy again.',
   'usage.serviceTip': 'To keep a service from using too much, write {code} in your Compose file.',
   'usage.services': '{value}, {n} services',
   'usage.oneService': '{value}, 1 service',

@@ -45,7 +45,7 @@ export const es: Record<keyof typeof en, string> = {
   'usage.tooMuch': '{node} tiene {total} en total. Elige menos.',
   'usage.composePeriod': 'La última hora, con todos sus servicios juntos.',
   'usage.serviceLow': 'A {name} le queda poca memoria',
-  'usage.serviceLowText': 'Usa {used} de {limit}. Ese límite está en tu archivo Compose: sube `mem_limit` en {name} y despliega otra vez.',
+  'usage.serviceLowText': 'Usa {used} de {limit}. Ese límite está en tu archivo Compose: sube mem_limit en {name} y despliega otra vez.',
   'usage.serviceTip': 'Para que un servicio no gaste de más, escribe {code} en tu archivo Compose.',
   'usage.services': '{value}, {n} servicios',
   'usage.oneService': '{value}, 1 servicio',
