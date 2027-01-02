@@ -334,6 +334,17 @@ log "the CLI does the same"
 until_is 0 there
 log "the SDKs do the same"
 
+# The agents of other frameworks (#442, #496), with a model of test. NORIX_AGENTS_PYTHON can have them already.
+if [[ -n "${NORIX_SANDBOX_AGENTS:-}${NORIX_AGENTS_PYTHON:-}" ]]; then
+  if [[ -z "${NORIX_AGENTS_PYTHON:-}" ]]; then
+    python3 -m venv "$WORK/agents" && "$WORK/agents/bin/pip" install -q --require-hashes -r "$ROOT/test/agents/requirements.txt" >"$WORK/agents.log" 2>&1 || fail "the frameworks: $(tail -20 "$WORK/agents.log")"
+    NORIX_AGENTS_PYTHON="$WORK/agents/bin/python"
+  fi
+  (cd "$ROOT/test/agents" && NORIX_API="$NORIX_CP_URL" "$NORIX_AGENTS_PYTHON" -m unittest test_examples) >"$WORK/agents.log" 2>&1 || fail "the agents: $(cat "$WORK/agents.log")"
+  until_is 0 there
+  log "the agents of other frameworks work in a sandbox"
+fi
+
 # The Terraform provider (#477), where there is one Terraform.
 if [[ "${NORIX_SANDBOX_TERRAFORM:-}" == 1 ]]; then
   # The test library would download Terraform with a signing key that has expired.

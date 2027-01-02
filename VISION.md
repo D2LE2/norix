@@ -108,6 +108,7 @@ We label every capability so nobody has to guess. Source: review of the code and
 | Sandboxes that start alone | Beta | With a signed webhook, a time or a message of NATS JetStream, and a signed result (#495). In CI with a real NATS, and not with an account of GitHub. In the CLI and the API; its page comes later |
 | A browser and a desktop in a sandbox | Beta | Chromium for Playwright and for assistants, and a desktop that is used with the mouse and the keyboard (#439, #440). In CI with the real programs in the three isolations. In the CLI, the API, the SDKs and MCP; their page comes later |
 | MCP servers in a sandbox | Beta | Tools of other people, apart from your data and with an address with a token (#493). In the CLI and the API; its page comes later |
+| Sandboxes for agents of other frameworks | Beta | Claude Agent SDK, OpenAI Agents SDK and LangGraph, in the SDK for Python (#442, #496). In CI with a real sandbox and a model of test, not with a real one. The package is not in PyPI yet |
 | SDKs (TypeScript, Python, Go) | Experimental | Small clients in `sdk/`: health in the three, and everything of the sandboxes |
 | Apps that stop without visits | Beta, off by default | They wake up with the next visit, in any language ([guide](docs/user/idle-apps.md)). In CI with the real panel, agent and Caddy (#359, #725), with [their times and memory](docs/user/footprint.md#apps-that-sleep-without-visits). Not tried on real servers. [ADR-008](docs/adr/ADR-008-idle-apps.md) |
 

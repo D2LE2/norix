@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Sandboxes for your agents** (#442, #496), in beta: an agent of the Claude Agent SDK, the OpenAI Agents SDK or LangGraph runs its commands in a sandbox, and not in your computer. In the SDK for Python, with an example of each one. [Guide](docs/user/agent-frameworks.md).
 - **A browser and a desktop in a sandbox** (#439, #440), in beta: `norix sandbox kit prepare browser`, and Playwright or an assistant moves a real Chromium, which only reaches the sites that you allow. The desktop has windows, and both are seen and used with `norix sandbox screen` and `input`. In the CLI, the API, the SDKs and the assistants; their page in the panel comes later. [Guide](docs/user/sandbox-browser.md).
 - **MCP servers in a sandbox** (#493), in beta: the tools of other people run apart from your data, and your assistant reaches them in an address with its own token. Three are ready, and you can add yours. In the CLI and the API. [Guide](docs/user/hosted-mcp-servers.md).
 - **Sandboxes that start alone** (#495), in beta: `norix sandbox trigger create` runs a command in a new sandbox with each signed webhook, at a time, or with each message of a stream of NATS. The same delivery runs once, and the result goes, signed, to the address that you choose. In the CLI and the API; its page in the panel comes later. [Guide](docs/user/sandbox-triggers.md).

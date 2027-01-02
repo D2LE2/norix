@@ -16,6 +16,7 @@ Sandboxes (Beta):
 |---|---|
 | [`sandbox-agent-demo`](./sandbox-agent-demo/agent.py) | An assistant that writes code, runs its tests, corrects it and starts a server. [Guide](../docs/user/sandbox-agent-demo.md) |
 | [`sandbox-templates`](./sandbox-templates/) | Templates with Python, Node and Rust, ready to build |
+| [`agents`](./agents/) | Agents of the Claude Agent SDK, the OpenAI Agents SDK and LangGraph, with their commands in a sandbox. [Guide](../docs/user/agent-frameworks.md) |
 
 The compose example is a Norix **compose stack**, not a single workload. See its [README](./compose-multi-service/README.md) for the variables and public services it needs. CI starts it with `docker compose up --wait` and checks that `api` reaches `db` (#35).
 
