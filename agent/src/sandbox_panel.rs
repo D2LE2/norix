@@ -10,6 +10,7 @@ use tokio::time::Instant;
 use tracing::debug;
 
 use crate::client::{AgentClient, NodeState};
+use crate::sandbox_spans;
 
 /// As in the panel. Then, no answer is a no.
 pub(crate) const HOLD: Duration = Duration::from_secs(600);
@@ -49,11 +50,21 @@ pub(crate) enum Answer {
 /// Waits for a person. Whatever is not a clear yes is not a yes.
 pub(crate) async fn ask(sandbox: &str, kind: &str, what: &str, detail: &str) -> Answer {
     let body = json!({"sandboxId": sandbox, "kind": kind, "what": what, "detail": detail});
+    let mut open = sandbox_spans::begin(sandbox, "sandbox.approval", None);
+    if let Some(open) = &mut open {
+        open.set("norix.approval.kind", kind);
+        open.set("norix.approval.for", what);
+    }
     let end = Instant::now() + HOLD;
     while Instant::now() < end {
         match call("AskSandboxHold", &body).await {
             Ok(answer) => match read(&answer) {
-                Some(answer) => return answer,
+                Some(answer) => {
+                    if let Some(open) = &mut open {
+                        open.set("norix.approval.yes", answer == Answer::Yes);
+                    }
+                    return answer;
+                }
                 // The panel waited already. Without this pause, a mistake there would be a loop here.
                 None => tokio::time::sleep(Duration::from_millis(200)).await,
             },

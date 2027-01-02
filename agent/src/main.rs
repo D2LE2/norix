@@ -35,6 +35,7 @@ mod sandbox_models;
 mod sandbox_net;
 mod sandbox_output;
 mod sandbox_panel;
+mod sandbox_spans;
 mod sandbox_store;
 mod sandbox_terminal;
 mod sandbox_volumes;

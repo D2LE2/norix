@@ -891,7 +891,10 @@ type LogDrain struct {
 	HeaderNames []string        `protobuf:"bytes,11,rep,name=header_names,json=headerNames,proto3" json:"header_names,omitempty"`
 	Nodes       []*LogDrainNode `protobuf:"bytes,12,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	// What the commands of the sandboxes write, without the terminals. Not with a workload_id.
-	Sandboxes     bool `protobuf:"varint,13,opt,name=sandboxes,proto3" json:"sandboxes,omitempty"`
+	Sandboxes bool `protobuf:"varint,13,opt,name=sandboxes,proto3" json:"sandboxes,omitempty"`
+	// What happens in the sandboxes as traces: commands, files, requests and models, without their content.
+	// Only with otlp, and not with a workload_id.
+	SandboxTraces bool `protobuf:"varint,14,opt,name=sandbox_traces,json=sandboxTraces,proto3" json:"sandbox_traces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1013,6 +1016,13 @@ func (x *LogDrain) GetNodes() []*LogDrainNode {
 func (x *LogDrain) GetSandboxes() bool {
 	if x != nil {
 		return x.Sandboxes
+	}
+	return false
+}
+
+func (x *LogDrain) GetSandboxTraces() bool {
+	if x != nil {
+		return x.SandboxTraces
 	}
 	return false
 }
@@ -1496,7 +1506,7 @@ const file_v1_metrics_proto_rawDesc = "" +
 	"\x16UpsertAlertRuleRequest\x12!\n" +
 	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"<\n" +
 	"\x17UpsertAlertRuleResponse\x12!\n" +
-	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"\xe3\x02\n" +
+	"\x04rule\x18\x01 \x01(\v2\r.v1.AlertRuleR\x04rule\"\x8a\x03\n" +
 	"\bLogDrain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -1513,7 +1523,8 @@ const file_v1_metrics_proto_rawDesc = "" +
 	" \x01(\bR\aenabled\x12!\n" +
 	"\fheader_names\x18\v \x03(\tR\vheaderNames\x12&\n" +
 	"\x05nodes\x18\f \x03(\v2\x10.v1.LogDrainNodeR\x05nodes\x12\x1c\n" +
-	"\tsandboxes\x18\r \x01(\bR\tsandboxes\"\x91\x02\n" +
+	"\tsandboxes\x18\r \x01(\bR\tsandboxes\x12%\n" +
+	"\x0esandbox_traces\x18\x0e \x01(\bR\rsandboxTraces\"\x91\x02\n" +
 	"\fLogDrainNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
 	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12\x12\n" +

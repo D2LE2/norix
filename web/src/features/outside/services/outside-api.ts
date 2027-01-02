@@ -6,7 +6,7 @@ import { listProjects, listWorkloads } from '../../projects/services/projects-ap
 
 export const listDrains = async () => (await metricsClient.listLogDrains(create(ListLogDrainsRequestSchema))).drains
 
-export type NewDrain = Pick<LogDrain, 'name' | 'kind' | 'projectId' | 'workloadId' | 'logs' | 'metrics' | 'traces' | 'sandboxes'>
+export type NewDrain = Pick<LogDrain, 'name' | 'kind' | 'projectId' | 'workloadId' | 'logs' | 'metrics' | 'traces' | 'sandboxes' | 'sandboxTraces'>
 
 /** Returns the key of the signature, only for a server of the person. */
 export const addDrain = async (drain: NewDrain, address: string, headers: Record<string, string>) =>

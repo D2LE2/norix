@@ -4,10 +4,10 @@ import { MIB, size } from '../../../shared/lib/size'
 import type { StatusTone } from '../../../shared/ui/StatusBadge'
 import type { Place } from '../services/outside-api'
 
-export const DATA = ['logs', 'metrics', 'traces', 'sandboxes'] as const
+export const DATA = ['logs', 'metrics', 'traces', 'sandboxes', 'sandboxTraces'] as const
 
 /** The nodes send something, and not only the apps. */
-export const fromNodes = (drain: LogDrain) => drain.logs || drain.metrics || drain.sandboxes
+export const fromNodes = (drain: LogDrain) => drain.logs || drain.metrics || drain.sandboxes || drain.sandboxTraces
 
 export const failingNodes = (drain: LogDrain) => (drain.enabled ? drain.nodes.filter((node) => node.lastError) : [])
 

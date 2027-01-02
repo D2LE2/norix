@@ -108,6 +108,10 @@ norix drains add --name sandboxes --kind otlp --sandboxes --address https://otel
 - Un nodo acepta hasta 2 MB de salida cada 5 segundos entre todos sus sandboxes, y menos si las líneas son cortas. El resto cuenta como perdido. Un drain solo para los sandboxes no les deja ocupar el sitio de los logs de tus apps.
 - Cuando el agent se reinicia, los programas que ya estaban en marcha dejan de enviar.
 
+## Lo que hacen los sandboxes, como trazas
+
+`--sandbox-traces`, o **Lo que hacen los sandboxes, como trazas** en el panel, envía cada comando, cada petición a un modelo con sus tokens y cada sitio al que fue un sandbox. Solo con `otlp`. Mira [las trazas de un asistente](./agent-tracing.md).
+
 ## Adónde puede enviar
 
 Un drain no puede llegar al propio servidor, a redes privadas ni a los metadatos de un proveedor de nube. El nodo lo comprueba en cada entrega, y no sigue redirecciones. Si tu destino está en una red privada, quien lleva el panel añade su nombre o su rango a `NORIX_GIT_SSRF_ALLOWLIST` en los ajustes del panel. Es la misma lista que para los repositorios y los webhooks.

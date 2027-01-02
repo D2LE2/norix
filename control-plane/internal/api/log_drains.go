@@ -28,7 +28,7 @@ func logDrainError(operation string, err error) error {
 func logDrainToProto(d db.LogDrain) *paasv1.LogDrain {
 	out := &paasv1.LogDrain{
 		Id: d.ID, Name: d.Name, ProjectId: d.ProjectID, WorkloadId: d.WorkloadID, Kind: d.Kind, Target: d.Target,
-		Logs: d.Logs, Metrics: d.Metrics, Traces: d.Traces, Sandboxes: d.Sandboxes, Enabled: d.Enabled,
+		Logs: d.Logs, Metrics: d.Metrics, Traces: d.Traces, Sandboxes: d.Sandboxes, SandboxTraces: d.SandboxTraces, Enabled: d.Enabled,
 		HeaderNames: slices.Sorted(maps.Keys(d.Config.Headers)),
 	}
 	for _, n := range d.Nodes {
@@ -71,7 +71,7 @@ func (service MetricsService) SaveLogDrain(ctx context.Context, request *paasv1.
 	in := request.GetDrain()
 	drain, secret, err := db.SaveLogDrain(ctx, service.pool, identity.OrganizationID, db.LogDrain{
 		ID: in.GetId(), Name: in.GetName(), ProjectID: in.GetProjectId(), WorkloadID: in.GetWorkloadId(), Kind: in.GetKind(),
-		Logs: in.GetLogs(), Metrics: in.GetMetrics(), Traces: in.GetTraces(), Sandboxes: in.GetSandboxes(), Enabled: in.GetEnabled(),
+		Logs: in.GetLogs(), Metrics: in.GetMetrics(), Traces: in.GetTraces(), Sandboxes: in.GetSandboxes(), SandboxTraces: in.GetSandboxTraces(), Enabled: in.GetEnabled(),
 		Config: db.LogDrainConfig{Address: request.GetAddress(), Headers: request.GetHeaders()},
 	}, request.GetNewSigningSecret(), actorOf(identity))
 	if err != nil {
@@ -107,7 +107,7 @@ func (service AgentService) LogDrainPlan(ctx context.Context, _ *paasv1.LogDrain
 	for _, d := range drains {
 		out.Drains = append(out.Drains, &paasv1.DesiredLogDrain{
 			Id: d.ID, Kind: d.Kind, Address: d.Config.Address, Headers: d.Config.Headers, SigningSecret: d.Config.SigningSecret,
-			ProjectId: d.ProjectID, WorkloadId: d.WorkloadID, Logs: d.Logs, Metrics: d.Metrics, Sandboxes: d.Sandboxes,
+			ProjectId: d.ProjectID, WorkloadId: d.WorkloadID, Logs: d.Logs, Metrics: d.Metrics, Sandboxes: d.Sandboxes, SandboxTraces: d.SandboxTraces,
 		})
 	}
 	for _, a := range apps {

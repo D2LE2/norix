@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::log_drains::{now, somebody_wants};
 use crate::sandbox_channel::{Operation, STDERR};
+use crate::sandbox_spans::Span;
 
 /// Of all the sandboxes, each time. What does not fit is counted: a sandbox must not fill the node.
 const MOST: usize = 2 << 20;
@@ -28,6 +29,7 @@ struct Waiting {
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Written {
     pub lines: Vec<Line>,
+    pub spans: Vec<Span>,
     pub lost: i64,
 }
 
@@ -54,6 +56,20 @@ impl Waiting {
             self.bytes += cost;
             written.lines.push(line);
         }
+    }
+}
+
+/// Something that a sandbox did (#489).
+pub(crate) fn add_span(sandbox: &str, span: Span) {
+    let mut waiting = waiting();
+    let bytes = COST + span.size();
+    let full = waiting.bytes + bytes > MOST;
+    let written = waiting.sandboxes.entry(sandbox.into()).or_default();
+    if full {
+        written.lost += 1;
+    } else {
+        written.spans.push(span);
+        waiting.bytes += bytes;
     }
 }
 

@@ -698,6 +698,7 @@ message DesiredLogDrain {
   bool logs = 8;
   bool metrics = 9;
   bool sandboxes = 10;
+  bool sandbox_traces = 11;
 }
 
 message LogDrainApp {

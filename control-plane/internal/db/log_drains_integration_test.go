@@ -161,6 +161,15 @@ func TestLogDrains(t *testing.T) {
 	if err != nil || len(drains) != 1 || !drains[0].Sandboxes || len(apps) != 1 || apps[0].Name != "lab" || !apps[0].Sandbox {
 		t.Fatalf("a node with only sandboxes gets %+v, %+v, %v", drains, apps, err)
 	}
+	if _, _, err := db.SaveLogDrain(ctx, pools.app, a.org, db.LogDrain{
+		Name: "what they do", Kind: "otlp", SandboxTraces: true, Enabled: true, Config: db.LogDrainConfig{Address: "https://203.0.113.7"},
+	}, false, actor); err != nil {
+		t.Fatal(err)
+	}
+	drains, _, err = db.LogDrainsOfNode(ctx, pools.app, a.org, a.node)
+	if err != nil || len(drains) != 2 || !drains[1].SandboxTraces || drains[1].Sandboxes {
+		t.Fatalf("with the traces of its sandboxes, it gets %+v, %v", drains, err)
+	}
 	// A drain of only traces asks nothing of the nodes.
 	drains, _, err = db.LogDrainsOfNode(ctx, pools.app, a.org, a.node)
 	if err != nil || slices.ContainsFunc(drains, func(d db.LogDrain) bool { return d.Name == "traces" }) {
@@ -173,10 +182,14 @@ func TestLogDrainRefuses(t *testing.T) {
 	org, _ := seedTenant(t, ctx, pools.admin, "Drains bad", "drains-bad"+time.Now().Format("150405.000000")+"@example.com")
 	good := db.LogDrain{Name: "x", Kind: "http", Logs: true}
 	for name, change := range map[string]func(*db.LogDrain, *db.LogDrainConfig){
-		"no name":         func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Name = " " },
-		"nothing to send": func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Logs = false },
-		"metrics by http": func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Metrics = true },
-		"traces of all":   func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Kind, d.Traces = "otlp", true },
+		"no name":                func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Name = " " },
+		"nothing to send":        func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Logs = false },
+		"metrics by http":        func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Metrics = true },
+		"traces of all":          func(d *db.LogDrain, _ *db.LogDrainConfig) { d.Kind, d.Traces = "otlp", true },
+		"sandbox traces by http": func(d *db.LogDrain, _ *db.LogDrainConfig) { d.SandboxTraces = true },
+		"sandbox traces of an app": func(d *db.LogDrain, _ *db.LogDrainConfig) {
+			d.Kind, d.SandboxTraces, d.ProjectID, d.WorkloadID = "otlp", true, org, org
+		},
 		"sandboxes of an app": func(d *db.LogDrain, _ *db.LogDrainConfig) {
 			d.Sandboxes, d.ProjectID, d.WorkloadID = true, org, org
 		},

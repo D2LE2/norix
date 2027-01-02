@@ -60,6 +60,7 @@ export const en = {
   'drains.metrics': 'Metrics',
   'drains.traces': 'Traces',
   'drains.sandboxes': 'What commands write in the sandboxes',
+  'drains.sandboxTraces': 'What the sandboxes do, as traces',
   'drains.tracesNeed': 'To send traces, choose a project or an app.',
   'drains.tracesHint': 'Your apps send their own traces. In its next deploy, each app of the project receives the address and the key in its variables.',
   'drains.chooseOne': 'Choose at least one thing to send.',

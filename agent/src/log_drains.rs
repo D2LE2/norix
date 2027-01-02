@@ -74,6 +74,7 @@ pub(crate) enum Content {
         received_bytes: u64,
         sent_bytes: u64,
     },
+    Span(crate::sandbox_spans::Span),
 }
 
 /// What waits to be sent, in files: it survives a restart of the agent, and it does not fill the memory.
@@ -334,6 +335,7 @@ pub(crate) async fn run(client: AgentClient, state: Arc<Mutex<NodeState>>, workd
         if dir.exists() {
             let _ = std::fs::remove_dir_all(&dir); // nobody waits for them any more
         }
+        crate::sandbox_spans::wanted(false);
         sandbox_output::take();
         if wanted.wait_for(|now| *now == Some(true)).await.is_err() {
             return;
@@ -436,6 +438,7 @@ impl Exporter {
         self.apps = (plan.apps.iter())
             .map(|app| (app.id.clone(), Arc::new(app.clone())))
             .collect();
+        crate::sandbox_spans::wanted(plan.drains.iter().any(|d| d.sandbox_traces));
         let moved = plan.allow != self.plan.allow;
         let share = self.limit / plan.drains.len().max(1) as u64;
         for wanted in &plan.drains {
@@ -497,6 +500,21 @@ impl Exporter {
             let Some(app) = self.apps.get(&id).filter(|app| app.sandbox) else {
                 continue;
             };
+            let wants = self.takers(app, |plan| plan.sandbox_traces);
+            if !wants.is_empty() {
+                let records = written.spans.into_iter().map(|span| Record {
+                    time: 0, // It has its own.
+                    app: Arc::clone(app),
+                    instance: String::new(),
+                    content: Content::Span(span),
+                });
+                let records: Vec<_> = records.collect();
+                for spool in &wants {
+                    for batch in records.chunks(BATCH_LINES) {
+                        spool.push(batch);
+                    }
+                }
+            }
             let takers = self.takers(app, |plan| plan.sandboxes);
             if takers.is_empty() {
                 continue;
@@ -612,6 +630,7 @@ fn batches(records: impl Iterator<Item = Record>) -> Vec<Vec<Record>> {
         let size = match &record.content {
             Content::Line { text, .. } => text.len(),
             Content::Usage { .. } => 0,
+            Content::Span(span) => span.size(),
         };
         if out.last().is_none_or(|last| last.len() >= BATCH_LINES) || bytes + size > BATCH_BYTES {
             out.push(Vec::new());

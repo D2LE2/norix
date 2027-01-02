@@ -111,6 +111,9 @@ message LogDrain {
   repeated LogDrainNode nodes = 12;
   // What the commands of the sandboxes write, without the terminals. Not with a workload_id.
   bool sandboxes = 13;
+  // What happens in the sandboxes as traces: commands, files, requests and models, without their content.
+  // Only with otlp, and not with a workload_id.
+  bool sandbox_traces = 14;
 }
 
 message LogDrainNode {

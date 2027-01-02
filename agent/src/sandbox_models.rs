@@ -25,6 +25,7 @@ use tracing::{debug, warn};
 use crate::sandbox_broker::{clean, client, Failure, Reply};
 use crate::sandbox_net::{is_private_place, Watching};
 use crate::sandbox_panel;
+use crate::sandbox_spans;
 
 const NAME: &str = "model.norix";
 /// Of one request, and of all of them at the same time.
@@ -493,14 +494,37 @@ pub(crate) async fn pass(request: Request<Incoming>, id: String, watch: Watching
             permit.retry_seconds,
         );
     }
+    let given = parts.headers.get("traceparent");
+    let given = given.and_then(|value| value.to_str().ok());
+    let mut open = (!permit.call_id.is_empty())
+        .then(|| sandbox_spans::begin(&id, "chat", given))
+        .flatten();
+    if let (Some(open), Some(ask)) = (&mut open, &ask) {
+        // https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/
+        let (provider, what) = match path.as_str() {
+            "/v1/messages" => ("anthropic", "chat"),
+            "/v1/embeddings" => ("openai", "embeddings"),
+            "/v1/completions" => ("openai", "text_completion"),
+            _ => ("openai", "chat"),
+        };
+        open.client();
+        open.rename(format!("{what} {}", ask.model));
+        open.set("gen_ai.operation.name", what);
+        open.set("gen_ai.provider.name", provider);
+        open.set("gen_ai.request.model", ask.model.as_str());
+        if ask.most > 0 {
+            open.set("gen_ai.request.max_tokens", ask.most);
+        }
+    }
     // From here on it goes on by itself: whatever happens to the program, the use has to be told.
     let (answered, answer) = oneshot::channel();
     let query = parts
         .uri
         .query()
         .map_or(String::new(), |query| format!("?{query}"));
-    let call = Call {
+    let mut call = Call {
         permit,
+        open,
         asked,
         added: ask.as_ref().is_some_and(|ask| ask.added),
     };
@@ -543,13 +567,15 @@ struct Permit {
 
 struct Call {
     permit: Permit,
+    /// Its place in the traces.
+    open: Option<sandbox_spans::Open>,
     asked: usize,
     added: bool,
 }
 
 impl Call {
     async fn run(
-        self,
+        &mut self,
         method: Method,
         query: &str,
         headers: HeaderMap,
@@ -675,7 +701,23 @@ impl Call {
 
     /// The panel has to know it, also when it does not answer now. What it does not hear in an hour, it counts as not
     /// known.
-    async fn end(&self, status: i32, (count, known): (Count, bool)) {
+    async fn end(&mut self, status: i32, (count, known): (Count, bool)) {
+        if let Some(mut open) = self.open.take() {
+            if status > 0 {
+                open.set("http.response.status_code", status);
+            }
+            open.set("norix.usage.known", known);
+            if known {
+                open.set("gen_ai.usage.input_tokens", count.input + count.cached);
+                open.set("gen_ai.usage.cache_read.input_tokens", count.cached);
+                open.set("gen_ai.usage.output_tokens", count.output);
+            }
+            match status {
+                0 => open.fail("the program went away, or the provider did not answer"),
+                200..300 => {}
+                _ => open.fail(format!("the provider answered {status}")),
+            }
+        }
         if self.permit.call_id.is_empty() {
             return;
         }

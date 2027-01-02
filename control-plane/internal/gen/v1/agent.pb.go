@@ -5394,6 +5394,7 @@ type DesiredLogDrain struct {
 	Logs          bool                   `protobuf:"varint,8,opt,name=logs,proto3" json:"logs,omitempty"`
 	Metrics       bool                   `protobuf:"varint,9,opt,name=metrics,proto3" json:"metrics,omitempty"`
 	Sandboxes     bool                   `protobuf:"varint,10,opt,name=sandboxes,proto3" json:"sandboxes,omitempty"`
+	SandboxTraces bool                   `protobuf:"varint,11,opt,name=sandbox_traces,json=sandboxTraces,proto3" json:"sandbox_traces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5494,6 +5495,13 @@ func (x *DesiredLogDrain) GetMetrics() bool {
 func (x *DesiredLogDrain) GetSandboxes() bool {
 	if x != nil {
 		return x.Sandboxes
+	}
+	return false
+}
+
+func (x *DesiredLogDrain) GetSandboxTraces() bool {
+	if x != nil {
+		return x.SandboxTraces
 	}
 	return false
 }
@@ -10003,7 +10011,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x04apps\x18\x02 \x03(\v2\x0f.v1.LogDrainAppR\x04apps\x12\x14\n" +
 	"\x05allow\x18\x03 \x03(\tR\x05allow\x12'\n" +
 	"\x0forganization_id\x18\x04 \x01(\tR\x0eorganizationId\x12\x1b\n" +
-	"\tnode_name\x18\x05 \x01(\tR\bnodeName\"\xfa\x02\n" +
+	"\tnode_name\x18\x05 \x01(\tR\bnodeName\"\xa1\x03\n" +
 	"\x0fDesiredLogDrain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x18\n" +
@@ -10017,7 +10025,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x04logs\x18\b \x01(\bR\x04logs\x12\x18\n" +
 	"\ametrics\x18\t \x01(\bR\ametrics\x12\x1c\n" +
 	"\tsandboxes\x18\n" +
-	" \x01(\bR\tsandboxes\x1a:\n" +
+	" \x01(\bR\tsandboxes\x12%\n" +
+	"\x0esandbox_traces\x18\v \x01(\bR\rsandboxTraces\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb8\x01\n" +

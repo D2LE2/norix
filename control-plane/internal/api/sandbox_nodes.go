@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -274,9 +276,27 @@ func sandboxStreamError(err error) error {
 	return err
 }
 
+var traceparent = regexp.MustCompile(`^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
+
+// withTrace gives a command the trace of who runs it (#489), unless its variables say another one.
+func withTrace(env map[string]string, given string) map[string]string {
+	if _, set := env["TRACEPARENT"]; set || !traceparent.MatchString(given) {
+		return env
+	}
+	env = maps.Clone(env)
+	if env == nil {
+		env = map[string]string{}
+	}
+	env["TRACEPARENT"] = given
+	return env
+}
+
 // openSandbox starts an operation. The sandbox counts as used until Close.
 func openSandbox(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, operation sandboxOperation) (sandboxStream, error) {
 	operation.Sandbox = item.ID
+	if info, ok := connect.CallInfoForServerContext(ctx); ok && operation.Logged {
+		operation.Env = withTrace(operation.Env, info.RequestHeader().Get("traceparent"))
+	}
 	stream, err := sandboxhub.Default.Open(item.NodeID, operation)
 	if err != nil {
 		return sandboxStream{}, sandboxStreamError(err)

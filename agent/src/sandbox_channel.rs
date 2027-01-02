@@ -25,6 +25,7 @@ use tracing::{debug, info, warn};
 use crate::client::{AgentClient, NodeState};
 use crate::sandbox::{container_name, end_programs, News, Sandboxes, Wanted, MARK, MICROVM};
 use crate::sandbox_output::Lines;
+use crate::sandbox_spans;
 use crate::sandbox_store;
 use crate::sandbox_terminal::{Terminal, Terminals};
 use crate::sandbox_watch::Limits;
@@ -577,7 +578,16 @@ async fn run_operation(
         "copy" => {
             let (id, name) = (&operation.sandbox, &operation.snapshot);
             check_copy(name)?;
+            let mut open = sandbox_spans::begin(id, "sandbox.checkpoint", None);
+            if let Some(open) = &mut open {
+                open.set("norix.snapshot.id", name.as_str());
+                open.set("norix.snapshot.memory", operation.memory);
+                open.fail("the copy was not made"); // Until it is.
+            }
             let copied = sandboxes.copy(id, name, operation.memory).await?;
+            if let Some(open) = &mut open {
+                open.fail("");
+            }
             output.data(STDOUT, &serde_json::to_vec(&copied)?).await?;
             Ok(Outcome::default())
         }
@@ -629,9 +639,50 @@ async fn call(request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
     anyhow::bail!("{message}")
 }
 
+/// A command that a person, a program or an assistant runs, with its place in the traces (#489).
+pub(crate) async fn exec(
+    sandboxes: &Sandboxes,
+    docker: &reqwest::Client,
+    mut operation: Operation,
+    keys: mpsc::UnboundedReceiver<Input>,
+    closed: oneshot::Receiver<()>,
+    output: &Sink<'_>,
+) -> Result<Outcome> {
+    let given = operation.env.get("TRACEPARENT").cloned();
+    let shown = (operation.logged || operation.terminal) && !operation.again;
+    let open = shown
+        .then(|| sandbox_spans::command(&operation.sandbox, given.as_deref()))
+        .flatten();
+    let Some(mut open) = open else {
+        return exec_now(sandboxes, docker, operation, keys, closed, output).await;
+    };
+    // Only its program: a password can be in the rest.
+    open.set(
+        "process.executable.name",
+        operation.command.first().map_or("", String::as_str),
+    );
+    open.set("norix.terminal", operation.terminal);
+    operation
+        .env
+        .insert("TRACEPARENT".into(), open.traceparent());
+    let done = exec_now(sandboxes, docker, operation, keys, closed, output).await;
+    match &done {
+        Ok(outcome) => {
+            open.set("process.exit.code", outcome.code);
+            if outcome.timed_out {
+                open.fail("it passed its time");
+            } else if outcome.code != 0 {
+                open.fail(format!("it ended with the code {}", outcome.code));
+            }
+        }
+        Err(_) => open.fail("it could not start"),
+    }
+    done
+}
+
 /// Runs a program with the API of Docker and not with its command: the variables come from people, and one
 /// such as DOCKER_HOST or LD_PRELOAD must not reach a program of the server.
-pub(crate) async fn exec(
+async fn exec_now(
     sandboxes: &Sandboxes,
     docker: &reqwest::Client,
     operation: Operation,

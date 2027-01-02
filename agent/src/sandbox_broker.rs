@@ -26,6 +26,7 @@ use tracing::debug;
 use crate::sandbox_models;
 use crate::sandbox_net::{Members, Watching};
 use crate::sandbox_panel::{self, Answer};
+use crate::sandbox_spans;
 
 pub(crate) const PORT: u16 = 4180;
 /// What goes after the name of the API.
@@ -252,8 +253,25 @@ async fn pass(
     let size = request.body().size_hint().lower();
     watch.lock().await.called(&id, target, port, size);
     let url = format!("{scheme}://{target}:{port}{path}");
+    let given = request.headers().get("traceparent");
+    let given = given.and_then(|value| value.to_str().ok());
+    let mut open = sandbox_spans::begin(&id, "egress.request", given);
+    if let Some(open) = &mut open {
+        open.client();
+        open.set("server.address", target);
+        open.set("server.port", port);
+        open.set("http.request.method", request.method().as_str());
+        open.set("norix.egress.allowed", true);
+        open.fail("it does not answer"); // Until it does.
+    }
     match call(request, &credential, &url).await {
-        Ok(answer) => answer,
+        Ok(answer) => {
+            if let Some(open) = &mut open {
+                open.fail("");
+                open.set("http.response.status_code", answer.status().as_u16());
+            }
+            answer
+        }
         Err(error) => {
             debug!(error = %format!("{error:#}"), target, "a call with a credential");
             say(

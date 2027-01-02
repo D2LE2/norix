@@ -28,6 +28,7 @@ import (
 type liveSandbox struct {
 	*testing.T
 	url, token, tier, id string
+	trace                string // the traceparent of its commands
 }
 
 type object = map[string]any
@@ -57,8 +58,11 @@ func (s *liveSandbox) call(method string, body object) (answer object, problem s
 		body["id"] = s.id
 	}
 	data, _ := json.Marshal(body)
+	if !strings.Contains(method, "/") {
+		method = "SandboxService/" + method
+	}
 	for range 40 {
-		response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
+		response := s.request("POST", "/api/v1."+method, bytes.NewReader(data))
 		answer = nil
 		s.must(json.NewDecoder(response.Body).Decode(&answer))
 		response.Body.Close()
@@ -100,6 +104,9 @@ func (s *liveSandbox) exec(more object, command ...string) (out liveResult) {
 	s.must(err)
 	request.Header.Set("Authorization", "Bearer "+s.token)
 	request.Header.Set("Content-Type", "application/connect+json")
+	if s.trace != "" {
+		request.Header.Set("traceparent", s.trace)
+	}
 	response, err := http.DefaultClient.Do(request)
 	s.must(err)
 	defer response.Body.Close()

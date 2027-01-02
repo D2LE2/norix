@@ -61,6 +61,7 @@ export const es: Record<keyof typeof en, string> = {
   'drains.metrics': 'Métricas',
   'drains.traces': 'Trazas',
   'drains.sandboxes': 'Lo que escriben los comandos en los sandboxes',
+  'drains.sandboxTraces': 'Lo que hacen los sandboxes, como trazas',
   'drains.tracesNeed': 'Para enviar trazas, elige un proyecto o una app.',
   'drains.tracesHint': 'Tus apps envían sus propias trazas. En su próximo despliegue, cada app del proyecto recibe la dirección y la clave en sus variables.',
   'drains.chooseOne': 'Elige al menos una cosa que enviar.',
