@@ -133,17 +133,17 @@ Entre dos servidores reales, a cada comando se suma el tiempo de la red, y los a
 
 ### Muchos a la vez en micro-VM
 
-Cada cambio crea 50 sandboxes desde una plantilla en un nodo con 4 procesadores y 16 GB, con 10 clientes a la vez, y ejecuta un comando en cada uno. Dos clases de máquina virtual de GitHub, entre el 2026-12-31 y el 2027-01-01:
+Cada cambio crea 50 sandboxes desde una plantilla en un nodo con 4 procesadores y 16 GB, con 10 clientes a la vez, y ejecuta un comando en cada uno. Dos clases de máquina virtual de GitHub, el 2027-01-02:
 
-| Medida | En Azure, 4 veces | En Amazon, una vez |
+| Medida | En Azure, una vez | En Amazon, 7 veces en 6 máquinas |
 |---|---:|---:|
-| Crear los 50 | de 8,5 a 12,2 s | 40,7 s |
-| Un comando en cada uno de los 50 | de 0,6 a 0,8 s | 22,2 s |
-| Memoria de cada uno, sin hacer nada | 5 MiB | 13 MiB |
-| Arrancar uno solo, desde cero, la mitad de las veces | de 313 a 406 ms | 321 ms |
-| Lo mismo, desde una plantilla | de 209 a 264 ms | 169 ms |
+| Crear los 50 | 8,3 s | de 5,9 a 6,6 s |
+| Un comando en cada uno de los 50 | 0,5 s | de 0,4 a 0,5 s |
+| Memoria de cada uno, sin hacer nada | 5 MiB | 6 MiB |
+| Arrancar uno solo, desde cero, la mitad de las veces | 329 ms | de 296 a 328 ms |
+| Lo mismo, desde una plantilla | 227 ms | de 153 a 175 ms |
 
-Antes de las plantillas y de los que ya están listos, cada arranque era desde cero. Estas micro-VM están dentro de otra máquina virtual. En la de Amazon, una sola es igual de rápida, y 50 juntas esperan mucho más por un procesador: mide la tuya antes de poner muchas en un servidor alquilado. Allí Norix deja cada micro-VM siempre en el mismo procesador, porque una que se mueve puede terminar sola (#802). Todavía no se ha medido ningún servidor real.
+Antes de las plantillas y de los que ya están listos, cada arranque era desde cero. Antes del 2027-01-02, una micro-VM que no hacía nada despertaba al servidor todo el tiempo (#834), y las mismas 6 máquinas de Amazon tardaban entre 9 y 92 s en crear las 50. Estas micro-VM están dentro de otra máquina virtual. En las de Amazon, Norix deja cada micro-VM siempre en el mismo procesador, porque una que se mueve puede terminar sola (#802). Todavía no se ha medido ningún servidor real.
 
 ## Relacionado
 
