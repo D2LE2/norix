@@ -618,10 +618,11 @@ impl Network {
         if !alone {
             together_with_docker().await?;
         }
-        match self.cards.lock().await.is_empty() {
-            true => Ok(()),
-            false => self.write_cards().await,
+        let no_cards = self.cards.lock().await.is_empty();
+        if no_cards {
+            return Ok(());
         }
+        self.write_cards().await
     }
 
     async fn write_cards(&self) -> Result<()> {
