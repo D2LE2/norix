@@ -154,6 +154,9 @@ curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/ops/backups/$BACK
 [[ -s "$WORK/elsewhere/panel.sql" ]] || fail "the backup is empty"
 sleep 2
 create_app late   # after the backup: this one is the loss
+# A deploy is running before the container of the version before is gone.
+containers() { app_container "$1" "$2" | wc -l; }
+until_is 1 containers web one; until_is 1 containers api two
 CONTAINER[web]="$(app_container web one)" CONTAINER[api]="$(app_container api two)"
 LATE_NODE="$(app_node late)"
 log "two servers, three apps and a database; the last app is newer than the backup"
