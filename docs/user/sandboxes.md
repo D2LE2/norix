@@ -355,6 +355,16 @@ norix sandbox place --isolation require-microvm --memory-mb 2048   # where it wo
 - `/metrics` has the sandboxes by state and isolation, and what each running one uses, with its id and without its name.
 - What a sandbox uses needs a node with cgroup v2, as any current Linux has. Without it, only the destinations are counted.
 
+### While it happens
+
+`norix sandbox events --follow` stays and shows each event when it happens, of one sandbox with `--id` or of all of them. In the API it is `WatchSandboxEvents`. Each message has `after`: if the connection is cut, send the last one and it goes on from there. After a cut, an event can come twice: look at its `id`. The panel closes the connection after an hour, and then the CLI opens it again. At most 50 at once in an organization.
+
+To tell **another program**, use the [notifications](./ops.md#project-notifications): a destination of type `webhook` with the event `sandbox.changed` gets a message each time that a sandbox starts, runs, is paused, stops, fails or ends. It is off until somebody chooses it. It has `sandbox_id`, `sandbox_name`, `state`, `message`, `at` and `event_id`. It can be late up to 20 seconds, and if your program does not answer, Norix tries again. The messages have no signature: put a long secret in the address, and ask the API before you do something important.
+
+### A work of many hours
+
+What is open in a sandbox does not need your connection: [a terminal with a name](#files-and-terminal) and [a program in the background](#programs-in-the-background) go on when you close the computer, and when the panel stops. In a micro-VM they are also there after [a pause](#pause), exactly where they were.
+
 ### Limits of the network
 
 In the panel, an owner chooses in **Sandboxes → Rules** what to do when a sandbox abuses the network: say it, slow it down or stop it. The numbers are changed with the CLI.

@@ -72,6 +72,7 @@ const (
 	SandboxService_DeleteSandboxTemplate_FullMethodName   = "/v1.SandboxService/DeleteSandboxTemplate"
 	SandboxService_SetSandboxPool_FullMethodName          = "/v1.SandboxService/SetSandboxPool"
 	SandboxService_ListSandboxPools_FullMethodName        = "/v1.SandboxService/ListSandboxPools"
+	SandboxService_WatchSandboxEvents_FullMethodName      = "/v1.SandboxService/WatchSandboxEvents"
 	SandboxService_ListSandboxEvents_FullMethodName       = "/v1.SandboxService/ListSandboxEvents"
 	SandboxService_ListSandboxDestinations_FullMethodName = "/v1.SandboxService/ListSandboxDestinations"
 	SandboxService_GetSandboxLimits_FullMethodName        = "/v1.SandboxService/GetSandboxLimits"
@@ -139,6 +140,7 @@ type SandboxServiceClient interface {
 	DeleteSandboxTemplate(ctx context.Context, in *DeleteSandboxTemplateRequest, opts ...grpc.CallOption) (*DeleteSandboxTemplateResponse, error)
 	SetSandboxPool(ctx context.Context, in *SetSandboxPoolRequest, opts ...grpc.CallOption) (*SetSandboxPoolResponse, error)
 	ListSandboxPools(ctx context.Context, in *ListSandboxPoolsRequest, opts ...grpc.CallOption) (*ListSandboxPoolsResponse, error)
+	WatchSandboxEvents(ctx context.Context, in *WatchSandboxEventsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchSandboxEventsResponse], error)
 	ListSandboxEvents(ctx context.Context, in *ListSandboxEventsRequest, opts ...grpc.CallOption) (*ListSandboxEventsResponse, error)
 	ListSandboxDestinations(ctx context.Context, in *ListSandboxDestinationsRequest, opts ...grpc.CallOption) (*ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(ctx context.Context, in *GetSandboxLimitsRequest, opts ...grpc.CallOption) (*GetSandboxLimitsResponse, error)
@@ -705,6 +707,25 @@ func (c *sandboxServiceClient) ListSandboxPools(ctx context.Context, in *ListSan
 	return out, nil
 }
 
+func (c *sandboxServiceClient) WatchSandboxEvents(ctx context.Context, in *WatchSandboxEventsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchSandboxEventsResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &SandboxService_ServiceDesc.Streams[2], SandboxService_WatchSandboxEvents_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[WatchSandboxEventsRequest, WatchSandboxEventsResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SandboxService_WatchSandboxEventsClient = grpc.ServerStreamingClient[WatchSandboxEventsResponse]
+
 func (c *sandboxServiceClient) ListSandboxEvents(ctx context.Context, in *ListSandboxEventsRequest, opts ...grpc.CallOption) (*ListSandboxEventsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListSandboxEventsResponse)
@@ -842,6 +863,7 @@ type SandboxServiceServer interface {
 	DeleteSandboxTemplate(context.Context, *DeleteSandboxTemplateRequest) (*DeleteSandboxTemplateResponse, error)
 	SetSandboxPool(context.Context, *SetSandboxPoolRequest) (*SetSandboxPoolResponse, error)
 	ListSandboxPools(context.Context, *ListSandboxPoolsRequest) (*ListSandboxPoolsResponse, error)
+	WatchSandboxEvents(*WatchSandboxEventsRequest, grpc.ServerStreamingServer[WatchSandboxEventsResponse]) error
 	ListSandboxEvents(context.Context, *ListSandboxEventsRequest) (*ListSandboxEventsResponse, error)
 	ListSandboxDestinations(context.Context, *ListSandboxDestinationsRequest) (*ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(context.Context, *GetSandboxLimitsRequest) (*GetSandboxLimitsResponse, error)
@@ -1018,6 +1040,9 @@ func (UnimplementedSandboxServiceServer) SetSandboxPool(context.Context, *SetSan
 }
 func (UnimplementedSandboxServiceServer) ListSandboxPools(context.Context, *ListSandboxPoolsRequest) (*ListSandboxPoolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSandboxPools not implemented")
+}
+func (UnimplementedSandboxServiceServer) WatchSandboxEvents(*WatchSandboxEventsRequest, grpc.ServerStreamingServer[WatchSandboxEventsResponse]) error {
+	return status.Error(codes.Unimplemented, "method WatchSandboxEvents not implemented")
 }
 func (UnimplementedSandboxServiceServer) ListSandboxEvents(context.Context, *ListSandboxEventsRequest) (*ListSandboxEventsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSandboxEvents not implemented")
@@ -2004,6 +2029,17 @@ func _SandboxService_ListSandboxPools_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SandboxService_WatchSandboxEvents_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(WatchSandboxEventsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(SandboxServiceServer).WatchSandboxEvents(m, &grpc.GenericServerStream[WatchSandboxEventsRequest, WatchSandboxEventsResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SandboxService_WatchSandboxEventsServer = grpc.ServerStreamingServer[WatchSandboxEventsResponse]
+
 func _SandboxService_ListSandboxEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListSandboxEventsRequest)
 	if err := dec(in); err != nil {
@@ -2401,6 +2437,11 @@ var SandboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "FollowSandboxProcess",
 			Handler:       _SandboxService_FollowSandboxProcess_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "WatchSandboxEvents",
+			Handler:       _SandboxService_WatchSandboxEvents_Handler,
 			ServerStreams: true,
 		},
 	},

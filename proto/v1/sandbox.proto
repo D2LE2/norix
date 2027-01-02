@@ -764,6 +764,23 @@ message ListSandboxEventsResponse {
   int32 days = 2;
 }
 
+// The events as they happen, the oldest first. It stays open for an hour at most; then ask again with the last `after`.
+message WatchSandboxEventsRequest {
+  // Empty: of all the sandboxes, also the ones that start later. With one, it ends when the sandbox does.
+  string id = 1;
+  // The last `after` that came. 0: only what happens from now on. -1: also everything that Norix keeps.
+  int64 after = 2;
+}
+
+message WatchSandboxEventsResponse {
+  // None: nothing happened, and the connection is alive. After a cut, the same one can come twice.
+  SandboxEvent event = 1;
+  string sandbox_id = 2;
+  string sandbox_name = 3;
+  // Where to go on.
+  int64 after = 4;
+}
+
 // Where a sandbox went on the internet, or could not go. Norix does not look at what it says there.
 message SandboxDestination {
   // The name that it asked for, or an address.
@@ -1305,6 +1322,7 @@ service SandboxService {
   rpc DeleteSandboxTemplate(DeleteSandboxTemplateRequest) returns (DeleteSandboxTemplateResponse);
   rpc SetSandboxPool(SetSandboxPoolRequest) returns (SetSandboxPoolResponse);
   rpc ListSandboxPools(ListSandboxPoolsRequest) returns (ListSandboxPoolsResponse);
+  rpc WatchSandboxEvents(WatchSandboxEventsRequest) returns (stream WatchSandboxEventsResponse);
   rpc ListSandboxEvents(ListSandboxEventsRequest) returns (ListSandboxEventsResponse);
   rpc ListSandboxDestinations(ListSandboxDestinationsRequest) returns (ListSandboxDestinationsResponse);
   rpc GetSandboxLimits(GetSandboxLimitsRequest) returns (GetSandboxLimitsResponse);

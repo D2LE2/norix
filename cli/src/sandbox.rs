@@ -221,8 +221,12 @@ pub enum SandboxCmd {
     },
     /// What happened to a sandbox: its states, its commands and what was strange
     Events {
-        #[arg(long)]
-        id: String,
+        /// Without it, of all the sandboxes, and only with --follow
+        #[arg(long, required_unless_present = "follow")]
+        id: Option<String>,
+        /// Stay, and show each one when it happens
+        #[arg(long, short)]
+        follow: bool,
     },
     /// Where a sandbox went on the internet, and where it could not go
     Destinations {
@@ -1072,9 +1076,12 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             &id,
             json!({"count": count, "name": name, "filesOnly": files_only, "ttlSeconds": ttl}),
         ),
-        SandboxCmd::Events { id } => {
+        SandboxCmd::Events { id, follow } => {
             // Also of one that ended: then only its id is good.
-            let id = find(client, &id).unwrap_or(id);
+            let id = id.map_or(String::new(), |id| find(client, &id).unwrap_or(id));
+            if follow {
+                return watch_events(client, output, &id);
+            }
             let answer = call(client, "ListSandboxEvents", &json!({ "id": id }), START)?;
             table(output, &answer, "events", &["createdAt", "kind", "detail"])
         }
@@ -1566,6 +1573,48 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
 }
 
 /// The columns of a list, one line for each one. What a sandbox wrote cannot give orders to the terminal.
+/// Until the sandbox ends, or somebody stops it. The panel closes the connection from time to time.
+fn watch_events(client: &ApiClient, output: OutputFormat, id: &str) -> Result<()> {
+    let mut after = json!(0);
+    loop {
+        let mut ended = false;
+        let body = json!({"id": id, "after": after});
+        frames(client, "WatchSandboxEvents", &body, |message| {
+            if !message["after"].is_null() {
+                after = message["after"].clone();
+            }
+            let event = &message["event"];
+            if event.is_null() {
+                return Ok(());
+            }
+            if output == OutputFormat::Json {
+                println!("{message}");
+            } else {
+                let text = |value: &Value| {
+                    for_screen(
+                        &value
+                            .as_str()
+                            .unwrap_or_default()
+                            .replace(['\n', '\t'], " "),
+                    )
+                    .to_string()
+                };
+                let (name, kind, detail) = (
+                    text(&message["sandboxName"]),
+                    text(&event["kind"]),
+                    text(&event["detail"]),
+                );
+                println!("{}\t{name}\t{kind}\t{detail}", text(&event["createdAt"]));
+            }
+            ended = !id.is_empty() && (event["kind"] == "deleted" || event["kind"] == "expired");
+            Ok(())
+        })?;
+        if ended {
+            return Ok(());
+        }
+    }
+}
+
 pub(crate) fn table(
     output: OutputFormat,
     answer: &Value,

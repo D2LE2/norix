@@ -893,6 +893,26 @@ Who asks for the same template, isolation and size gets one of these.
 |---|---|---|
 | `pools` | `repeated SandboxPool` |  |
 
+### WatchSandboxEvents
+
+**You send**
+
+The events as they happen, the oldest first. It stays open for an hour at most; then ask again with the last `after`.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` | Empty: of all the sandboxes, also the ones that start later. With one, it ends when the sandbox does. |
+| `after` | `int64` | The last `after` that came. 0: only what happens from now on. -1: also everything that Norix keeps. |
+
+**You get**, many times
+
+| Field | Type | |
+|---|---|---|
+| `event` | `SandboxEvent` | None: nothing happened, and the connection is alive. After a cut, the same one can come twice. |
+| `sandbox_id` | `string` |  |
+| `sandbox_name` | `string` |  |
+| `after` | `int64` | Where to go on. |
+
 ### ListSandboxEvents
 
 **You send**

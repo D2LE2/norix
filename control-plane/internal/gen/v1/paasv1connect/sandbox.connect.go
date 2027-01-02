@@ -179,6 +179,9 @@ const (
 	// SandboxServiceListSandboxPoolsProcedure is the procedure name of the SandboxService's
 	// ListSandboxPools RPC.
 	SandboxServiceListSandboxPoolsProcedure = "/v1.SandboxService/ListSandboxPools"
+	// SandboxServiceWatchSandboxEventsProcedure is the procedure name of the SandboxService's
+	// WatchSandboxEvents RPC.
+	SandboxServiceWatchSandboxEventsProcedure = "/v1.SandboxService/WatchSandboxEvents"
 	// SandboxServiceListSandboxEventsProcedure is the procedure name of the SandboxService's
 	// ListSandboxEvents RPC.
 	SandboxServiceListSandboxEventsProcedure = "/v1.SandboxService/ListSandboxEvents"
@@ -576,6 +579,13 @@ var (
 			Procedure:  SandboxServiceListSandboxPoolsProcedure,
 		}
 	})
+	sandboxServiceWatchSandboxEventsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("WatchSandboxEvents"),
+			Procedure:  SandboxServiceWatchSandboxEventsProcedure,
+		}
+	})
 	sandboxServiceListSandboxEventsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -689,6 +699,7 @@ type SandboxServiceClient interface {
 	DeleteSandboxTemplate(context.Context, *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error)
 	SetSandboxPool(context.Context, *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error)
 	ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error)
+	WatchSandboxEvents(context.Context, *v1.WatchSandboxEventsRequest) (SandboxServiceWatchSandboxEventsClientStream, error)
 	ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error)
 	ListSandboxDestinations(context.Context, *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(context.Context, *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error)
@@ -747,6 +758,27 @@ func (s SandboxServiceFollowSandboxProcessClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// SandboxServiceWatchSandboxEventsClientStream is the client stream for the SandboxService's
+// WatchSandboxEvents RPC.
+type SandboxServiceWatchSandboxEventsClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s SandboxServiceWatchSandboxEventsClientStream) Receive() (*v1.WatchSandboxEventsResponse, error) {
+	var res v1.WatchSandboxEventsResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s SandboxServiceWatchSandboxEventsClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // SandboxServiceHandler is an implementation of the v1.SandboxService service.
 type SandboxServiceHandler interface {
 	ListSandboxModels(context.Context, *v1.ListSandboxModelsRequest) (*v1.ListSandboxModelsResponse, error)
@@ -802,6 +834,7 @@ type SandboxServiceHandler interface {
 	DeleteSandboxTemplate(context.Context, *v1.DeleteSandboxTemplateRequest) (*v1.DeleteSandboxTemplateResponse, error)
 	SetSandboxPool(context.Context, *v1.SetSandboxPoolRequest) (*v1.SetSandboxPoolResponse, error)
 	ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error)
+	WatchSandboxEvents(context.Context, *v1.WatchSandboxEventsRequest, SandboxServiceWatchSandboxEventsServerStream) error
 	ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error)
 	ListSandboxDestinations(context.Context, *v1.ListSandboxDestinationsRequest) (*v1.ListSandboxDestinationsResponse, error)
 	GetSandboxLimits(context.Context, *v1.GetSandboxLimitsRequest) (*v1.GetSandboxLimitsResponse, error)
@@ -869,6 +902,7 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceDeleteSandboxTemplateSpec(), Handler: adapter.deleteSandboxTemplate},
 		connect.Method{Spec: sandboxServiceSetSandboxPoolSpec(), Handler: adapter.setSandboxPool},
 		connect.Method{Spec: sandboxServiceListSandboxPoolsSpec(), Handler: adapter.listSandboxPools},
+		connect.Method{Spec: sandboxServiceWatchSandboxEventsSpec(), Handler: adapter.watchSandboxEvents},
 		connect.Method{Spec: sandboxServiceListSandboxEventsSpec(), Handler: adapter.listSandboxEvents},
 		connect.Method{Spec: sandboxServiceListSandboxDestinationsSpec(), Handler: adapter.listSandboxDestinations},
 		connect.Method{Spec: sandboxServiceGetSandboxLimitsSpec(), Handler: adapter.getSandboxLimits},
@@ -909,6 +943,22 @@ func (s SandboxServiceFollowSandboxProcessServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s SandboxServiceFollowSandboxProcessServerStream) Send(res *v1.FollowSandboxProcessResponse) error {
+	return s.stream.Send(res)
+}
+
+// SandboxServiceWatchSandboxEventsServerStream is the server stream for the SandboxService's
+// WatchSandboxEvents RPC.
+type SandboxServiceWatchSandboxEventsServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s SandboxServiceWatchSandboxEventsServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s SandboxServiceWatchSandboxEventsServerStream) Send(res *v1.WatchSandboxEventsResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1125,6 +1175,10 @@ func (UnimplementedSandboxServiceHandler) SetSandboxPool(context.Context, *v1.Se
 
 func (UnimplementedSandboxServiceHandler) ListSandboxPools(context.Context, *v1.ListSandboxPoolsRequest) (*v1.ListSandboxPoolsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxPools is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) WatchSandboxEvents(context.Context, *v1.WatchSandboxEventsRequest, SandboxServiceWatchSandboxEventsServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.WatchSandboxEvents is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) ListSandboxEvents(context.Context, *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error) {
@@ -1585,6 +1639,14 @@ func (c *sandboxServiceClient) ListSandboxPools(ctx context.Context, req *v1.Lis
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *sandboxServiceClient) WatchSandboxEvents(ctx context.Context, req *v1.WatchSandboxEventsRequest) (SandboxServiceWatchSandboxEventsClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, sandboxServiceWatchSandboxEventsSpec(), req)
+	if err != nil {
+		return SandboxServiceWatchSandboxEventsClientStream{}, err
+	}
+	return SandboxServiceWatchSandboxEventsClientStream{stream: stream}, nil
 }
 
 func (c *sandboxServiceClient) ListSandboxEvents(ctx context.Context, req *v1.ListSandboxEventsRequest) (*v1.ListSandboxEventsResponse, error) {
@@ -2279,6 +2341,14 @@ func (h sandboxServiceHandler) listSandboxPools(ctx context.Context, _ connect.S
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) watchSandboxEvents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WatchSandboxEventsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchSandboxEvents(ctx, &req, SandboxServiceWatchSandboxEventsServerStream{stream: stream})
 }
 
 func (h sandboxServiceHandler) listSandboxEvents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
