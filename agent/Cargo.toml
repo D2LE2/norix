@@ -10,6 +10,10 @@ publish = false
 name = "norix-agent"
 path = "src/main.rs"
 
+# The lock of a `match` is held in all its arms: one that takes it again never ends (#488).
+[lints.clippy]
+significant_drop_in_scrutinee = "warn"
+
 [dependencies]
 libc = "0.2"
 anyhow = "1"
