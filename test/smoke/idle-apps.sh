@@ -20,7 +20,9 @@ sql() { docker exec "$PG" psql -h 127.0.0.1 -U norix -d norix -Atqc "$1"; }
 fail() {
   echo "error: $*" >&2
   sql "select name, status, idle_seconds, idle, last_error from workloads" >&2 || true
-  docker ps -a --filter label=norix.workload_id >&2
+  sql "select hostname, status, last_error from domain_routes" >&2 || true
+  docker ps -a >&2
+  echo "--- caddy log" >&2; docker logs --tail 40 "$CADDY" >&2 || true
   for name in cp agent; do echo "--- $name log" >&2; tail -60 "$WORK/$name.log" >&2 || true; done
   exit 1
 }

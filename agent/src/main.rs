@@ -797,6 +797,9 @@ async fn apply_desired(
         log_plan("applying edge plan", &plan.generation.to_string(), source);
         let observed = edge::apply_edge(plan, &config.workdir).await;
         proxy_ready = observed.status == "active";
+        if !proxy_ready {
+            warn!(error = %observed.message, "the proxy did not take the new domains");
+        }
         if let Err(error) = retry_operation(
             "report_edge",
             || client.report_edge(state, &observed),
