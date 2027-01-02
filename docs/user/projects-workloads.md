@@ -21,6 +21,17 @@ Each project has at least one **environment** (default slug `production`). Use e
 
 Each environment has its own [shared variables](./environments-variables.md), and each app its own private ones.
 
+### List and map
+
+Under the environments, choose **List** or **Map**. The map joins the domains, the apps and the databases of the environment, with the state of each one, and each box goes to its page. On a phone, each app is a chain with its domain over it and its database under it.
+
+- A line joins an app and a database when the app keeps the address of the database in a variable, also a shared one. Norix compares the whole name of the server. The values never leave the panel.
+- A dashed red line is a domain that does not open, and its box says why.
+- A database that no app uses says so. Compose apps and scheduled jobs are there too, without lines to a database.
+- The map only shows. To join an app and a database, use [Connect to an app](databases.md#connect-an-app).
+
+From a program: `GET /api/projects/<id>/connections` returns the pairs of ids.
+
 ## Apps (apps)
 
 A **app** is a deployable unit: container image, Git-built image, Compose service, or other runtime.

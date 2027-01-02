@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The map of a project** (#823): **Map**, next to the list, joins its domains, its apps and its databases, with the state of each one, and shows which domain does not open and why. [Guide](docs/user/projects-workloads.md#list-and-map).
 - **What to ask an AI assistant** (#822): the page has questions that are ready to copy, with the names of your apps. An assistant also sees the processor and the memory that each app and each database uses now, so it can say which one uses the most. [Guide](docs/user/mcp.md#what-to-ask).
 - **An hour, a day or 7 days in Metrics** (#821), to see what happened last night: each node with its highest value and when it was, the times when it did not answer, and the five apps that use the most memory. Norix keeps it from this version on. [Guide](docs/user/dashboard.md#metrics).
 - **What each app and each database uses** (#820): **Use**, in its summary, shows its processor and its memory during the last hour, with the highest value, and in a table. When an app has little memory left, the page says so and gives it more in the same place. Update the agents to see it. [Guide](docs/user/projects-workloads.md#what-it-uses).

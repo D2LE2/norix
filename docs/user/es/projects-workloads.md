@@ -21,6 +21,17 @@ Cada proyecto tiene al menos un **entorno** (`production` por defecto). Sirven p
 
 Cada entorno tiene sus [variables compartidas](./environments-variables.md) y cada app, las suyas privadas.
 
+### Lista y mapa
+
+Debajo de los entornos, elige **Lista** o **Mapa**. El mapa une los dominios, las apps y las bases de datos del entorno, con el estado de cada uno, y cada caja lleva a su página. En un teléfono, cada app es una cadena con su dominio encima y su base de datos debajo.
+
+- Una línea une una app y una base de datos cuando la app guarda la dirección de la base de datos en una variable, también en una compartida. Norix compara el nombre completo del servidor. Los valores nunca salen del panel.
+- Una línea roja discontinua es un dominio que no abre, y su caja dice por qué.
+- Una base de datos que no usa ninguna app lo dice. Las apps de Compose y las tareas programadas también salen, sin líneas a una base de datos.
+- El mapa solo enseña. Para unir una app y una base de datos, usa [Conectar a una app](databases.md#conectar-una-app).
+
+Desde un programa: `GET /api/projects/<id>/connections` devuelve los pares de identificadores.
+
 ## Apps (apps)
 
 Una **app** (*app*) es lo que se despliega: una imagen, una imagen construida desde Git, un servicio de Compose u otro runtime.

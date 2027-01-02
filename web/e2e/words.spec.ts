@@ -6,6 +6,7 @@ import '../src/shared/i18n/idle'
 import '../src/shared/i18n/outside'
 import '../src/shared/i18n/sandboxes'
 import '../src/shared/i18n/usage'
+import '../src/shared/i18n/map'
 import '../src/shared/i18n/requests'
 import { loadMessages, localizeApiError, messages } from '../src/shared/i18n/messages'
 
