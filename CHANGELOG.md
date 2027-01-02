@@ -139,6 +139,7 @@
 
 ### Fixed
 
+- The image of the panel has Git, which an app from the Compose file of a repository needs (#492).
 - A sandbox that tries thousands of addresses does not take the place of the others in the list of destinations of its node (#795). Norix writes down 600 new ones of each sandbox at once and then 50 in a minute, and says that the rest look like a scan.
 - In **New resource**, Enter did nothing while the page was loading, and the environment could be lost (#841).
 - An app, or a Compose app, could take the name of a port of a sandbox, or the address of the panel, without a warning. Now Norix refuses it and says which sandbox has the name. The domains that you have stay (#828).
