@@ -166,11 +166,12 @@ function SandboxView({ id, section }: { id: string; section: string }) {
         </section>
       ) : null}
       {sandbox.model ? <ModelNotice sandbox={sandbox} canRaise={canUse} /> : null}
+      {sandbox.record ? <p className="max-w-[70ch] text-sm text-fg-dim">{t('sandboxes.recorded')}</p> : null}
       {canUse && !onNode ? <p className="max-w-[70ch] text-sm text-fg-dim">{t('sandboxes.onlyCommands')}</p> : null}
 
       {shown === 'summary' ? (
         <Summary sandbox={sandbox} contains={contains} isolation={isolation} left={t(left.key, { n: left.n })} commands={canUse} />
-      ) : shown === 'activity' ? <SandboxActivity id={id} /> : paused ? (
+      ) : shown === 'activity' ? <SandboxActivity id={id} recorded={sandbox.record} /> : paused ? (
         <ResourceEmpty framed icon={<Boxes />} title={t('sandboxes.pausedTitle')} description={t('sandboxes.pausedHint')} />
       ) : !running ? (
         <ResourceEmpty framed icon={<Boxes />} title={t(resting ? 'sandboxes.closed' : 'sandboxes.waiting')} description={t(resting ? 'sandboxes.closedHint' : 'sandboxes.waitingHint')} />

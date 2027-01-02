@@ -48,6 +48,11 @@ func (service SandboxService) complete(ctx context.Context, org string, asked db
 			return asked, wanted, err
 		}
 	}
+	if !asked.Record && asked.PreparedFor == "" {
+		if asked.Record, err = db.SandboxIsRecorded(ctx, service.pool, org, asked.ProjectID); err != nil {
+			return asked, wanted, err
+		}
+	}
 	wanted, err = db.NormalizeSandbox(asked)
 	return asked, wanted, err
 }

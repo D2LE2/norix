@@ -633,6 +633,27 @@ message AskSandboxHoldResponse {
   string state = 1;
 }
 
+// A piece of what a command of a sandbox wrote (#489), in order and without its secrets.
+message SaveSandboxRecordingRequest {
+  string sandbox_id = 1;
+  string recording_id = 2;
+  // From 0. Empty data says that it goes on.
+  int32 part = 3;
+  bytes data = 4;
+  bool terminal = 5;
+  string command = 6;
+  int64 started_at = 7;
+  bool ended = 8;
+  int32 exit_code = 9;
+  int64 duration_ms = 10;
+  string cut = 11;
+}
+
+message SaveSandboxRecordingResponse {
+  // There is no more room: do not send the rest.
+  bool full = 1;
+}
+
 // A sandbox asks its model for something (#486). Nothing goes to the provider until the panel says yes.
 message StartModelCallRequest {
   string sandbox_id = 1;
@@ -698,6 +719,7 @@ message DesiredLogDrain {
   bool logs = 8;
   bool metrics = 9;
   bool sandboxes = 10;
+  bool sandbox_traces = 11;
 }
 
 message LogDrainApp {
@@ -1147,6 +1169,7 @@ service AgentService {
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
   rpc IdentityTokens(IdentityTokensRequest) returns (IdentityTokensResponse);
+  rpc SaveSandboxRecording(SaveSandboxRecordingRequest) returns (SaveSandboxRecordingResponse);
   rpc AskSandboxHold(AskSandboxHoldRequest) returns (AskSandboxHoldResponse);
   rpc StartModelCall(StartModelCallRequest) returns (StartModelCallResponse);
   rpc EndModelCall(EndModelCallRequest) returns (EndModelCallResponse);

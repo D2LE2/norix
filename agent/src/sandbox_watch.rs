@@ -59,6 +59,9 @@ pub(crate) struct Reach {
     pub count: u64,
     /// That it sent there.
     pub bytes: u64,
+    /// The node asked for it, with a key: it has its own span.
+    #[serde(skip)]
+    pub call: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -389,6 +392,7 @@ impl Watch {
                 allowed: all.is_some(),
                 count,
                 bytes,
+                call: false,
             });
         }
         for ((id, to, port), (count, bytes)) in self.called.drain() {
@@ -399,6 +403,7 @@ impl Watch {
                 allowed: true,
                 count,
                 bytes,
+                call: true,
             });
         }
         for (id, names) in self.refused.drain() {
@@ -409,6 +414,7 @@ impl Watch {
                 allowed: false,
                 count,
                 bytes: 0,
+                call: false,
             }));
         }
         self.tried = tried;
@@ -640,6 +646,7 @@ mod tests {
             allowed: false,
             count: 1,
             bytes: 0,
+            call: false,
         };
         let all: Vec<Reach> = (0..500).map(one).collect();
         let (mut watch, mut signals) = (Watch::default(), Vec::new());

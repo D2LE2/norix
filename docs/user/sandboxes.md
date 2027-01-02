@@ -339,7 +339,7 @@ norix sandbox volume rm data
 
 ## What happened and what it uses
 
-In the panel, the page of a sandbox has **Activity**, with what happened and where it went on the internet, and **Summary**, with what it uses now. **Sandboxes → Usage** adds up the last 30 days by project, by sandbox or by day, and downloads them as CSV. What is written in the terminal is never saved. An owner can send the output of the commands [outside of Norix](./log-drains.md#the-output-of-the-sandboxes).
+In the panel, the page of a sandbox has **Activity**, with what happened and where it went on the internet, and **Summary**, with what it uses now. **Sandboxes → Usage** adds up the last 30 days by project, by sandbox or by day, and downloads them as CSV. What the terminal shows is not saved, unless somebody asks for it: see [recordings](./sandbox-recordings.md). An owner can send the output of the commands [outside of Norix](./log-drains.md#the-output-of-the-sandboxes).
 
 ```bash
 norix sandbox events --id lab              # its states, its commands and what was strange
@@ -391,6 +391,7 @@ norix sandbox policy approve <request>
 - They are looked at when somebody creates a sandbox, a template or a pool, or changes the internet. What is running stays as it is. To close its internet, or to open less, is always possible.
 - Every change, request and answer is in the [audit log](./audit-export.md).
 - Other rules [ask a person](./sandbox-approvals.md) while the sandbox works: before it reaches a new site, uses a key or runs a command.
+- `--record` [records](./sandbox-recordings.md) every new sandbox.
 
 ## Coding agents
 
@@ -493,6 +494,7 @@ As in 1.0.0, when no node can take a sandbox and the panel has access to [Docker
 
 | Where | Variable | What it does |
 |---|---|---|
+| Panel | `NORIX_SANDBOX_RECORDING_DAYS`, `NORIX_SANDBOX_RECORDINGS_MB` | Days and megabytes of the [recordings](./sandbox-recordings.md) (30, 512) |
 | Panel | `NORIX_SANDBOX_DISK_MB` | What each sandbox can write |
 | Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | What the copies of an organization can take together (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | After how long a sandbox of a lost node starts again in another one, without its files. 0, the default: never |

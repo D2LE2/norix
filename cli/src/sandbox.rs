@@ -69,6 +69,9 @@ pub enum SandboxCmd {
         /// A model that is connected, by its name or its id, without its key: `norix sandbox model ls`
         #[arg(long)]
         model: Option<String>,
+        /// Save what its commands and its terminals write, without its secrets: `norix sandbox recording ls`
+        #[arg(long)]
+        record: bool,
         /// Seconds that it lives
         #[arg(long, default_value_t = 3600)]
         ttl: i32,
@@ -282,6 +285,9 @@ pub enum SandboxCmd {
     /// Copies of a sandbox, to start others from them
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// What its commands and its terminals wrote, if it was made with --record
+    #[command(subcommand)]
+    Recording(RecordingCmd),
     /// What waits for a person while a sandbox works, and your answer
     #[command(subcommand)]
     Hold(HoldCmd),
@@ -500,6 +506,33 @@ pub enum HoldCmd {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum RecordingCmd {
+    /// The newest first, also of sandboxes that do not exist any more
+    #[command(visible_alias = "ls")]
+    List {
+        /// Only of this sandbox. Of one that does not exist any more: its id
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long, default_value = "")]
+        project: String,
+        #[arg(long, default_value_t = 50)]
+        limit: i32,
+        /// The last id of the page before
+        #[arg(long, default_value = "")]
+        after: String,
+    },
+    /// Download one, to see it with `asciinema play FILE`
+    Get {
+        recording: String,
+        /// Without it, to the screen or to a pipe
+        #[arg(long, short)]
+        file: Option<std::path::PathBuf>,
+    },
+    /// Delete one before its time. Only an owner who signed in
+    Rm { recording: String },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum PolicyCmd {
     /// Write the rules again. Without options, there are none. Only an owner
     Set {
@@ -530,6 +563,9 @@ pub enum PolicyCmd {
         /// Part of a command of the API that waits for a person: "git push", "rm -rf *"
         #[arg(long)]
         hold_command: Vec<String>,
+        /// Record every new sandbox
+        #[arg(long)]
+        record: bool,
     },
     #[command(visible_alias = "ls")]
     List,
@@ -785,6 +821,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             name,
             agent,
             model,
+            record,
             ttl,
             snapshot,
             credentials,
@@ -834,6 +871,7 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
                 ("idleAction", json!(idle_action)),
                 ("snapshotId", json!(snapshot)),
                 ("modelId", json!(model)),
+                ("record", json!(record)),
                 ("volumes", json!(volumes)),
                 (
                     "credentials",
@@ -1209,12 +1247,61 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: SandboxCmd) -> Res
             hold_address,
             hold_credential,
             hold_command,
+            record,
         }) => {
             let body = json!({"policy": {
                 "projectId": project, "isolation": isolation, "templates": templates, "egressMode": egress, "egressAllow": allow, "approvals": approvals,
-                "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command},
+                "holds": {"addresses": hold_address, "credentials": hold_credential, "commands": hold_command}, "record": record,
             }});
             print_value(output, &call(client, "SetSandboxPolicy", &body, START)?)
+        }
+        SandboxCmd::Recording(RecordingCmd::List {
+            id,
+            project,
+            limit,
+            after,
+        }) => {
+            // One that does not exist any more only has its id.
+            let id = id.map(|text| find(client, &text).unwrap_or(text));
+            let body = json!({"sandboxId": id.unwrap_or_default(), "projectId": project, "limit": limit, "after": after});
+            let answer = call(client, "ListSandboxRecordings", &body, START)?;
+            let columns = [
+                "id",
+                "state",
+                "sandboxName",
+                "startedAt",
+                "bytes",
+                "exitCode",
+                "cut",
+                "command",
+            ];
+            table(output, &answer, "recordings", &columns)
+        }
+        SandboxCmd::Recording(RecordingCmd::Get { recording, file }) => {
+            let mut to: Box<dyn Write> = match &file {
+                Some(path) => Box::new(std::fs::File::create(path).context("save the recording")?),
+                None => Box::new(std::io::stdout()),
+            };
+            let mut part = 0;
+            loop {
+                let body = json!({"id": recording, "part": part});
+                let answer = call(client, "GetSandboxRecording", &body, START)?;
+                let data = answer["data"].as_str().unwrap_or_default();
+                to.write_all(&B64.decode(data)?)?;
+                part = answer["nextPart"].as_i64().unwrap_or(0);
+                if part == 0 {
+                    break;
+                }
+            }
+            to.flush()?;
+            Ok(())
+        }
+        SandboxCmd::Recording(RecordingCmd::Rm { recording }) => {
+            let body = json!({"id": recording});
+            print_value(
+                output,
+                &call(client, "DeleteSandboxRecording", &body, START)?,
+            )
         }
         SandboxCmd::Hold(HoldCmd::List { id, all }) => {
             let id = id.map(|text| find(client, &text)).transpose()?;

@@ -339,7 +339,7 @@ norix sandbox volume rm data
 
 ## Qué ha pasado y cuánto usa
 
-En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que se escribe en la terminal no se guarda nunca. Un propietario puede enviar la salida de los comandos [fuera de Norix](./log-drains.md#lo-que-escriben-los-sandboxes).
+En el panel, la página de un sandbox tiene **Actividad**, con lo que pasó y adónde salió en internet, y **Resumen**, con lo que usa ahora. **Sandboxes → Uso** suma los últimos 30 días por proyecto, por sandbox o por día, y los descarga en CSV. Lo que muestra la terminal no se guarda, salvo que alguien lo pida: mira las [grabaciones](./sandbox-recordings.md). Un propietario puede enviar la salida de los comandos [fuera de Norix](./log-drains.md#lo-que-escriben-los-sandboxes).
 
 ```bash
 norix sandbox events --id lab              # sus estados, sus comandos y lo que fue raro
@@ -391,6 +391,7 @@ norix sandbox policy approve <petición>
 - Se miran cuando alguien crea un sandbox, una plantilla o una reserva, o cambia el internet. Lo que está en marcha se queda como está. Cerrar su internet, o abrir menos, siempre se puede.
 - Cada cambio, petición y respuesta está en la [auditoría](./audit-export.md).
 - Otras reglas [preguntan a una persona](./sandbox-approvals.md) mientras el sandbox trabaja: antes de llegar a un sitio nuevo, usar una clave o ejecutar un comando.
+- `--record` [graba](./sandbox-recordings.md) cada sandbox nuevo.
 
 ## Agentes de programación
 
@@ -493,6 +494,7 @@ Como en la 1.0.0, cuando ningún nodo puede con un sandbox y el panel tiene acce
 
 | Dónde | Variable | Qué hace |
 |---|---|---|
+| Panel | `NORIX_SANDBOX_RECORDING_DAYS`, `NORIX_SANDBOX_RECORDINGS_MB` | Días y megabytes de las [grabaciones](./sandbox-recordings.md) (30, 512) |
 | Panel | `NORIX_SANDBOX_DISK_MB` | Lo que puede escribir cada sandbox |
 | Panel | `NORIX_SANDBOX_SNAPSHOT_GB` | Lo que pueden ocupar juntas las copias de una organización (50) |
 | Panel | `NORIX_SANDBOX_NODE_LOSS_MINUTES` | Cuánto tarda un sandbox de un nodo perdido en empezar de nuevo en otro, sin sus archivos. 0, por defecto: nunca |

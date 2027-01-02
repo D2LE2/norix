@@ -691,6 +691,7 @@ pub struct DesiredLogDrain {
     pub logs: bool,
     pub metrics: bool,
     pub sandboxes: bool,
+    pub sandbox_traces: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

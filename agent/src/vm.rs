@@ -1235,6 +1235,7 @@ impl Vms {
                             }
                             Input::End => send(&mut write, END, b"").await,
                             Input::Size(rows, columns) if terminal => {
+                                output.resized(rows, columns);
                                 let size = Size { rows, columns };
                                 send(&mut write, JSON, &serde_json::to_vec(&size)?).await
                             }

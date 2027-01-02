@@ -74,7 +74,9 @@ pub(crate) async fn send(target: &Target, number: u64, records: &[Record]) -> Re
                     Value::String(text) => text.parse().unwrap_or_default(),
                     other => other.as_i64().unwrap_or_default(),
                 };
-                refused += count("rejectedLogRecords") + count("rejectedDataPoints");
+                refused += count("rejectedLogRecords")
+                    + count("rejectedDataPoints")
+                    + count("rejectedSpans");
             }
             Ok(refused)
         }
@@ -234,6 +236,7 @@ fn resource(target: &Target, app: &LogDrainApp, instance: &str) -> Value {
 fn otlp(target: &Target, records: &[Record]) -> Vec<(&'static str, Value)> {
     let mut logs: BTreeMap<(&str, &str), (Value, Vec<Value>)> = BTreeMap::new();
     let mut metrics = Vec::new();
+    let mut traces: BTreeMap<&str, (Value, Vec<Value>)> = BTreeMap::new();
     let scope = json!({ "name": "norix" });
     for record in records {
         let of = resource(target, &record.app, &record.instance);
@@ -252,6 +255,11 @@ fn otlp(target: &Target, records: &[Record]) -> Vec<(&'static str, Value)> {
                     .1
                     .push(line);
             }
+            Content::Span(span) => traces
+                .entry(&record.app.id)
+                .or_insert_with(|| (of, Vec::new()))
+                .1
+                .push(span.otlp()),
             Content::Usage {
                 cpu_nanos,
                 memory_bytes,
@@ -288,6 +296,12 @@ fn otlp(target: &Target, records: &[Record]) -> Vec<(&'static str, Value)> {
     }
     if !metrics.is_empty() {
         out.push(("/v1/metrics", json!({ "resourceMetrics": metrics })));
+    }
+    if !traces.is_empty() {
+        let list: Vec<_> = (traces.into_values())
+            .map(|(of, spans)| json!({ "resource": of, "scopeSpans": [{ "scope": scope, "spans": spans }] }))
+            .collect();
+        out.push(("/v1/traces", json!({ "resourceSpans": list })));
     }
     out
 }

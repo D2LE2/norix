@@ -384,6 +384,13 @@ test('duplicate: how many, with its programs, and then the list', async ({ page 
   await expect(page.getByText('There are 3 more sandboxes')).toBeVisible()
 })
 
+test('a recorded one says so, and its activity too', async ({ page }) => {
+  await open(page, PAGES['sandbox-activity'], { sandbox: { record: true } })
+  await expect(main(page)).toContainText('This sandbox is recorded: Norix saves what its commands and its terminals show')
+  await expect(main(page)).toContainText('It is kept for 30 days.')
+  await expect(main(page)).not.toContainText('Norix does not keep')
+})
+
 test('activity: the newest first, where it went, and how long it is kept', async ({ page }) => {
   await open(page, PAGES['sandbox-activity'])
   const rows = main(page).getByRole('row')

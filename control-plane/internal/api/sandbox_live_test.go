@@ -28,6 +28,7 @@ import (
 type liveSandbox struct {
 	*testing.T
 	url, token, tier, id string
+	trace                string // the traceparent of its commands
 }
 
 type object = map[string]any
@@ -57,8 +58,11 @@ func (s *liveSandbox) call(method string, body object) (answer object, problem s
 		body["id"] = s.id
 	}
 	data, _ := json.Marshal(body)
+	if !strings.Contains(method, "/") {
+		method = "SandboxService/" + method
+	}
 	for range 40 {
-		response := s.request("POST", "/api/v1.SandboxService/"+method, bytes.NewReader(data))
+		response := s.request("POST", "/api/v1."+method, bytes.NewReader(data))
 		answer = nil
 		s.must(json.NewDecoder(response.Body).Decode(&answer))
 		response.Body.Close()
@@ -100,6 +104,9 @@ func (s *liveSandbox) exec(more object, command ...string) (out liveResult) {
 	s.must(err)
 	request.Header.Set("Authorization", "Bearer "+s.token)
 	request.Header.Set("Content-Type", "application/connect+json")
+	if s.trace != "" {
+		request.Header.Set("traceparent", s.trace)
+	}
 	response, err := http.DefaultClient.Do(request)
 	s.must(err)
 	defer response.Body.Close()
@@ -534,7 +541,7 @@ func TestLiveSandboxStopAndStart(t *testing.T) {
 
 func TestLiveSandboxTerminal(t *testing.T) {
 	eachTier(t, func(s *liveSandbox) {
-		s.create(nil)
+		s.create(object{"record": true, "secrets": object{"API_KEY": "the-secret-of-the-test"}})
 		conn, _, err := websocket.Dial(t.Context(), s.url+"/api/sandboxes/"+s.id+"/terminal", &websocket.DialOptions{Subprotocols: []string{"norix-terminal", "bearer." + s.token}})
 		s.must(err)
 		defer conn.CloseNow()
@@ -564,10 +571,25 @@ func TestLiveSandboxTerminal(t *testing.T) {
 		say(websocket.MessageBinary, "sleep 1111\n")
 		time.Sleep(300 * time.Millisecond)
 		say(websocket.MessageBinary, "\x03")
-		say(websocket.MessageBinary, "echo a$((40+2))\n")
+		say(websocket.MessageBinary, "echo a$((40+2)) $API_KEY\n")
 		until("a42")
 		say(websocket.MessageBinary, "exit 3\n")
 		until(`{"exit":3}`)
+		// What it showed is saved, with its sizes and without the secret (#489).
+		for start := time.Now(); ; time.Sleep(300 * time.Millisecond) {
+			list, _ := s.do("ListSandboxRecordings", object{"sandboxId": s.id})["recordings"].([]any)
+			if len(list) == 1 && list[0].(object)["state"] == "done" {
+				one := list[0].(object)
+				data, _ := base64.StdEncoding.DecodeString(s.do("GetSandboxRecording", object{"id": one["id"]})["data"].(string))
+				if file := string(data); one["terminal"] != true || !strings.Contains(file, `"width":101`) || !strings.Contains(file, `"r","77x22"`) || !strings.Contains(file, "a42 [hidden]") || strings.Contains(file, "the-secret") {
+					t.Errorf("its recording: %v\n%s", one, file)
+				}
+				break
+			}
+			if time.Since(start) > 20*time.Second {
+				t.Fatalf("its recording does not end: %v", list)
+			}
+		}
 	})
 }
 

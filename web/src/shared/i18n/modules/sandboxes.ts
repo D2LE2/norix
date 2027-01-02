@@ -227,6 +227,8 @@ export const en = {
   'sandboxes.activity.none': 'Nothing happened yet',
   'sandboxes.activity.noneNet': 'It did not go to the internet',
   'sandboxes.activity.noneHint': 'What it runs and where it goes is written here.',
+  'sandboxes.recorded': 'This sandbox is recorded: Norix saves what its commands and its terminals show, and first removes the keys that it knows.',
+  'sandboxes.activity.days': 'It is kept for {n} days.',
   'sandboxes.activity.stays': 'It is kept for {n} days. Norix does not keep what is written in the terminal, because it can have keys.',
   'sandboxes.ports.own': 'Use a name of yours',
   'sandboxes.ports.name': 'Name',

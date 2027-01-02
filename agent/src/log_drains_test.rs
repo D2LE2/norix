@@ -178,6 +178,7 @@ fn only_who_asks_for_the_sandboxes_gets_them() {
             text: "bad".into(),
         }],
         lost: 2,
+        spans: vec![],
     };
     // `other` is not in the plan: its node does not know whose it is.
     let all = ["s1", "w1", "other"].map(|id| (id.to_string(), written()));

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -94,10 +96,11 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 			GvisorVersion string   `json:"gvisorVersion"`
 			Missing       string   `json:"missing"`
 		} `json:"tiers"`
-		Network bool `json:"network"`
-		Models  bool `json:"models"`
-		Holds   bool `json:"holds"`
-		Report  struct {
+		Network    bool `json:"network"`
+		Models     bool `json:"models"`
+		Holds      bool `json:"holds"`
+		Recordings bool `json:"recordings"`
+		Report     struct {
 			ID         string `json:"id"`
 			Generation int64  `json:"generation"`
 			State      string `json:"state"`
@@ -111,7 +114,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	var err error
 	switch said.Type {
 	case "hello":
-		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models, said.Holds)
+		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models, said.Holds, said.Recordings)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
 	case "use":
 		var stopped []string
@@ -220,6 +223,7 @@ type sandboxOperation struct {
 	Seen           *uint64           `json:"seen,omitempty"`
 	Background     bool              `json:"background,omitempty"`
 	Logged         bool              `json:"logged,omitempty"` // A command of a person: a log drain can take what it writes (#481).
+	Record         bool              `json:"record,omitempty"` // Save what it writes (#489).
 	Signal         int32             `json:"signal,omitempty"`
 	Snapshot       string            `json:"snapshot,omitempty"`
 	Memory         bool              `json:"memory,omitempty"`
@@ -274,9 +278,28 @@ func sandboxStreamError(err error) error {
 	return err
 }
 
+var traceparent = regexp.MustCompile(`^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
+
+// withTrace gives a command the trace of who runs it (#489), unless its variables say another one.
+func withTrace(env map[string]string, given string) map[string]string {
+	if _, set := env["TRACEPARENT"]; set || !traceparent.MatchString(given) {
+		return env
+	}
+	env = maps.Clone(env)
+	if env == nil {
+		env = map[string]string{}
+	}
+	env["TRACEPARENT"] = given
+	return env
+}
+
 // openSandbox starts an operation. The sandbox counts as used until Close.
 func openSandbox(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, operation sandboxOperation) (sandboxStream, error) {
 	operation.Sandbox = item.ID
+	operation.Record = item.Record && (operation.Logged || operation.Terminal)
+	if info, ok := connect.CallInfoForServerContext(ctx); ok && operation.Logged {
+		operation.Env = withTrace(operation.Env, info.RequestHeader().Get("traceparent"))
+	}
 	stream, err := sandboxhub.Default.Open(item.NodeID, operation)
 	if err != nil {
 		return sandboxStream{}, sandboxStreamError(err)

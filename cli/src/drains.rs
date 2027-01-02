@@ -62,6 +62,9 @@ pub struct Add {
     /// What the commands in the sandboxes write. Not their terminals
     #[arg(long, conflicts_with = "workload_id")]
     sandboxes: bool,
+    /// What happens in the sandboxes as traces: commands, files, requests and models. Only with otlp
+    #[arg(long, conflicts_with = "workload_id")]
+    sandbox_traces: bool,
 }
 
 fn headers(list: &[String]) -> Result<Map<String, Value>> {
@@ -83,14 +86,15 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: DrainsCmd) -> Resu
     let body = match &command {
         DrainsCmd::Ls { project } => list(project.as_deref().unwrap_or_default())?,
         DrainsCmd::Add(add) => {
-            let nothing = !add.logs && !add.metrics && !add.traces && !add.sandboxes;
+            let nothing =
+                !(add.logs || add.metrics || add.traces || add.sandboxes || add.sandbox_traces);
             client.connect_json(
                 "/v1.MetricsService/SaveLogDrain",
                 &json!({
                     "drain": {
                         "name": add.name, "kind": add.kind, "projectId": add.project, "workloadId": add.workload_id,
                         "logs": add.logs || nothing, "metrics": add.metrics, "traces": add.traces,
-                        "sandboxes": add.sandboxes, "enabled": true,
+                        "sandboxes": add.sandboxes, "sandboxTraces": add.sandbox_traces, "enabled": true,
                     },
                     "address": add.address,
                     "headers": headers(&add.headers)?,
@@ -145,10 +149,16 @@ fn lines(drain: &Value) -> String {
     let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
     let number =
         |value: &Value| -> i64 { value.as_str().and_then(|n| n.parse().ok()).unwrap_or(0) };
-    let what: Vec<_> = ["logs", "metrics", "traces", "sandboxes"]
-        .into_iter()
-        .filter(|name| drain[name] == true)
-        .collect();
+    let what: Vec<_> = [
+        ("logs", "logs"),
+        ("metrics", "metrics"),
+        ("traces", "traces"),
+        ("sandboxes", "sandboxes"),
+        ("sandboxTraces", "sandbox-traces"),
+    ]
+    .into_iter()
+    .filter_map(|(field, name)| (drain[field] == true).then_some(name))
+    .collect();
     let mut out = format!(
         "{}  {}  {}  {}  {}  {}",
         text(&drain["id"]),

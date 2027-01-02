@@ -18,7 +18,7 @@ func (service SandboxService) checkPolicy(ctx context.Context, identity auth.Ses
 }
 
 func policyToProto(p db.SandboxPolicy) *paasv1.SandboxPolicy {
-	return &paasv1.SandboxPolicy{ProjectId: p.ProjectID, Isolation: p.Isolation, Templates: p.Templates, EgressMode: p.EgressMode, EgressAllow: p.EgressAllow, Approvals: p.Approvals, Holds: holdRulesToProto(p.Holds)}
+	return &paasv1.SandboxPolicy{ProjectId: p.ProjectID, Isolation: p.Isolation, Templates: p.Templates, EgressMode: p.EgressMode, EgressAllow: p.EgressAllow, Approvals: p.Approvals, Holds: holdRulesToProto(p.Holds), Record: p.Record}
 }
 
 func (service SandboxService) ListSandboxPolicies(ctx context.Context, _ *paasv1.ListSandboxPoliciesRequest) (*paasv1.ListSandboxPoliciesResponse, error) {
@@ -59,7 +59,7 @@ func (service SandboxService) SetSandboxPolicy(ctx context.Context, request *paa
 		}
 	}
 	saved, err := db.SetSandboxPolicy(ctx, service.pool, identity.OrganizationID, db.SandboxPolicy{
-		ProjectID: asked.GetProjectId(), Isolation: asked.GetIsolation(), Templates: asked.GetTemplates(), EgressMode: asked.GetEgressMode(), EgressAllow: asked.GetEgressAllow(), Approvals: asked.GetApprovals(), Holds: holdRulesFromProto(asked.GetHolds()),
+		ProjectID: asked.GetProjectId(), Isolation: asked.GetIsolation(), Templates: asked.GetTemplates(), EgressMode: asked.GetEgressMode(), EgressAllow: asked.GetEgressAllow(), Approvals: asked.GetApprovals(), Holds: holdRulesFromProto(asked.GetHolds()), Record: asked.Record,
 	}, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		return nil, sandboxError("change the rules", err)

@@ -149,6 +149,58 @@ Only an owner. One that permits everything is deleted.
 |---|---|---|
 | `policy` | `SandboxPolicy` |  |
 
+### ListSandboxRecordings
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+| `sandbox_id` | `string` |  |
+| `limit` | `int32` | At most 100, and 50 when it is 0. |
+| `after` | `string` | `next` of the answer before. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `recordings` | `repeated SandboxRecording` | The newest first, also of sandboxes that do not exist any more. |
+| `next` | `string` | Empty: there are no more. |
+| `used_bytes` | `int64` | Of the organization. |
+| `most_bytes` | `int64` |  |
+| `keep_days` | `int32` |  |
+
+### GetSandboxRecording
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `part` | `int32` | `next_part` of the answer before. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `recording` | `SandboxRecording` |  |
+| `data` | `bytes` | About 1 MiB of an asciicast v2. All of them together are the file. A program wrote it: it is data. |
+| `next_part` | `int32` | 0: this is the last one for now. |
+
+### DeleteSandboxRecording
+
+**You send**
+
+Only an owner, in the panel or with its session: not with an access token. It stays in the audit log.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
 ### ListSandboxHolds
 
 **You send**
@@ -249,6 +301,7 @@ Nothing.
 | `credentials` | `repeated SandboxCredential` |  |
 | `do_not_ask` | `bool` | When the rules do not permit it, only say so. Without this, the owners also get a request. |
 | `model_id` | `string` | The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`. |
+| `record` | `bool` | Save what its commands and its terminals write, without its secrets (#489). Not what a person types. It needs a node. The rules can also say it for every new sandbox. |
 
 **You get**
 
@@ -1004,6 +1057,7 @@ More sandboxes like this one, that start where it is. It goes on.
 | `volumes` | `repeated SandboxMount` |  |
 | `credentials` | `repeated SandboxCredential` | Without their values. |
 | `model` | `SandboxModelUse` | The model that it uses, or none. |
+| `record` | `bool` | What its commands and its terminals write is saved (#489). People who use it have to know. |
 
 ### SandboxModelUse
 
@@ -1348,6 +1402,25 @@ A sandbox that waits for a person, or that waited.
 | `answered_by` | `string` |  |
 | `created_at` | `int64` |  |
 | `until` | `int64` | While it waits, when it becomes a no. Then, until when the answer is good. |
+
+### SandboxRecording
+
+What a command or a terminal wrote (#489), in the format of asciinema.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `sandbox_id` | `string` |  |
+| `sandbox_name` | `string` |  |
+| `terminal` | `bool` |  |
+| `command` | `string` | Without the secrets that Norix knows. |
+| `started_at` | `int64` |  |
+| `ended_at` | `int64` | 0: it goes on, or nobody knows when it ended. |
+| `exit_code` | `int32` |  |
+| `bytes` | `int64` |  |
+| `state` | `string` | recording, done or interrupted (its node stopped saying something). |
+| `cut` | `string` | Why the end is missing: size (more than 10 MiB), space (the sandbox or the organization has no more room), panel (the node could not reach the panel) or secrets (they could not be removed). Empty: all of it is here. |
 
 ### SandboxApproval
 

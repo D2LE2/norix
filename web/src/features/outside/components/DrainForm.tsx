@@ -21,14 +21,14 @@ export function DrainForm({ places, onClose, onAdded }: { places: Place[]; onClo
   const [header, setHeader] = useState('Authorization')
   const [key, setKey] = useState('')
   const [scope, setScope] = useState(ALL)
-  const [what, setWhat] = useState({ logs: true, metrics: false, traces: false, sandboxes: false })
+  const [what, setWhat] = useState({ logs: true, metrics: false, traces: false, sandboxes: false, sandboxTraces: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const otlp = kind === 'otlp'
   const [projectId = '', workloadId = ''] = scope === ALL ? [] : scope.split('/')
   // The sandboxes are not of an app.
-  const can = { logs: true, metrics: otlp, traces: otlp, sandboxes: !workloadId }
-  const sends = { logs: what.logs, metrics: otlp && what.metrics, traces: otlp && what.traces && !!projectId, sandboxes: what.sandboxes && !workloadId }
+  const can = { logs: true, metrics: otlp, traces: otlp, sandboxes: !workloadId, sandboxTraces: otlp && !workloadId }
+  const sends = { logs: what.logs, metrics: otlp && what.metrics, traces: otlp && what.traces && !!projectId, sandboxes: what.sandboxes && !workloadId, sandboxTraces: otlp && what.sandboxTraces && !workloadId }
 
   async function submit(event: FormEvent) {
     event.preventDefault()

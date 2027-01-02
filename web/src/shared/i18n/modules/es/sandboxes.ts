@@ -228,6 +228,8 @@ export const es: Record<keyof typeof en, string> = {
   'sandboxes.activity.none': 'Todavía no ha pasado nada',
   'sandboxes.activity.noneNet': 'No ha salido a internet',
   'sandboxes.activity.noneHint': 'Aquí se apunta lo que ejecuta y adónde sale.',
+  'sandboxes.recorded': 'Este sandbox se graba: Norix guarda lo que muestran sus comandos y sus terminales, y antes quita las claves que conoce.',
+  'sandboxes.activity.days': 'Se guarda {n} días.',
   'sandboxes.activity.stays': 'Se guarda {n} días. Norix no guarda lo que se escribe en la terminal, porque puede tener claves.',
   'sandboxes.ports.own': 'Usar un nombre tuyo',
   'sandboxes.ports.name': 'Nombre',

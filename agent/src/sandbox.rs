@@ -17,6 +17,7 @@ use tracing::{debug, info, warn};
 
 use crate::sandbox_broker::Credential;
 use crate::sandbox_net::{Looked, Network, NETWORK};
+use crate::sandbox_spans;
 use crate::sandbox_volumes::{Attached, Volumes};
 use crate::sandbox_watch::{group, group_of, shorten, Limits, Sample};
 use crate::vm::{Shared, Vms};
@@ -395,7 +396,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.
@@ -651,6 +652,7 @@ impl Sandboxes {
                 "the panel sent a sandbox with a wrong name"
             );
         }
+        sandbox_spans::forget(|id| wanted.iter().any(|it| it.id == id));
         *self.list.lock().await = wanted.iter().map(|w| (w.id.clone(), w.clone())).collect();
         Ok(())
     }
@@ -1076,6 +1078,17 @@ impl Sandboxes {
             }
         }
         let samples: Vec<Sample> = samples.into_iter().map(|(sample, _)| sample).collect();
+        for one in looked.reached.iter().filter(|one| !one.call) {
+            // The node sees it when it looks, and not when it happens.
+            if let Some(mut open) = sandbox_spans::seen(&one.id, "egress.request", 2 * LOOK_EVERY) {
+                open.client();
+                open.set("server.address", one.to.as_str());
+                open.set("server.port", one.port);
+                open.set("norix.egress.allowed", one.allowed);
+                open.set("norix.egress.connections", one.count);
+                open.set("norix.egress.sent_bytes", one.bytes);
+            }
+        }
         let reached = shorten(looked.reached);
         let news =
             serde_json::json!({"samples": samples, "reached": reached, "signals": looked.signals});

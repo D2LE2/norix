@@ -71,14 +71,15 @@ func SandboxTiers(isolation string, hosted bool) []string {
 
 // SandboxNode is what the choice of a node needs to know.
 type SandboxNode struct {
-	ID, Name string
-	Tiers    []string
-	Network  bool
-	Models   bool // Its agent knows how to count what a model uses.
-	Usable   bool // Online and not paused.
-	Used     int  // Sandboxes that it has.
-	FreeMB   int64
-	FreeCPU  int32 // Of the ones that it can promise: more than it has.
+	ID, Name   string
+	Tiers      []string
+	Network    bool
+	Models     bool // Its agent knows how to count what a model uses.
+	Recordings bool // Its agent knows how to record what a sandbox writes.
+	Usable     bool // Online and not paused.
+	Used       int  // Sandboxes that it has.
+	FreeMB     int64
+	FreeCPU    int32 // Of the ones that it can promise: more than it has.
 }
 
 // SandboxChoice is why a node was chosen, or not.
@@ -111,6 +112,8 @@ func (n SandboxNode) full(sandbox Sandbox) string {
 	}
 	return ""
 }
+
+const oldRecordingAgent = "its agent is from before the recordings: update it"
 
 const oldModelAgent = "its agent is from before the models: update it"
 
@@ -156,6 +159,10 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 			it.Reason = oldModelAgent
 			continue
 		}
+		if sandbox.Record && !node.Recordings {
+			it.Reason = oldRecordingAgent
+			continue
+		}
 		open = append(open, i)
 	}
 	switch {
@@ -167,6 +174,8 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 		return choices, SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
 	case len(open) == 0 && sandbox.ModelID != "" && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldModelAgent }):
 		return choices, SandboxProblemf(SandboxNoNode, "no node can use a model for a sandbox: update its agent in Nodes")
+	case len(open) == 0 && sandbox.Record && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldRecordingAgent }):
+		return choices, SandboxProblemf(SandboxNoNode, "no node can record a sandbox: update its agent in Nodes")
 	case len(open) == 0:
 		return choices, SandboxProblemf(SandboxNoNode, "no node can limit the internet of a sandbox: its agent has to run as a service of the server, with nftables installed")
 	}
@@ -206,7 +215,7 @@ func sandboxCPUPromise() int32 {
 
 func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models,
+		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models, n.sandbox_recordings,
 		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
 		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0)),
 		       (GREATEST(n.cpu_cores, 1) * $2::int - COALESCE(SUM(s.cpu) FILTER (WHERE s.state IN ('creating', 'running')), 0))::int
@@ -216,7 +225,7 @@ func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]Sandbox
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Recordings, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
 	})
 }
 
@@ -425,10 +434,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds, recordings bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7, sandbox_recordings = $8 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds, recordings)
 		return err
 	})
 }
