@@ -21,7 +21,6 @@ try() { # try SIZE EXTRA
   echo; echo "== $1 MB and $2 more: $ok of 4"
 }
 (while :; do dd if=/dev/zero of=/var/tmp/noise bs=1M count=3000 conv=fsync 2>/dev/null; done) & noise=$!
-for extra in 256 384 512 640; do try 1000 $extra; done
-for extra in 384 640; do try 5000 $extra; done
-for extra in 256 640; do try 250 $extra; done
+free -m
+for size in 250 512 1000 2000 5000 6500; do try $size $((size + 128)); done
 kill $noise
