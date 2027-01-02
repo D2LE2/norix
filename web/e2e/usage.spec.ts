@@ -157,6 +157,26 @@ test('a database with a limit has the same warning as an app, and its settings c
   await expect(page.getByText('The agent of nodo-2 is older and cannot limit the memory of a database. Update it.')).toBeVisible()
 })
 
+const COMPOSE = { now: { ...CURRENT, memory: 432 * MB, memory_limit: 0, node_memory: 4096 * MB }, services: [{ name: 'web', cpu: 9, memory: 214 * MB, memory_limit: 0 }, { name: 'cache', cpu: 0.4, memory: 60 * MB, memory_limit: 64 * MB }] }
+
+test('a Compose app has its total, and what each service uses', async ({ page }) => {
+  await open(page, COMPOSE, { path: PAGES.compose })
+  await expect(section(page).getByText('The last hour, with all its services together.')).toBeVisible()
+  await expect(section(page).getByText('432 MB of 4 GB')).toBeVisible()
+  await expect(section(page).getByText('All of nodo-2: 4 GB')).toBeVisible()
+  await expect(section(page).getByRole('status')).toHaveText('cache has little memory leftIt uses 60 MB of 64 MB. That limit is in your Compose file: raise `mem_limit` in cache and deploy again.')
+  await expect(section(page).getByRole('button')).toHaveCount(0)
+  const row = (name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) })
+  await expect(row('web')).toContainText('214 MB, no limit')
+  await expect(row('cache')).toContainText('60 MB of 64 MB')
+  await expect(row('cache')).toContainText('Little memory')
+  // It ended: there is nothing to say, and not a zero.
+  await expect(row('migrate').getByRole('cell')).toHaveText(['migrate', 'Completed', '—', '—', '—'])
+  await expect(page.getByText('To keep a service from using too much, write mem_limit: 512m in your Compose file.')).toBeVisible()
+  await open(page, { now: null, points: [], old_node: { id: 'n1', name: 'nodo-2' } }, { path: PAGES.compose })
+  await expect(section(page).getByText('nodo-2 does not say yet what its apps use. Update its agent.')).toBeVisible()
+})
+
 test('it looks good', async ({ page }) => {
   test.setTimeout(180_000)
   await looksGood(page, 'usage-app', (look) => open(page, {}, look))
@@ -171,5 +191,6 @@ test('it looks good', async ({ page }) => {
     await page.getByRole('button', { name: /Set a limit|Poner un límite/ }).click()
     await expect(page.getByRole('dialog').getByRole('combobox')).toBeVisible()
   })
+  await looksGood(page, 'usage-compose', (look) => open(page, COMPOSE, { ...look, path: PAGES.compose }))
   await looksGood(page, 'usage-database-settings', (look) => openDatabase(page, '512', UNLIMITED, { ...look, path: PAGES['database-settings'] }))
 })

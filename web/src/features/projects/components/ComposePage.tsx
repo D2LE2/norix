@@ -16,6 +16,8 @@ import { LogViewer } from '../../../shared/ui/LogViewer'
 import { ResourceWorkspace } from '../../../shared/ui/ResourceWorkspace'
 import { ErrorState, LoadingRows } from '../../../shared/ui/States'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
+import { bytes, memoryLow, percent, type Usage } from '../../usage/lib'
+import { UsageSection } from '../../usage/UsageSection'
 import type { ResourceChrome } from '../../dashboard/resource-chrome'
 import { getProjectPage } from '../services/project-page-api'
 import { usesSsh } from '../lib/git-address'
@@ -40,7 +42,7 @@ export function ComposePage() {
 }
 
 function ComposeView({ projectId, stackId, section }: { projectId: string; stackId: string; section: string }) {
-  const { t, apiError } = useLocale()
+  const { t, locale, apiError } = useLocale()
   const navigate = useNavigate()
   const [stack, setStack] = useState<ComposeStack | null>(null)
   const [error, setError] = useState('')
@@ -48,6 +50,7 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
   const [deleting, setDeleting] = useState(false)
   const [purge, setPurge] = useState(false)
   const [projectName, setProjectName] = useState('')
+  const [usage, setUsage] = useState<Usage | null>(null)
   const project = `/projects/${projectId}`
 
   useEffect(() => {
@@ -150,6 +153,7 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
     },
   }
   const hint = stackHint(t, stack)
+  const [before, after] = t('usage.serviceTip', { code: '\n' }).split('\n')
 
   return (
     <ResourceWorkspace chrome={chrome} summary={<span className="[overflow-wrap:anywhere]">{stack.gitUrl.replace(/^https?:\/\/|\.git$/g, '')} · {stack.gitRef} · {stack.composePath}</span>}>
@@ -170,6 +174,7 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
         </LayerCard>
       ) : (
         <>
+          <UsageSection compose path={`/compose/${stack.id}/usage`} quiet={stack.desiredAction === 'stop' ? 'usage.stopped' : undefined} onUsage={setUsage} />
           <LayerCard flush={stack.services.length > 0} title={t('compose.services')} description={t('compose.unit')}>
             {stack.services.length ? (
               <table className="nx-table nx-table--stack">
@@ -177,23 +182,34 @@ function ComposeView({ projectId, stackId, section }: { projectId: string; stack
                   <tr>
                     <th scope="col">{t('compose.service')}</th>
                     <th scope="col">{t('ui.state')}</th>
+                    <th scope="col">{t('ui.cpu')}</th>
+                    <th scope="col">{t('ui.memory')}</th>
                     <th scope="col">{t('compose.ports')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {stack.services.map((service) => (
-                    <tr key={service.name}>
-                      <td className="nx-cell-primary">{service.name}</td>
-                      <td data-label={t('ui.state')}><StatusBadge status={serviceStatus(service)} label={serviceLabel(t, service)} /></td>
-                      <td data-label={t('compose.ports')} className="nx-mono [overflow-wrap:anywhere]">{service.ports || '—'}</td>
-                    </tr>
-                  ))}
+                  {stack.services.map((service) => {
+                    const uses = stack.desiredAction === 'stop' ? undefined : usage?.services?.find((item) => item.name === service.name)
+                    return (
+                      <tr key={service.name}>
+                        <td className="nx-cell-primary">{service.name}</td>
+                        <td data-label={t('ui.state')}><StatusBadge status={serviceStatus(service)} label={serviceLabel(t, service)} /></td>
+                        <td data-label={t('ui.cpu')}>{uses ? percent(uses.cpu, locale) : '—'}</td>
+                        <td data-label={t('ui.memory')}>
+                          {!uses ? '—' : uses.memory_limit ? t('usage.of', { value: bytes(uses.memory, locale), whole: bytes(uses.memory_limit, locale) }) : t('usage.free', { value: bytes(uses.memory, locale) })}
+                          {uses && memoryLow(uses.memory, uses.memory_limit) ? <span className="block"><StatusBadge tone="warn" label={t('metrics.appLow')} /></span> : null}
+                        </td>
+                        <td data-label={t('compose.ports')} className="nx-mono [overflow-wrap:anywhere]">{service.ports || '—'}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             ) : (
               <p className="text-sm text-fg-dim">{t('compose.noServices')}</p>
             )}
           </LayerCard>
+          <p className="text-sm text-fg-dim">{before}<code className="nx-mono">mem_limit: 512m</code>{after}</p>
           <LayerCard title={t('compose.access')}><StackSettings stack={stack} /></LayerCard>
         </>
       )}

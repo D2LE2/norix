@@ -30,6 +30,7 @@ cleanup() {
   local pid id
   for pid in $CP_PID $AGENT_PID; do kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
   for id in $(sql 'select id from workloads' 2>/dev/null); do docker ps -aq --filter "label=norix.workload_id=$id" | xargs -r docker rm -fv >/dev/null; done
+  for id in $(sql 'select id from compose_stacks' 2>/dev/null); do docker ps -aq --filter "label=norix.stack_id=$id" | xargs -r docker rm -fv >/dev/null; done
   for id in $(sql "select image from builds where image <> ''" 2>/dev/null); do docker rmi -f "$id" >/dev/null 2>&1 || true; done
   [[ -z "$PROJECT" ]] || docker network ls -q --filter "name=norix-p-${PROJECT//-/}" | xargs -r docker network rm >/dev/null 2>&1 || true
   docker rm -fv "$PG" "$TEA" "$TLS" >/dev/null 2>&1 || true
@@ -159,6 +160,29 @@ KEY="$OWNER_KEY"
 sleep 3
 [[ "$(sql 'select count(*) from pr_previews')" == 1 ]] || fail "a fork has a preview"
 log "a pull request from a fork has no preview"
+
+# A Compose app: what its services use, and the two ways of writing a limit in its file (#833).
+tea POST /user/repos '{"name":"stack","auto_init":true,"default_branch":"main"}' >/dev/null
+printf 'FROM alpine:3.20\nLABEL norix.managed_database_id=x norix.workload_id=x norix.replica_id=x\nCMD ["sleep", "3600"]\n' >"$WORK/Dockerfile"
+compose_file='services:
+  first: {build: ., mem_limit: 64m, stop_grace_period: 0s}
+  second: {build: ., deploy: {resources: {limits: {memory: 96M}}}, stop_grace_period: 0s}
+  third: {build: ., deploy: {replicas: 2}, stop_grace_period: 0s}
+'
+tea POST /repos/acme/stack/contents/Dockerfile "$(jq -nc --arg t "$(base64 -w0 <"$WORK/Dockerfile")" '{branch:"main", content:$t, message:"x"}')" >/dev/null
+tea POST /repos/acme/stack/contents/compose.yml "$(jq -nc --arg t "$(printf '%s' "$compose_file" | base64 -w0)" '{branch:"main", content:$t, message:"x"}')" >/dev/null
+ssh-keyscan -p "$((CP_PORT + 3))" "$GATEWAY" >>"$WORK/agent/known_hosts" 2>/dev/null
+STACK="$(rpc WorkloadService/CreateComposeStack "$(jq -nc --arg p "$PROJECT" --arg u "ssh://git@$GATEWAY:$((CP_PORT + 3))/acme/stack.git" '{projectId:$p, name:"stack", gitUrl:$u, gitRef:"main", composePath:"compose.yml"}')" | jq -r .stack.id)"
+tea POST /repos/acme/stack/keys "$(panel POST "/compose/$STACK/deploy-key" | jq -c '{title:"norix", read_only:true, key:.public_key}')" >/dev/null
+rpc WorkloadService/ComposeStackAction "{\"id\":\"$STACK\",\"action\":\"redeploy\"}" >/dev/null
+until_is running sql "select status from compose_stacks where id='$STACK'"
+uses() { panel GET "/compose/$STACK/usage" | jq -c '[(.services // [])[] | {(.name): (.memory_limit / 1048576)}] | add'; }
+until_is '{"first":64,"second":96,"third":0}' uses
+panel GET "/compose/$STACK/usage" | jq -e '(.services | map(.memory) | add) == .now.memory and .now.memory > 0 and .now.memory_limit == 0 and .old_node == null' >/dev/null || fail "the app is not its services: $(panel GET "/compose/$STACK/usage" | jq -c '.now, .services')"
+[[ "$(docker ps -q --filter "label=norix.stack_id=$STACK" --filter label=com.docker.compose.service=third | wc -l)" == 2 ]] || fail "the service does not have two containers"
+rpc WorkloadService/ComposeStackAction "{\"id\":\"$STACK\",\"action\":\"delete\",\"purgeVolumes\":true}" >/dev/null
+until_is 0 sql "select count(*) from compose_stacks"
+log "a Compose app says what each service uses, and its limits are real"
 
 [[ "$(panel DELETE "/git/connections/$connection")" == *'"clean":true'* ]] || fail "disconnect"
 [[ "$(tea GET /repos/acme/web/keys)$(tea GET /repos/acme/web/hooks)" == "[][]" ]] || fail "something of Norix stays in the account"

@@ -308,9 +308,12 @@ message HeartbeatRequest {
 
 // What a replica of an app, or a managed database, used since the measure before (#820).
 message AppUsage {
-  // One of the two.
+  // One of the three.
   string replica_id = 1;
   string database_id = 2;
+  string stack_id = 6;
+  // Of a Compose app: all the containers of the service together.
+  string service = 7;
   // Of the whole node: 100 is all its processors.
   double cpu_percent = 3;
   // As `docker stats`: without the files that the system can forget.

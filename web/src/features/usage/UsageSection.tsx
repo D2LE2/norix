@@ -22,7 +22,7 @@ const REFRESH_MS = 30_000
 const HOUR = 3600
 
 /** What an app or a database used during the last hour (#820). */
-export function UsageSection({ path, replicas = 1, quiet, app, database, mayChange = false, canDeploy = false, onChanged }: {
+export function UsageSection({ path, replicas = 1, quiet, app, database, compose = false, mayChange = false, canDeploy = false, onChanged, onUsage }: {
   /** The address of its data. */
   path: string
   replicas?: number
@@ -31,9 +31,12 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
   /** To give it more memory. */
   app?: Workload
   database?: ManagedDatabase
+  compose?: boolean
   mayChange?: boolean
   canDeploy?: boolean
   onChanged?: () => void
+  /** For a page that shows more of the same data. */
+  onUsage?: (usage: Usage) => void
 }) {
   const { t, locale, apiError } = useLocale()
   const [found, setFound] = useState<{ usage: Usage; at: number } | null>(null)
@@ -44,11 +47,12 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
     try {
       const usage = await opsFetch<Usage>(path)
       setFound({ usage, at: Math.floor(Date.now() / 1000) })
+      onUsage?.(usage)
       setError('')
     } catch (cause) {
       setError(apiError(cause))
     }
-  }, [path, apiError])
+  }, [path, apiError, onUsage])
   useRefresh(refresh, REFRESH_MS)
 
   const usage = found?.usage
@@ -67,7 +71,7 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
   else if (!usage.points.length) body = old ?? <p className="text-sm text-fg-dim">{t('usage.new')}</p>
   else body = (
     <>
-      <Charts usage={usage} at={found.at} />
+      <Charts usage={usage} at={found.at} compose={compose} />
       {database && now && !database.memoryLimitMb ? (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="min-w-0 flex-1 basis-64 text-sm text-fg-dim">{t('usage.databaseFree', { node: now.memory_node })}</p>
@@ -83,7 +87,7 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="nx-card-title">{t('usage.title')}</h2>
-          <p className="text-sm text-fg-dim">{replicas > 1 ? t('usage.replicas', { n: replicas }) : t('usage.period')}</p>
+          <p className="text-sm text-fg-dim">{compose ? t('usage.composePeriod') : replicas > 1 ? t('usage.replicas', { n: replicas }) : t('usage.period')}</p>
         </div>
         <Button asChild variant="outline"><Link to="/observability">{t('usage.compare')}</Link></Button>
       </div>
@@ -96,6 +100,12 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
           {(app || database) && mayChange ? <Button type="button" variant="outline" disabled={!!app && !canDeploy} onClick={() => setRaising(true)}>{t('usage.raise')}</Button> : null}
         </div>
       ) : null}
+      {quiet ? null : usage?.services?.filter((service) => memoryLow(service.memory, service.memory_limit)).map((service) => (
+        <div key={service.name} role="status" className="mb-4 rounded-2xl border border-[var(--nx-card-border)] bg-well px-(--nx-pad) py-4 text-sm">
+          <h3 className="text-base font-[650] text-warn-text [overflow-wrap:anywhere]">{t('usage.serviceLow', { name: service.name })}</h3>
+          <p className="text-fg-dim [overflow-wrap:anywhere]">{t('usage.serviceLowText', { used: bytes(service.memory, locale), limit: bytes(service.memory_limit, locale), name: service.name })}</p>
+        </div>
+      ))}
       <div className="nx-card">
         <div className="nx-well flex flex-col gap-6">{body}</div>
       </div>
@@ -127,7 +137,7 @@ export function UsageSection({ path, replicas = 1, quiet, app, database, mayChan
   )
 }
 
-function Charts({ usage, at }: { usage: Usage; at: number }) {
+function Charts({ usage, at, compose }: { usage: Usage; at: number; compose: boolean }) {
   const { t, locale } = useLocale()
   const { now, points } = usage
   const cpuTop = cpuScale(usage.cpu_peak?.value ?? 0)
@@ -153,7 +163,7 @@ function Charts({ usage, at }: { usage: Usage; at: number }) {
         <UsageChart
           {...shared}
           label={t('ui.memory')}
-          value={now ? (limit ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(limit, locale) }) : t('usage.noLimit', { value: bytes(now.memory, locale) })) : t('usage.noData')}
+          value={now ? (limit ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(limit, locale) }) : compose ? t('usage.of', { value: bytes(now.memory, locale), whole: bytes(now.node_memory, locale) }) : t('usage.noLimit', { value: bytes(now.memory, locale) })) : t('usage.noData')}
           points={points.map((point) => ({ at: point.at, value: point.memory }))}
           peak={usage.memory_peak}
           max={memoryTop}

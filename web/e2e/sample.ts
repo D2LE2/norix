@@ -39,7 +39,7 @@ const JOB = {
 }
 const STACK = {
   id: 's1', projectId: 'p1', name: 'todo', gitUrl: 'https://github.com/acme/todo.git', gitRef: 'main', composePath: 'compose.yml', assignedNodeId: 'n1', desiredAction: 'up', status: 'running',
-  publicServices: ['web'], domains: { web: 'todo.example.com' }, services: [{ name: 'web', state: 'running', ports: '80/tcp' }, { name: 'migrate', state: 'exited', exitCode: 0 }],
+  publicServices: ['web'], domains: { web: 'todo.example.com' }, services: [{ name: 'web', state: 'running', ports: '80/tcp' }, { name: 'cache', state: 'running' }, { name: 'migrate', state: 'exited', exitCode: 0 }],
 }
 const resource = (kind: string, id: string, name: string, more: object) => ({ kind, id, name, environment_id: 'e1', source: '', from_git: false, status: 'running', domain: '', address: '', nodes: 'fra-1', changed_at: ago(60), ...more })
 const deployment = (version: number, status: string, more = {}) => ({ id: `v${version}`, version, status, live: false, source: 'deploy', image: `nginx:1.${version}`, release_id: `r${version}`, at: ago(3000 - version * 60), ...more })
@@ -73,6 +73,7 @@ const REST: Record<string, unknown> = {
   'apps/a1/usage': usage(236, 256),
   'apps/a2/usage': { now: null, points: [], cpu_peak: null, memory_peak: null, old_node: null, room: null },
   'databases/d1/usage': usage(310, 0),
+  'compose/s1/usage': { ...usage(432, 0), services: [{ name: 'web', cpu: 9, memory: 372 * MB, memory_limit: 0 }, { name: 'cache', cpu: 1, memory: 60 * MB, memory_limit: 64 * MB }] },
   domains: { domains: [DOMAIN, { ...DOMAIN, id: 'dom2', hostname: 'a-long-name-for-a-domain.staging.example.com', dns: 'missing', found: [], certificate: '' }] },
   'domains/dom1': DOMAIN,
   'nodes/n1/resources': { resources: [{ kind: 'app', id: 'a1', project_id: 'p1', name: 'web', status: 'running', replicas: 2, memory_mb: 256, stays: true }] },
@@ -90,6 +91,7 @@ const REST: Record<string, unknown> = {
       { id: 'a1', name: 'web', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 31, memory: 239 * MB, memory_limit: 256 * MB },
       { id: 'a2', name: 'mailer', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 0.4, memory: 88 * MB, memory_limit: 256 * MB },
       { kind: 'database', id: 'd1', name: 'orders', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 2, memory: 310 * MB, memory_limit: 0 },
+      { kind: 'compose', id: 's1', name: 'todo', project_id: 'p1', project: 'Shop', environment: 'Production', cpu: 10, memory: 436 * MB, memory_limit: 0, services: 3, low: true },
     ].toSorted((a, b) => b.memory - a.memory),
     failures: [{ id: 1, kind: 'deploy.failed', resource_type: 'workload', resource_id: 'a2', project_id: 'p1', name: 'mailer', at: ago(30) }],
   },

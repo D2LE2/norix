@@ -81,7 +81,7 @@ test('after an update, the page says since when there is data', async ({ page })
 })
 
 test('the apps that use the most memory, and which one is near its limit', async ({ page }) => {
-  await open(page, () => ({ apps: [app('a1', 'api-pedidos', 740), app('a2', 'web', 210), { ...app('d1', 'libre', 100, 0), kind: 'database' }] }), { address: '/observability?period=day' })
+  await open(page, () => ({ apps: [app('a1', 'api-pedidos', 740), app('a2', 'web', 210), { ...app('d1', 'libre', 100, 0), kind: 'database' }, { ...app('s1', 'varias', 90, 0), kind: 'compose', services: 3, low: true }] }), { address: '/observability?period=day' })
   await expect(page.getByText('The highest of each one in the last day.')).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: 'api-pedidos' })
   await expect(row).toContainText('Tienda / Producción')
@@ -91,6 +91,9 @@ test('the apps that use the most memory, and which one is near its limit', async
   await expect(page.getByRole('row').filter({ hasText: 'web' })).toContainText('It is fine')
   await expect(page.getByRole('row').filter({ hasText: 'libre' })).toContainText('100 MB, no limit')
   await expect(page.getByRole('link', { name: 'libre' })).toHaveAttribute('href', '/databases/d1')
+  await expect(page.getByRole('row').filter({ hasText: 'varias' })).toContainText('90 MB, 3 services')
+  await expect(page.getByRole('row').filter({ hasText: 'varias' })).toContainText('Little memory')
+  await expect(page.getByRole('link', { name: 'varias' })).toHaveAttribute('href', '/projects/p1/compose/s1')
   await expect(page.getByRole('row').filter({ hasText: 'libre' })).toContainText('It is fine')
 })
 

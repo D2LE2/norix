@@ -2329,9 +2329,12 @@ func (x *HeartbeatRequest) GetAppUsage() []*AppUsage {
 // What a replica of an app, or a managed database, used since the measure before (#820).
 type AppUsage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One of the two.
+	// One of the three.
 	ReplicaId  string `protobuf:"bytes,1,opt,name=replica_id,json=replicaId,proto3" json:"replica_id,omitempty"`
 	DatabaseId string `protobuf:"bytes,2,opt,name=database_id,json=databaseId,proto3" json:"database_id,omitempty"`
+	StackId    string `protobuf:"bytes,6,opt,name=stack_id,json=stackId,proto3" json:"stack_id,omitempty"`
+	// Of a Compose app: all the containers of the service together.
+	Service string `protobuf:"bytes,7,opt,name=service,proto3" json:"service,omitempty"`
 	// Of the whole node: 100 is all its processors.
 	CpuPercent float64 `protobuf:"fixed64,3,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
 	// As `docker stats`: without the files that the system can forget.
@@ -2382,6 +2385,20 @@ func (x *AppUsage) GetReplicaId() string {
 func (x *AppUsage) GetDatabaseId() string {
 	if x != nil {
 		return x.DatabaseId
+	}
+	return ""
+}
+
+func (x *AppUsage) GetStackId() string {
+	if x != nil {
+		return x.StackId
+	}
+	return ""
+}
+
+func (x *AppUsage) GetService() string {
+	if x != nil {
+		return x.Service
 	}
 	return ""
 }
@@ -9245,12 +9262,14 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\rdisk_total_mb\x18\n" +
 	" \x01(\x03R\vdiskTotalMb\x12&\n" +
 	"\bdisk_use\x18\v \x01(\v2\v.v1.DiskUseR\adiskUse\x12)\n" +
-	"\tapp_usage\x18\f \x03(\v2\f.v1.AppUsageR\bappUsage\"\xbc\x01\n" +
+	"\tapp_usage\x18\f \x03(\v2\f.v1.AppUsageR\bappUsage\"\xf1\x01\n" +
 	"\bAppUsage\x12\x1d\n" +
 	"\n" +
 	"replica_id\x18\x01 \x01(\tR\treplicaId\x12\x1f\n" +
 	"\vdatabase_id\x18\x02 \x01(\tR\n" +
-	"databaseId\x12\x1f\n" +
+	"databaseId\x12\x19\n" +
+	"\bstack_id\x18\x06 \x01(\tR\astackId\x12\x18\n" +
+	"\aservice\x18\a \x01(\tR\aservice\x12\x1f\n" +
 	"\vcpu_percent\x18\x03 \x01(\x01R\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x04 \x01(\x03R\vmemoryBytes\x12,\n" +

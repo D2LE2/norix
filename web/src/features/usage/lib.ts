@@ -18,6 +18,8 @@ export type Usage = {
   memory_peak: UsagePeak | null
   /** A node whose agent does not measure yet. */
   old_node: { id: string; name: string } | null
+  /** Only for a Compose app: each service, with all its containers. One that is stopped is not here. */
+  services?: { name: string; cpu: number; memory: number; /** 0: without a limit. */ memory_limit: number }[]
   /** The node of the app with less memory that nobody reserved. */
   room: { node: string; free_mb: number } | null
 }
