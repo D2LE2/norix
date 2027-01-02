@@ -17,7 +17,7 @@ func CreateDatabaseForApp(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 		return "", "", err
 	}
 	name := workload.Name + "-db"
-	database, err := CreateManagedDatabase(ctx, pool, tenantID, workload.ProjectID, workload.EnvironmentID, engine, name, "0 3 * * *")
+	database, err := CreateManagedDatabase(ctx, pool, tenantID, workload.ProjectID, workload.EnvironmentID, engine, name, "0 3 * * *", 0)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
 			return "", "", managedOperationError("there is already a database called %s: choose another name for the service", name)

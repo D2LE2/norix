@@ -165,6 +165,7 @@ export const es: Record<keyof typeof en, string> = {
   'audit.did.database.backup_deleted': 'Borró una copia de {name}',
   'audit.did.database.backup_plan': 'Cambió cuándo se copia {name}',
   'audit.did.database.uri_revealed': 'Leyó la contraseña de {name}',
+  'audit.did.database.memory_set': 'Cambió el límite de memoria de {name}',
   'audit.did.database.replica_added': 'Añadió una réplica de {name}',
   'audit.did.database.replica_removed': 'Quitó la réplica de {name}',
   'audit.did.database.replica_promoting': 'Pidió pasar {name} a su réplica',

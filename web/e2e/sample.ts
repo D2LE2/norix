@@ -48,7 +48,7 @@ const usage = (memory: number, limit: number, free = 1638) => {
   const points = Array.from({ length: 50 }, (_, i) => ({ at: seconds(i - 50), cpu: i === 20 ? 31 : 12 + (i % 5) * 2, memory: (memory - 50 + i) * MB }))
   return {
     now: { cpu: 19, cpu_node: 'fra-1', memory: memory * MB, memory_limit: limit * MB, memory_node: 'fra-1', node_memory: 4000 * MB }, points,
-    cpu_peak: { at: points[20].at, value: 34 }, memory_peak: { at: points[40].at, value: (memory + 3) * MB }, old_node: null, room: limit ? { node: 'fra-1', free_mb: free } : null,
+    cpu_peak: { at: points[20].at, value: 34 }, memory_peak: { at: points[40].at, value: (memory + 3) * MB }, old_node: null, room: { node: 'fra-1', free_mb: free },
   }
 }
 const TEAM = { id: 't1', name: 'Default', slug: 'default', isDefault: true }

@@ -173,7 +173,7 @@ test.describe('New resource (#321, #324, #325, #331, #458)', () => {
     await page.locator('#db-name').fill('shop')
     await page.getByRole('button', { name: 'Create the database' }).click()
     await expect(page).toHaveURL(/\/databases\/d1$/)
-    expect(sent[0]).toMatchObject({ projectId, environmentId: expect.any(String), name: 'shop', backupSchedule: '0 3 * * *' })
+    expect(sent[0]).toMatchObject({ projectId, environmentId: expect.any(String), name: 'shop', backupSchedule: '0 3 * * *', memoryLimitMb: '512' })
   })
 
   test('the services page only has services, and each one opens its form', async ({ page }) => {

@@ -420,7 +420,7 @@ func desiredReplicas(ctx context.Context, tx pgx.Tx, nodeID string) ([]DesiredMa
 	rows, err := tx.Query(ctx, `
 		SELECT d.id::text, d.project_id::text, d.name, COALESCE(d.host_port, 0), d.connection_secret_enc, d.connection_secret_nonce,
 		       (SELECT `+environmentNetworkSQL+` FROM environments e WHERE e.id = d.environment_id), d.role_generation,
-		       r.id::text, r.status, r.volume_name, r.port, r.required_lsn, r.secret_ciphertext, r.secret_nonce, COALESCE(p.wg_address, '')
+		       r.id::text, r.status, r.volume_name, r.port, r.required_lsn, r.secret_ciphertext, r.secret_nonce, COALESCE(p.wg_address, ''), d.memory_limit_mb
 		FROM managed_database_replicas r JOIN managed_databases d ON d.id = r.database_id LEFT JOIN nodes p ON p.id = d.node_id
 		WHERE r.node_id = $1::uuid AND NOT r.stopped ORDER BY r.created_at`, nodeID)
 	if err != nil {
@@ -432,7 +432,7 @@ func desiredReplicas(ctx context.Context, tx pgx.Tx, nodeID string) ([]DesiredMa
 		var id, status, host string
 		r := item.Replication
 		if err := row.Scan(&item.ID, &item.ProjectID, &item.Name, &item.HostPort, &enc, &nonce, &item.NetworkName, &r.Generation,
-			&id, &status, &item.VolumeName, &r.Port, &r.RequiredLSN, &keyEnc, &keyNonce, &host); err != nil {
+			&id, &status, &item.VolumeName, &r.Port, &r.RequiredLSN, &keyEnc, &keyNonce, &host, &item.MemoryLimitMB); err != nil {
 			return item, err
 		}
 		switch status {

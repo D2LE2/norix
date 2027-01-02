@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file v1/database.proto.
  */
 export const file_v1_database: GenFile = /*@__PURE__*/
-  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEihQMKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAxIWCg5jb25uZWN0aW9uX3VyaRgKIAEoCRIRCglob3N0X3BvcnQYCyABKAUSFAoMY29udGFpbmVyX2lkGAwgASgJEhIKCmxhc3RfZXJyb3IYDSABKAkSEwoLYmFja3VwX2tlZXAYDiABKAUSFgoObmV4dF9iYWNrdXBfYXQYDyABKAMSFgoOZW52aXJvbm1lbnRfaWQYECABKAkSGAoQZW52aXJvbm1lbnRfbmFtZRgRIAEoCSIxChtMaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJGChxMaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlEiYKCWRhdGFiYXNlcxgBIAMoCzITLnYxLk1hbmFnZWREYXRhYmFzZSI6ChlHZXRNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXdpdGhfYXBwcxgCIAEoCCLJAQoaR2V0TWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2USMAoKb3BlcmF0aW9ucxgCIAMoCzIcLnYxLk1hbmFnZWREYXRhYmFzZU9wZXJhdGlvbhIsCghyZXBsaWNhcxgDIAMoCzIaLnYxLk1hbmFnZWREYXRhYmFzZVJlcGxpY2ESJAoEYXBwcxgEIAMoCzIWLnYxLk1hbmFnZWREYXRhYmFzZUFwcCI9ChJNYW5hZ2VkRGF0YWJhc2VBcHASCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVzdGF5cxgDIAEoCCL5AQoWTWFuYWdlZERhdGFiYXNlUmVwbGljYRIKCgJpZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhEKCW5vZGVfbmFtZRgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEgoKbGFzdF9lcnJvchgFIAEoCRIRCgljb25uZWN0ZWQYBiABKAgSFAoMYmVoaW5kX2J5dGVzGAcgASgDEhIKCnNhZmVfdW50aWwYCCABKAMSEwoLdm9sdW1lX25hbWUYCSABKAkSEgoKY3JlYXRlZF9hdBgKIAEoAxIPCgdzdG9wcGVkGAsgASgIEhQKDHN3aXRjaF9lcnJvchgMIAEoCSLUAQoYTWFuYWdlZERhdGFiYXNlT3BlcmF0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhEKCWJhY2t1cF9pZBgEIAEoCRIMCgRmaWxlGAUgASgJEg0KBWVycm9yGAYgASgJEg4KBnJlbW90ZRgHIAEoCBISCgpzaXplX2J5dGVzGAggASgDEhIKCmNyZWF0ZWRfYXQYCSABKAMSEwoLZmluaXNoZWRfYXQYCiABKAMSEQoJc2NoZWR1bGVkGAsgASgIIi0KH1JldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlcXVlc3QSCgoCaWQYASABKAkiOgogUmV2ZWFsTWFuYWdlZERhdGFiYXNlVXJpUmVzcG9uc2USFgoOY29ubmVjdGlvbl91cmkYASABKAkinAEKHENyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIpCgZlbmdpbmUYAiABKA4yGS52MS5NYW5hZ2VkRGF0YWJhc2VFbmdpbmUSDAoEbmFtZRgDIAEoCRIXCg9iYWNrdXBfc2NoZWR1bGUYBCABKAkSFgoOZW52aXJvbm1lbnRfaWQYBSABKAkiRgodQ3JlYXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiKgocRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCSJGCh1EZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSIqChxCYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIkYKHUJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIk4KIFNldE1hbmFnZWREYXRhYmFzZUJhY2t1cHNSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHNjaGVkdWxlGAIgASgJEgwKBGtlZXAYAyABKAUiSgohU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1Jlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIkMKIkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlcXVlc3QSCgoCaWQYASABKAkSEQoJYmFja3VwX2lkGAIgASgJIiUKI0RlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlc3BvbnNlIj4KHVJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWJhY2t1cF9pZBgCIAEoCSJHCh5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiPwogQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlcXVlc3QSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCSJQCiFBZGRNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2USKwoHcmVwbGljYRgBIAEoCzIaLnYxLk1hbmFnZWREYXRhYmFzZVJlcGxpY2EiRQojUmVtb3ZlTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlcXVlc3QSCgoCaWQYASABKAkSEgoKcmVwbGljYV9pZBgCIAEoCSImCiRSZW1vdmVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2UiSwokUHJvbW90ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXF1ZXN0EgoKAmlkGAEgASgJEhcKD3ByaW1hcnlfaXNfbG9zdBgCIAEoCCJUCiVQcm9tb3RlTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlc3BvbnNlEisKB3JlcGxpY2EYASABKAsyGi52MS5NYW5hZ2VkRGF0YWJhc2VSZXBsaWNhKvYBChVNYW5hZ2VkRGF0YWJhc2VFbmdpbmUSJwojTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfVU5TUEVDSUZJRUQQABIkCiBNQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9QT1NUR1JFUxABEiEKHU1BTkFHRURfREFUQUJBU0VfRU5HSU5FX01ZU1FMEAISIQodTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfUkVESVMQAxIjCh9NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NT05HT0RCEAQSIwofTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfTUFSSUFEQhAFMtAJCg9EYXRhYmFzZVNlcnZpY2USWQoUTGlzdE1hbmFnZWREYXRhYmFzZXMSHy52MS5MaXN0TWFuYWdlZERhdGFiYXNlc1JlcXVlc3QaIC52MS5MaXN0TWFuYWdlZERhdGFiYXNlc1Jlc3BvbnNlElMKEkdldE1hbmFnZWREYXRhYmFzZRIdLnYxLkdldE1hbmFnZWREYXRhYmFzZVJlcXVlc3QaHi52MS5HZXRNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVDcmVhdGVNYW5hZ2VkRGF0YWJhc2USIC52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuQ3JlYXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXAoVRGVsZXRlTWFuYWdlZERhdGFiYXNlEiAudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBohLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlElwKFUJhY2t1cE1hbmFnZWREYXRhYmFzZRIgLnYxLkJhY2t1cE1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5CYWNrdXBNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJfChZSZXN0b3JlTWFuYWdlZERhdGFiYXNlEiEudjEuUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIi52MS5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USaAoZU2V0TWFuYWdlZERhdGFiYXNlQmFja3VwcxIkLnYxLlNldE1hbmFnZWREYXRhYmFzZUJhY2t1cHNSZXF1ZXN0GiUudjEuU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1Jlc3BvbnNlEm4KG0RlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cBImLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlcXVlc3QaJy52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXNwb25zZRJlChhSZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmkSIy52MS5SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXF1ZXN0GiQudjEuUmV2ZWFsTWFuYWdlZERhdGFiYXNlVXJpUmVzcG9uc2USaAoZQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYRIkLnYxLkFkZE1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXF1ZXN0GiUudjEuQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlc3BvbnNlEnEKHFJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2ESJy52MS5SZW1vdmVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBooLnYxLlJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZRJ0Ch1Qcm9tb3RlTWFuYWdlZERhdGFiYXNlUmVwbGljYRIoLnYxLlByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBopLnYxLlByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2VCfAoGY29tLnYxQg1EYXRhYmFzZVByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
+  fileDesc("ChF2MS9kYXRhYmFzZS5wcm90bxICdjEingMKD01hbmFnZWREYXRhYmFzZRIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEikKBmVuZ2luZRgDIAEoDjIZLnYxLk1hbmFnZWREYXRhYmFzZUVuZ2luZRIMCgRuYW1lGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhMKC3ZvbHVtZV9wYXRoGAcgASgJEhcKD2JhY2t1cF9zY2hlZHVsZRgIIAEoCRIWCg5sYXN0X2JhY2t1cF9hdBgJIAEoAxIWCg5jb25uZWN0aW9uX3VyaRgKIAEoCRIRCglob3N0X3BvcnQYCyABKAUSFAoMY29udGFpbmVyX2lkGAwgASgJEhIKCmxhc3RfZXJyb3IYDSABKAkSEwoLYmFja3VwX2tlZXAYDiABKAUSFgoObmV4dF9iYWNrdXBfYXQYDyABKAMSFgoOZW52aXJvbm1lbnRfaWQYECABKAkSGAoQZW52aXJvbm1lbnRfbmFtZRgRIAEoCRIXCg9tZW1vcnlfbGltaXRfbWIYEiABKAMiMQobTGlzdE1hbmFnZWREYXRhYmFzZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiRgocTGlzdE1hbmFnZWREYXRhYmFzZXNSZXNwb25zZRImCglkYXRhYmFzZXMYASADKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiOgoZR2V0TWFuYWdlZERhdGFiYXNlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgl3aXRoX2FwcHMYAiABKAgiyQEKGkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlEjAKCm9wZXJhdGlvbnMYAiADKAsyHC52MS5NYW5hZ2VkRGF0YWJhc2VPcGVyYXRpb24SLAoIcmVwbGljYXMYAyADKAsyGi52MS5NYW5hZ2VkRGF0YWJhc2VSZXBsaWNhEiQKBGFwcHMYBCADKAsyFi52MS5NYW5hZ2VkRGF0YWJhc2VBcHAiPQoSTWFuYWdlZERhdGFiYXNlQXBwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc3RheXMYAyABKAgi+QEKFk1hbmFnZWREYXRhYmFzZVJlcGxpY2ESCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIRCglub2RlX25hbWUYAyABKAkSDgoGc3RhdHVzGAQgASgJEhIKCmxhc3RfZXJyb3IYBSABKAkSEQoJY29ubmVjdGVkGAYgASgIEhQKDGJlaGluZF9ieXRlcxgHIAEoAxISCgpzYWZlX3VudGlsGAggASgDEhMKC3ZvbHVtZV9uYW1lGAkgASgJEhIKCmNyZWF0ZWRfYXQYCiABKAMSDwoHc3RvcHBlZBgLIAEoCBIUCgxzd2l0Y2hfZXJyb3IYDCABKAki1AEKGE1hbmFnZWREYXRhYmFzZU9wZXJhdGlvbhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIRCgliYWNrdXBfaWQYBCABKAkSDAoEZmlsZRgFIAEoCRINCgVlcnJvchgGIAEoCRIOCgZyZW1vdGUYByABKAgSEgoKc2l6ZV9ieXRlcxgIIAEoAxISCgpjcmVhdGVkX2F0GAkgASgDEhMKC2ZpbmlzaGVkX2F0GAogASgDEhEKCXNjaGVkdWxlZBgLIAEoCCItCh9SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXF1ZXN0EgoKAmlkGAEgASgJIjoKIFJldmVhbE1hbmFnZWREYXRhYmFzZVVyaVJlc3BvbnNlEhYKDmNvbm5lY3Rpb25fdXJpGAEgASgJIrUBChxDcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSKQoGZW5naW5lGAIgASgOMhkudjEuTWFuYWdlZERhdGFiYXNlRW5naW5lEgwKBG5hbWUYAyABKAkSFwoPYmFja3VwX3NjaGVkdWxlGAQgASgJEhYKDmVudmlyb25tZW50X2lkGAUgASgJEhcKD21lbW9yeV9saW1pdF9tYhgGIAEoAyJGCh1DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSJGCh9TZXRNYW5hZ2VkRGF0YWJhc2VNZW1vcnlSZXF1ZXN0EgoKAmlkGAEgASgJEhcKD21lbW9yeV9saW1pdF9tYhgCIAEoAyJJCiBTZXRNYW5hZ2VkRGF0YWJhc2VNZW1vcnlSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSIqChxEZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0EgoKAmlkGAEgASgJIkYKHURlbGV0ZU1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEiUKCGRhdGFiYXNlGAEgASgLMhMudjEuTWFuYWdlZERhdGFiYXNlIioKHEJhY2t1cE1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkiRgodQmFja3VwTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiTgogU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1JlcXVlc3QSCgoCaWQYASABKAkSEAoIc2NoZWR1bGUYAiABKAkSDAoEa2VlcBgDIAEoBSJKCiFTZXRNYW5hZ2VkRGF0YWJhc2VCYWNrdXBzUmVzcG9uc2USJQoIZGF0YWJhc2UYASABKAsyEy52MS5NYW5hZ2VkRGF0YWJhc2UiQwoiRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgliYWNrdXBfaWQYAiABKAkiJQojRGVsZXRlTWFuYWdlZERhdGFiYXNlQmFja3VwUmVzcG9uc2UiPgodUmVzdG9yZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QSCgoCaWQYASABKAkSEQoJYmFja3VwX2lkGAIgASgJIkcKHlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRIlCghkYXRhYmFzZRgBIAEoCzITLnYxLk1hbmFnZWREYXRhYmFzZSI/CiBBZGRNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJIlAKIUFkZE1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZRIrCgdyZXBsaWNhGAEgASgLMhoudjEuTWFuYWdlZERhdGFiYXNlUmVwbGljYSJFCiNSZW1vdmVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZXBsaWNhX2lkGAIgASgJIiYKJFJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZSJLCiRQcm9tb3RlTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlcXVlc3QSCgoCaWQYASABKAkSFwoPcHJpbWFyeV9pc19sb3N0GAIgASgIIlQKJVByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2USKwoHcmVwbGljYRgBIAEoCzIaLnYxLk1hbmFnZWREYXRhYmFzZVJlcGxpY2Eq9gEKFU1hbmFnZWREYXRhYmFzZUVuZ2luZRInCiNNQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9VTlNQRUNJRklFRBAAEiQKIE1BTkFHRURfREFUQUJBU0VfRU5HSU5FX1BPU1RHUkVTEAESIQodTUFOQUdFRF9EQVRBQkFTRV9FTkdJTkVfTVlTUUwQAhIhCh1NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9SRURJUxADEiMKH01BTkFHRURfREFUQUJBU0VfRU5HSU5FX01PTkdPREIQBBIjCh9NQU5BR0VEX0RBVEFCQVNFX0VOR0lORV9NQVJJQURCEAUytwoKD0RhdGFiYXNlU2VydmljZRJZChRMaXN0TWFuYWdlZERhdGFiYXNlcxIfLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVxdWVzdBogLnYxLkxpc3RNYW5hZ2VkRGF0YWJhc2VzUmVzcG9uc2USUwoSR2V0TWFuYWdlZERhdGFiYXNlEh0udjEuR2V0TWFuYWdlZERhdGFiYXNlUmVxdWVzdBoeLnYxLkdldE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlElwKFUNyZWF0ZU1hbmFnZWREYXRhYmFzZRIgLnYxLkNyZWF0ZU1hbmFnZWREYXRhYmFzZVJlcXVlc3QaIS52MS5DcmVhdGVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJcChVEZWxldGVNYW5hZ2VkRGF0YWJhc2USIC52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VSZXF1ZXN0GiEudjEuRGVsZXRlTWFuYWdlZERhdGFiYXNlUmVzcG9uc2USXAoVQmFja3VwTWFuYWdlZERhdGFiYXNlEiAudjEuQmFja3VwTWFuYWdlZERhdGFiYXNlUmVxdWVzdBohLnYxLkJhY2t1cE1hbmFnZWREYXRhYmFzZVJlc3BvbnNlEl8KFlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2USIS52MS5SZXN0b3JlTWFuYWdlZERhdGFiYXNlUmVxdWVzdBoiLnYxLlJlc3RvcmVNYW5hZ2VkRGF0YWJhc2VSZXNwb25zZRJlChhTZXRNYW5hZ2VkRGF0YWJhc2VNZW1vcnkSIy52MS5TZXRNYW5hZ2VkRGF0YWJhc2VNZW1vcnlSZXF1ZXN0GiQudjEuU2V0TWFuYWdlZERhdGFiYXNlTWVtb3J5UmVzcG9uc2USaAoZU2V0TWFuYWdlZERhdGFiYXNlQmFja3VwcxIkLnYxLlNldE1hbmFnZWREYXRhYmFzZUJhY2t1cHNSZXF1ZXN0GiUudjEuU2V0TWFuYWdlZERhdGFiYXNlQmFja3Vwc1Jlc3BvbnNlEm4KG0RlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cBImLnYxLkRlbGV0ZU1hbmFnZWREYXRhYmFzZUJhY2t1cFJlcXVlc3QaJy52MS5EZWxldGVNYW5hZ2VkRGF0YWJhc2VCYWNrdXBSZXNwb25zZRJlChhSZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmkSIy52MS5SZXZlYWxNYW5hZ2VkRGF0YWJhc2VVcmlSZXF1ZXN0GiQudjEuUmV2ZWFsTWFuYWdlZERhdGFiYXNlVXJpUmVzcG9uc2USaAoZQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYRIkLnYxLkFkZE1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXF1ZXN0GiUudjEuQWRkTWFuYWdlZERhdGFiYXNlUmVwbGljYVJlc3BvbnNlEnEKHFJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2ESJy52MS5SZW1vdmVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBooLnYxLlJlbW92ZU1hbmFnZWREYXRhYmFzZVJlcGxpY2FSZXNwb25zZRJ0Ch1Qcm9tb3RlTWFuYWdlZERhdGFiYXNlUmVwbGljYRIoLnYxLlByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVxdWVzdBopLnYxLlByb21vdGVNYW5hZ2VkRGF0YWJhc2VSZXBsaWNhUmVzcG9uc2VCfAoGY29tLnYxQg1EYXRhYmFzZVByb3RvUAFaO2dpdGh1Yi5jb20vRDJMRTIvbm9yaXgvY29udHJvbC1wbGFuZS9pbnRlcm5hbC9nZW4vdjE7cGFhc3YxogIDVlhYqgICVjHKAgJWMeICDlYxXEdQQk1ldGFkYXRh6gICVjFiBnByb3RvMw");
 
 /**
  * @generated from message v1.ManagedDatabase
@@ -108,6 +108,13 @@ export type ManagedDatabase = Message<"v1.ManagedDatabase"> & {
    * @generated from field: string environment_name = 17;
    */
   environmentName: string;
+
+  /**
+   * The most memory that it can use. 0: without a limit.
+   *
+   * @generated from field: int64 memory_limit_mb = 18;
+   */
+  memoryLimitMb: bigint;
 };
 
 /**
@@ -476,6 +483,13 @@ export type CreateManagedDatabaseRequest = Message<"v1.CreateManagedDatabaseRequ
    * @generated from field: string environment_id = 5;
    */
   environmentId: string;
+
+  /**
+   * The most memory that it can use. 0: without a limit.
+   *
+   * @generated from field: int64 memory_limit_mb = 6;
+   */
+  memoryLimitMb: bigint;
 };
 
 /**
@@ -503,6 +517,49 @@ export const CreateManagedDatabaseResponseSchema: GenMessage<CreateManagedDataba
   messageDesc(file_v1_database, 11);
 
 /**
+ * It changes while the database runs, without stopping it (#832).
+ *
+ * @generated from message v1.SetManagedDatabaseMemoryRequest
+ */
+export type SetManagedDatabaseMemoryRequest = Message<"v1.SetManagedDatabaseMemoryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 0: without a limit.
+   *
+   * @generated from field: int64 memory_limit_mb = 2;
+   */
+  memoryLimitMb: bigint;
+};
+
+/**
+ * Describes the message v1.SetManagedDatabaseMemoryRequest.
+ * Use `create(SetManagedDatabaseMemoryRequestSchema)` to create a new message.
+ */
+export const SetManagedDatabaseMemoryRequestSchema: GenMessage<SetManagedDatabaseMemoryRequest> = /*@__PURE__*/
+  messageDesc(file_v1_database, 12);
+
+/**
+ * @generated from message v1.SetManagedDatabaseMemoryResponse
+ */
+export type SetManagedDatabaseMemoryResponse = Message<"v1.SetManagedDatabaseMemoryResponse"> & {
+  /**
+   * @generated from field: v1.ManagedDatabase database = 1;
+   */
+  database?: ManagedDatabase | undefined;
+};
+
+/**
+ * Describes the message v1.SetManagedDatabaseMemoryResponse.
+ * Use `create(SetManagedDatabaseMemoryResponseSchema)` to create a new message.
+ */
+export const SetManagedDatabaseMemoryResponseSchema: GenMessage<SetManagedDatabaseMemoryResponse> = /*@__PURE__*/
+  messageDesc(file_v1_database, 13);
+
+/**
  * @generated from message v1.DeleteManagedDatabaseRequest
  */
 export type DeleteManagedDatabaseRequest = Message<"v1.DeleteManagedDatabaseRequest"> & {
@@ -517,7 +574,7 @@ export type DeleteManagedDatabaseRequest = Message<"v1.DeleteManagedDatabaseRequ
  * Use `create(DeleteManagedDatabaseRequestSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseRequestSchema: GenMessage<DeleteManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 12);
+  messageDesc(file_v1_database, 14);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseResponse
@@ -534,7 +591,7 @@ export type DeleteManagedDatabaseResponse = Message<"v1.DeleteManagedDatabaseRes
  * Use `create(DeleteManagedDatabaseResponseSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseResponseSchema: GenMessage<DeleteManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 13);
+  messageDesc(file_v1_database, 15);
 
 /**
  * @generated from message v1.BackupManagedDatabaseRequest
@@ -551,7 +608,7 @@ export type BackupManagedDatabaseRequest = Message<"v1.BackupManagedDatabaseRequ
  * Use `create(BackupManagedDatabaseRequestSchema)` to create a new message.
  */
 export const BackupManagedDatabaseRequestSchema: GenMessage<BackupManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 14);
+  messageDesc(file_v1_database, 16);
 
 /**
  * @generated from message v1.BackupManagedDatabaseResponse
@@ -568,7 +625,7 @@ export type BackupManagedDatabaseResponse = Message<"v1.BackupManagedDatabaseRes
  * Use `create(BackupManagedDatabaseResponseSchema)` to create a new message.
  */
 export const BackupManagedDatabaseResponseSchema: GenMessage<BackupManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 15);
+  messageDesc(file_v1_database, 17);
 
 /**
  * @generated from message v1.SetManagedDatabaseBackupsRequest
@@ -599,7 +656,7 @@ export type SetManagedDatabaseBackupsRequest = Message<"v1.SetManagedDatabaseBac
  * Use `create(SetManagedDatabaseBackupsRequestSchema)` to create a new message.
  */
 export const SetManagedDatabaseBackupsRequestSchema: GenMessage<SetManagedDatabaseBackupsRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 16);
+  messageDesc(file_v1_database, 18);
 
 /**
  * @generated from message v1.SetManagedDatabaseBackupsResponse
@@ -616,7 +673,7 @@ export type SetManagedDatabaseBackupsResponse = Message<"v1.SetManagedDatabaseBa
  * Use `create(SetManagedDatabaseBackupsResponseSchema)` to create a new message.
  */
 export const SetManagedDatabaseBackupsResponseSchema: GenMessage<SetManagedDatabaseBackupsResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 17);
+  messageDesc(file_v1_database, 19);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseBackupRequest
@@ -638,7 +695,7 @@ export type DeleteManagedDatabaseBackupRequest = Message<"v1.DeleteManagedDataba
  * Use `create(DeleteManagedDatabaseBackupRequestSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseBackupRequestSchema: GenMessage<DeleteManagedDatabaseBackupRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 18);
+  messageDesc(file_v1_database, 20);
 
 /**
  * @generated from message v1.DeleteManagedDatabaseBackupResponse
@@ -651,7 +708,7 @@ export type DeleteManagedDatabaseBackupResponse = Message<"v1.DeleteManagedDatab
  * Use `create(DeleteManagedDatabaseBackupResponseSchema)` to create a new message.
  */
 export const DeleteManagedDatabaseBackupResponseSchema: GenMessage<DeleteManagedDatabaseBackupResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 19);
+  messageDesc(file_v1_database, 21);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseRequest
@@ -675,7 +732,7 @@ export type RestoreManagedDatabaseRequest = Message<"v1.RestoreManagedDatabaseRe
  * Use `create(RestoreManagedDatabaseRequestSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseRequestSchema: GenMessage<RestoreManagedDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 20);
+  messageDesc(file_v1_database, 22);
 
 /**
  * @generated from message v1.RestoreManagedDatabaseResponse
@@ -692,7 +749,7 @@ export type RestoreManagedDatabaseResponse = Message<"v1.RestoreManagedDatabaseR
  * Use `create(RestoreManagedDatabaseResponseSchema)` to create a new message.
  */
 export const RestoreManagedDatabaseResponseSchema: GenMessage<RestoreManagedDatabaseResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 21);
+  messageDesc(file_v1_database, 23);
 
 /**
  * @generated from message v1.AddManagedDatabaseReplicaRequest
@@ -716,7 +773,7 @@ export type AddManagedDatabaseReplicaRequest = Message<"v1.AddManagedDatabaseRep
  * Use `create(AddManagedDatabaseReplicaRequestSchema)` to create a new message.
  */
 export const AddManagedDatabaseReplicaRequestSchema: GenMessage<AddManagedDatabaseReplicaRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 22);
+  messageDesc(file_v1_database, 24);
 
 /**
  * @generated from message v1.AddManagedDatabaseReplicaResponse
@@ -733,7 +790,7 @@ export type AddManagedDatabaseReplicaResponse = Message<"v1.AddManagedDatabaseRe
  * Use `create(AddManagedDatabaseReplicaResponseSchema)` to create a new message.
  */
 export const AddManagedDatabaseReplicaResponseSchema: GenMessage<AddManagedDatabaseReplicaResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 23);
+  messageDesc(file_v1_database, 25);
 
 /**
  * @generated from message v1.RemoveManagedDatabaseReplicaRequest
@@ -755,7 +812,7 @@ export type RemoveManagedDatabaseReplicaRequest = Message<"v1.RemoveManagedDatab
  * Use `create(RemoveManagedDatabaseReplicaRequestSchema)` to create a new message.
  */
 export const RemoveManagedDatabaseReplicaRequestSchema: GenMessage<RemoveManagedDatabaseReplicaRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 24);
+  messageDesc(file_v1_database, 26);
 
 /**
  * @generated from message v1.RemoveManagedDatabaseReplicaResponse
@@ -768,7 +825,7 @@ export type RemoveManagedDatabaseReplicaResponse = Message<"v1.RemoveManagedData
  * Use `create(RemoveManagedDatabaseReplicaResponseSchema)` to create a new message.
  */
 export const RemoveManagedDatabaseReplicaResponseSchema: GenMessage<RemoveManagedDatabaseReplicaResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 25);
+  messageDesc(file_v1_database, 27);
 
 /**
  * @generated from message v1.PromoteManagedDatabaseReplicaRequest
@@ -793,7 +850,7 @@ export type PromoteManagedDatabaseReplicaRequest = Message<"v1.PromoteManagedDat
  * Use `create(PromoteManagedDatabaseReplicaRequestSchema)` to create a new message.
  */
 export const PromoteManagedDatabaseReplicaRequestSchema: GenMessage<PromoteManagedDatabaseReplicaRequest> = /*@__PURE__*/
-  messageDesc(file_v1_database, 26);
+  messageDesc(file_v1_database, 28);
 
 /**
  * @generated from message v1.PromoteManagedDatabaseReplicaResponse
@@ -810,7 +867,7 @@ export type PromoteManagedDatabaseReplicaResponse = Message<"v1.PromoteManagedDa
  * Use `create(PromoteManagedDatabaseReplicaResponseSchema)` to create a new message.
  */
 export const PromoteManagedDatabaseReplicaResponseSchema: GenMessage<PromoteManagedDatabaseReplicaResponse> = /*@__PURE__*/
-  messageDesc(file_v1_database, 27);
+  messageDesc(file_v1_database, 29);
 
 /**
  * @generated from enum v1.ManagedDatabaseEngine
@@ -904,6 +961,14 @@ export const DatabaseService: GenService<{
     methodKind: "unary";
     input: typeof RestoreManagedDatabaseRequestSchema;
     output: typeof RestoreManagedDatabaseResponseSchema;
+  },
+  /**
+   * @generated from rpc v1.DatabaseService.SetManagedDatabaseMemory
+   */
+  setManagedDatabaseMemory: {
+    methodKind: "unary";
+    input: typeof SetManagedDatabaseMemoryRequestSchema;
+    output: typeof SetManagedDatabaseMemoryResponseSchema;
   },
   /**
    * @generated from rpc v1.DatabaseService.SetManagedDatabaseBackups

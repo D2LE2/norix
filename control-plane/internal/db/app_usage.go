@@ -66,7 +66,7 @@ type Usage struct {
 	MemoryPeak *UsagePeak   `json:"memory_peak"`
 	// Old is a node whose agent does not measure yet.
 	Old  *UsageNode `json:"old_node"`
-	Room *UsageRoom `json:"room"` // only for an app
+	Room *UsageRoom `json:"room"`
 }
 
 // ErrUsageNotFound is for an app or a database that is not of the organization.
@@ -131,24 +131,24 @@ func RetainUsageSamples(ctx context.Context, pool *pgxpool.Pool, keep time.Durat
 // GetAppUsage returns the last hour of an app. With several replicas, each minute is of the one that uses most.
 func GetAppUsage(ctx context.Context, pool *pgxpool.Pool, tenantID, workloadID string) (Usage, error) {
 	return getUsage(ctx, pool, tenantID, workloadID, "workload_id", `
-		SELECT n.id::text, n.name, n.app_usage,
-		       n.memory_total_mb
-		       - COALESCE((SELECT SUM(w.memory_limit_mb) FROM workload_replicas o JOIN workloads w ON w.id = o.workload_id
-		                   WHERE o.assigned_node_id = n.id
-		                     AND (o.desired_action <> 'none' OR o.status IN ('running', 'deploying', 'unready', 'stopping'))), 0)
-		       - COALESCE((SELECT SUM(s.memory_mb) FROM sandboxes s WHERE s.node_id = n.id AND s.state IN ('creating', 'running')), 0)
+		SELECT n.id::text, n.name, n.app_usage, `+freeMemorySQL+`
 		FROM nodes n WHERE n.id IN (SELECT r.assigned_node_id FROM workload_replicas r WHERE r.workload_id = $1::uuid)
 		ORDER BY 4, n.name`, `SELECT EXISTS (SELECT 1 FROM workloads WHERE id = $1::uuid)`)
 }
 
+// freeMemorySQL is what nobody reserved in the node n.
+const freeMemorySQL = `n.memory_total_mb - ` + databaseMemorySQL + `
+		       - COALESCE((SELECT SUM(w.memory_limit_mb) FROM workload_replicas o JOIN workloads w ON w.id = o.workload_id
+		                   WHERE o.assigned_node_id = n.id
+		                     AND (o.desired_action <> 'none' OR o.status IN ('running', 'deploying', 'unready', 'stopping'))), 0)
+		       - COALESCE((SELECT SUM(s.memory_mb) FROM sandboxes s WHERE s.node_id = n.id AND s.state IN ('creating', 'running')), 0)`
+
 // GetDatabaseUsage returns the last hour of a managed database.
 func GetDatabaseUsage(ctx context.Context, pool *pgxpool.Pool, tenantID, databaseID string) (Usage, error) {
-	usage, err := getUsage(ctx, pool, tenantID, databaseID, "database_id", `
-		SELECT n.id::text, n.name, n.app_usage, 0
+	return getUsage(ctx, pool, tenantID, databaseID, "database_id", `
+		SELECT n.id::text, n.name, n.app_usage, `+freeMemorySQL+`
 		FROM nodes n WHERE n.id = (SELECT d.node_id FROM managed_databases d WHERE d.id = $1::uuid)`,
 		`SELECT EXISTS (SELECT 1 FROM managed_databases WHERE id = $1::uuid)`)
-	usage.Room = nil // it has no limit that reserves memory
-	return usage, err
 }
 
 // getUsage reads under the policies of the organization. column, nodes and exists are never of the request.

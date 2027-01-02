@@ -164,6 +164,7 @@ export const en = {
   'audit.did.database.backup_deleted': 'Deleted a backup of {name}',
   'audit.did.database.backup_plan': 'Changed when {name} is backed up',
   'audit.did.database.uri_revealed': 'Read the password of {name}',
+  'audit.did.database.memory_set': 'Changed the memory limit of {name}',
   'audit.did.database.replica_added': 'Added a replica of {name}',
   'audit.did.database.replica_removed': 'Removed the replica of {name}',
   'audit.did.database.replica_promoting': 'Asked to move {name} to its replica',

@@ -18,6 +18,7 @@ type Database struct {
 	BackupSchedule string `json:"backupSchedule"`
 	BackupKeep     int32  `json:"backupKeep"`
 	LastError      string `json:"lastError"`
+	MemoryLimitMB  int64  `json:"memoryLimitMb,string"` // 0: without a limit
 }
 
 func (c *Client) databaseCall(ctx context.Context, method string, body map[string]any) (Database, error) {
@@ -31,12 +32,17 @@ func (c *Client) databaseCall(ctx context.Context, method string, body map[strin
 func (c *Client) CreateDatabase(ctx context.Context, d Database) (Database, error) {
 	return c.databaseCall(ctx, "CreateManagedDatabase", map[string]any{
 		"projectId": d.ProjectID, "environmentId": d.EnvironmentID, "engine": d.Engine,
-		"name": d.Name, "backupSchedule": d.BackupSchedule,
+		"name": d.Name, "backupSchedule": d.BackupSchedule, "memoryLimitMb": d.MemoryLimitMB,
 	})
 }
 
 func (c *Client) SetDatabaseBackups(ctx context.Context, id, schedule string, keep int32) (Database, error) {
 	return c.databaseCall(ctx, "SetManagedDatabaseBackups", map[string]any{"id": id, "schedule": schedule, "keep": keep})
+}
+
+// SetDatabaseMemory does not stop the database. 0: without a limit.
+func (c *Client) SetDatabaseMemory(ctx context.Context, id string, mb int64) (Database, error) {
+	return c.databaseCall(ctx, "SetManagedDatabaseMemory", map[string]any{"id": id, "memoryLimitMb": mb})
 }
 
 func (c *Client) FindDatabase(ctx context.Context, projectID, id string) (Database, bool, error) {

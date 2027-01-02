@@ -156,10 +156,16 @@ query() {
 save() { [[ $1 == redis ]] && echo "SET note $2" || echo "INSERT INTO notes VALUES ('$2')"; }
 read_all() { [[ $1 == redis ]] && echo "GET note" || echo "SELECT text FROM notes"; }
 
-uses() { curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/databases/$1/usage" | jq ".now | .memory > 1000000 and .memory_limit == 0"; }
+uses() { curl -fsS -H "Authorization: Bearer $TOKEN" "$NORIX_CP_URL/api/databases/$1/usage" | jq ".now | .memory > 1000000 and .memory_limit == $2"; }
+set_memory() { rpc DatabaseService/SetManagedDatabaseMemory "{\"id\":\"$1\",\"memoryLimitMb\":\"$2\"}" >/dev/null; }
+# What Linux allows to the container, which is not what Docker has in its settings.
+allowed() { docker exec "$(container "$1")" sh -c 'cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes'; }
+free_again() { [[ "$(allowed "$1")" -ge $(($(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo) << 20)) ]] && echo yes; }
+process() { docker inspect -f '{{.State.Pid}} {{.State.StartedAt}}' "$(container "$1")"; }
+MB512=$((512 << 20))
 for engine in $ENGINES; do
   DB[$engine]="$(rpc DatabaseService/CreateManagedDatabase \
-    "{\"projectId\":\"$PROJECT\",\"name\":\"smoke-$engine\",\"engine\":\"MANAGED_DATABASE_ENGINE_${engine^^}\"}" | jq -r .database.id)"
+    "{\"projectId\":\"$PROJECT\",\"name\":\"smoke-$engine\",\"memoryLimitMb\":\"512\",\"engine\":\"MANAGED_DATABASE_ENGINE_${engine^^}\"}" | jq -r .database.id)"
 done
 for engine in $ENGINES; do
   id="${DB[$engine]}"
@@ -169,8 +175,16 @@ for engine in $ENGINES; do
     redis) until_is PONG query redis PING ;;
     *) until_is 1 query "$engine" "SELECT 1"; query "$engine" "CREATE TABLE notes (text VARCHAR(50))" ;;
   esac
-  # What it uses arrives in a minute, without a limit (#820).
-  until_is true uses "$id"
+  # It starts with 512 MB. The limit goes and comes back while it runs, and the panel shows it (#820, #832).
+  until_is "$MB512" allowed "$id"
+  first="$(process "$id")"
+  set_memory "$id" 0
+  until_is yes free_again "$id"
+  until_is true uses "$id" 0
+  set_memory "$id" 512
+  until_is "$MB512" allowed "$id"
+  until_is true uses "$id" "$MB512"
+  [[ "$(process "$id")" == "$first" ]] || fail "$engine: a change of memory started it again"
   query "$engine" "$(save "$engine" before)" >/dev/null
   rpc DatabaseService/BackupManagedDatabase "{\"id\":\"$id\"}" >/dev/null
   until_is "done " last_operation "$id"
@@ -184,6 +198,7 @@ for engine in $ENGINES; do
   # Also after a restart, when Redis reads its files again.
   docker restart "$(container "$id")" >/dev/null
   until_is before query "$engine" "$(read_all "$engine")"
+  [[ "$(allowed "$id")" == "$MB512" ]] || fail "$engine: the limit did not stay after a restart"
   # A damaged file does not change the data. Redis finds the extra bytes only when it starts, so
   # there it also proves that the previous data comes back.
   file="$(ls "$WORK/agent/db-backups/$id/"*.dump)"
@@ -195,6 +210,22 @@ for engine in $ENGINES; do
   log "$engine: backup and restore OK; a damaged file is refused: $(last_operation "$id" | cut -c1-160)"
   query "$engine" "$([[ $engine == redis ]] && echo "SET note before" || echo "DELETE FROM notes WHERE text='later'")" >/dev/null
 done
+
+# A full Redis refuses new data, and it goes on with what it has (#832).
+if [[ -n "${DB[redis]:-}" ]]; then
+  id="${DB[redis]}"
+  set_memory "$id" 64
+  until_is $((64 << 20)) allowed "$id"
+  until_is $(((64 << 20) / 10 * 8)) sh -c "docker exec $(container "$id") redis-cli config get maxmemory | tail -1"
+  first="$(process "$id")"
+  # shellcheck disable=SC2016
+  full="$(docker exec "$(container "$id")" sh -c 'awk "BEGIN { v = sprintf(\"%1000s\", \"\"); gsub(\" \", \"a\", v); for (i = 0; i < 100000; i++) print \"SET fill\" i \" \" v }" | redis-cli | grep -m1 OOM' || true)"
+  [[ "$full" == *OOM* ]] || fail "redis: it took more than its memory: $full"
+  [[ "$(query redis "GET note")" == before && "$(process "$id")" == "$first" ]] || fail "redis: it did not survive a full memory"
+  docker exec "$(container "$id")" sh -c "redis-cli --scan --pattern 'fill*' | xargs redis-cli unlink" >/dev/null
+  set_memory "$id" 512
+  log "redis: full, it refuses new data and goes on"
+fi
 
 # A backup while an app writes (#739): what one transaction wrote in two tables is there in both, or in none.
 if [[ -n "${DB[mariadb]:-}" ]]; then

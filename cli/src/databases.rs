@@ -22,6 +22,13 @@ pub enum DatabasesCmd {
         /// Its name or its id
         database: String,
     },
+    /// The most memory that it can use. It changes without stopping the database
+    Memory {
+        database: String,
+        /// In MB, 64 or more. Or `none`: without a limit
+        #[arg(value_parser = memory)]
+        limit: i64,
+    },
     /// A live copy of a PostgreSQL database on another server
     #[command(subcommand)]
     Replica(ReplicaCmd),
@@ -103,6 +110,17 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: DatabasesCmd) -> R
                 for line in describe(&body, now()) {
                     println!("{}", for_screen(&line));
                 }
+                return Ok(());
+            }
+            body
+        }
+        DatabasesCmd::Memory { database, limit } => {
+            let body = call(
+                "SetManagedDatabaseMemory",
+                json!({ "id": find(&database)?["id"], "memoryLimitMb": limit }),
+            )?;
+            if output != OutputFormat::Json {
+                println!("Saved. Its node applies it in a few seconds.");
                 return Ok(());
             }
             body
@@ -191,6 +209,13 @@ pub fn run(client: &ApiClient, output: OutputFormat, command: DatabasesCmd) -> R
     print_value(output, &body)
 }
 
+fn memory(text: &str) -> Result<i64> {
+    if text == "none" {
+        return Ok(0);
+    }
+    text.parse().context("write a number of MB, or none")
+}
+
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or_default()
 }
@@ -219,6 +244,10 @@ fn describe(body: &Value, now: i64) -> Vec<String> {
     if !text(database, "lastError").is_empty() {
         lines.push(format!("  {}", text(database, "lastError")));
     }
+    lines.push(match number(&database["memoryLimitMb"]) {
+        0 => "  memory: no limit".into(),
+        mb => format!("  memory: {mb} MB at most"),
+    });
     for replica in body["replicas"].as_array().into_iter().flatten() {
         let node = text(replica, "nodeName");
         let safe = number(&replica["safeUntil"]);
@@ -254,7 +283,7 @@ mod tests {
             "replicas": [{"nodeName": "b", "status": "ready", "connected": true, "behindBytes": "2048", "safeUntil": "90"}],
         });
         assert_eq!(
-            describe(&body, 100)[1],
+            describe(&body, 100)[2],
             "  replica on b: connected, 2 KB behind. It has all that was written until 10 seconds ago"
         );
     }

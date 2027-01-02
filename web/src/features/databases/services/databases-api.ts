@@ -14,6 +14,7 @@ import {
   RestoreManagedDatabaseRequestSchema,
   RevealManagedDatabaseUriRequestSchema,
   SetManagedDatabaseBackupsRequestSchema,
+  SetManagedDatabaseMemoryRequestSchema,
   type ManagedDatabase,
   type ManagedDatabaseApp,
   type ManagedDatabaseOperation,
@@ -73,6 +74,11 @@ export async function setManagedDatabaseBackups(id: string, schedule: string, ke
   )
 }
 
+/** 0: without a limit. The database goes on running. */
+export async function setManagedDatabaseMemory(id: string, memoryLimitMb: number) {
+  await databaseClient.setManagedDatabaseMemory(create(SetManagedDatabaseMemoryRequestSchema, { id, memoryLimitMb: BigInt(memoryLimitMb) }))
+}
+
 export async function deleteManagedDatabaseBackup(id: string, backupId: string) {
   await databaseClient.deleteManagedDatabaseBackup(
     create(DeleteManagedDatabaseBackupRequestSchema, { id, backupId }),
@@ -93,6 +99,8 @@ export async function createManagedDatabase(input: {
   engine: ManagedDatabaseEngine
   /** Five fields of crontab in UTC. Empty: no automatic backups. */
   backupSchedule: string
+  /** 0: without a limit. */
+  memoryLimitMb: number
 }): Promise<ManagedDatabase> {
   const response = await databaseClient.createManagedDatabase(
     create(CreateManagedDatabaseRequestSchema, {
@@ -101,6 +109,7 @@ export async function createManagedDatabase(input: {
       name: input.name,
       engine: input.engine,
       backupSchedule: input.backupSchedule,
+      memoryLimitMb: BigInt(input.memoryLimitMb),
     }),
   )
   if (!response.database) throw new Error('empty answer')

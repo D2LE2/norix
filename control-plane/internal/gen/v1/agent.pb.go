@@ -2434,7 +2434,9 @@ type DesiredManagedDatabase struct {
 	// Docker network of its environment (#616). Empty: the one of the project.
 	NetworkName string `protobuf:"bytes,19,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
 	// Only for a database that has a live replica on another node, or is one (#738).
-	Replication   *DesiredReplication `protobuf:"bytes,20,opt,name=replication,proto3" json:"replication,omitempty"`
+	Replication *DesiredReplication `protobuf:"bytes,20,opt,name=replication,proto3" json:"replication,omitempty"`
+	// 0: without a limit. It changes without a restart (#832).
+	MemoryLimitMb int64 `protobuf:"varint,21,opt,name=memory_limit_mb,json=memoryLimitMb,proto3" json:"memory_limit_mb,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2607,6 +2609,13 @@ func (x *DesiredManagedDatabase) GetReplication() *DesiredReplication {
 		return x.Replication
 	}
 	return nil
+}
+
+func (x *DesiredManagedDatabase) GetMemoryLimitMb() int64 {
+	if x != nil {
+		return x.MemoryLimitMb
+	}
+	return 0
 }
 
 // The roles of the two nodes of a database with a replica (#738).
@@ -9245,7 +9254,7 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\vcpu_percent\x18\x03 \x01(\x01R\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x04 \x01(\x03R\vmemoryBytes\x12,\n" +
-	"\x12memory_limit_bytes\x18\x05 \x01(\x03R\x10memoryLimitBytes\"\x85\x06\n" +
+	"\x12memory_limit_bytes\x18\x05 \x01(\x03R\x10memoryLimitBytes\"\xad\x06\n" +
 	"\x16DesiredManagedDatabase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -9270,7 +9279,8 @@ const file_v1_agent_proto_rawDesc = "" +
 	"\x0etransfer_error\x18\x11 \x01(\tR\rtransferError\x12.\n" +
 	"\x13delete_backup_files\x18\x12 \x03(\tR\x11deleteBackupFiles\x12!\n" +
 	"\fnetwork_name\x18\x13 \x01(\tR\vnetworkName\x128\n" +
-	"\vreplication\x18\x14 \x01(\v2\x16.v1.DesiredReplicationR\vreplication\x1a:\n" +
+	"\vreplication\x18\x14 \x01(\v2\x16.v1.DesiredReplicationR\vreplication\x12&\n" +
+	"\x0fmemory_limit_mb\x18\x15 \x01(\x03R\rmemoryLimitMb\x1a:\n" +
 	"\fEnvVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x02\n" +

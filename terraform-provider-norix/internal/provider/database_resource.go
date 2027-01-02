@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -34,6 +35,7 @@ type databaseModel struct {
 	Engine         types.String `tfsdk:"engine"`
 	BackupSchedule types.String `tfsdk:"backup_schedule"`
 	BackupKeep     types.Int32  `tfsdk:"backup_keep"`
+	MemoryLimitMB  types.Int64  `tfsdk:"memory_limit_mb"`
 	ConnectionURI  types.String `tfsdk:"connection_uri"`
 	NodeID         types.String `tfsdk:"node_id"`
 	Status         types.String `tfsdk:"status"`
@@ -70,6 +72,10 @@ func (r *databaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Optional: true, Computed: true, Default: int32default.StaticInt32(7),
 				MarkdownDescription: "Automatic backups that stay, from 1 to 100.",
 			},
+			"memory_limit_mb": schema.Int64Attribute{
+				Optional: true, Computed: true, Default: int64default.StaticInt64(0),
+				MarkdownDescription: "The most memory that it can use, 64 or more. It changes without stopping the database. **0: no limit.**",
+			},
 			"connection_uri": schema.StringAttribute{
 				Computed: true, Sensitive: true, PlanModifiers: keep,
 				MarkdownDescription: "With the password, for an app of the same environment on the same node. **The state has it in clear text.**",
@@ -102,6 +108,7 @@ func (m *databaseModel) fromAPI(d client.Database) {
 	m.Engine = types.StringValue(strings.ToLower(strings.TrimPrefix(d.Engine, enginePrefix)))
 	m.BackupSchedule = types.StringValue(d.BackupSchedule)
 	m.BackupKeep = types.Int32Value(d.BackupKeep)
+	m.MemoryLimitMB = types.Int64Value(d.MemoryLimitMB)
 	m.NodeID = types.StringValue(d.NodeID)
 	m.Status = types.StringValue(d.Status)
 }
@@ -116,6 +123,7 @@ func (r *databaseResource) Create(ctx context.Context, req resource.CreateReques
 	created, err := r.client.CreateDatabase(ctx, client.Database{
 		ProjectID: plan.ProjectID.ValueString(), EnvironmentID: plan.EnvironmentID.ValueString(), Name: plan.Name.ValueString(),
 		Engine: enginePrefix + strings.ToUpper(plan.Engine.ValueString()), BackupSchedule: plan.BackupSchedule.ValueString(),
+		MemoryLimitMB: plan.MemoryLimitMB.ValueInt64(),
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Create database failed", err.Error())
@@ -175,12 +183,19 @@ func (r *databaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Only the backups can change without a new database.
+// Only the backups and the memory can change without a new database.
 func (r *databaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan databaseModel
+	var plan, state databaseModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if !plan.MemoryLimitMB.Equal(state.MemoryLimitMB) {
+		if _, err := r.client.SetDatabaseMemory(ctx, plan.ID.ValueString(), plan.MemoryLimitMB.ValueInt64()); err != nil {
+			resp.Diagnostics.AddError("Set the memory failed", err.Error())
+			return
+		}
 	}
 	d, err := r.client.SetDatabaseBackups(ctx, plan.ID.ValueString(), plan.BackupSchedule.ValueString(), plan.BackupKeep.ValueInt32())
 	if err != nil {

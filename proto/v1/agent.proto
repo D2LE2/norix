@@ -346,6 +346,8 @@ message DesiredManagedDatabase {
   string network_name = 19;
   // Only for a database that has a live replica on another node, or is one (#738).
   DesiredReplication replication = 20;
+  // 0: without a limit. It changes without a restart (#832).
+  int64 memory_limit_mb = 21;
 }
 
 // The roles of the two nodes of a database with a replica (#738).

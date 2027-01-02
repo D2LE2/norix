@@ -116,7 +116,7 @@ func loadDesiredSnapshot(ctx context.Context, pool *pgxpool.Pool, organizationID
 			VolumeName: item.VolumeName, VolumeMountPath: item.VolumeMountPath, Action: item.Action,
 			Operation: item.Operation, OperationId: item.OperationID, BackupFile: item.BackupFile,
 			TransferUrl: item.TransferURL, TransferError: item.TransferError,
-			DeleteBackupFiles: item.DeleteBackupFiles, NetworkName: item.NetworkName,
+			DeleteBackupFiles: item.DeleteBackupFiles, NetworkName: item.NetworkName, MemoryLimitMb: item.MemoryLimitMB,
 		})
 	}
 	if _, err := db.ClaimComposeStacksForNode(ctx, pool, organizationID, nodeID); err != nil {
@@ -223,8 +223,8 @@ func fingerprintDesired(snap desiredSnapshot) string {
 	}
 	mdb := make([]string, 0, len(snap.ManagedDatabases))
 	for _, d := range snap.ManagedDatabases {
-		mdb = append(mdb, fmt.Sprintf("%s:%s:%s:%s:%v:%s:%d", d.GetId(), d.GetAction(), d.GetImage(), d.GetOperationId(), d.GetDeleteBackupFiles(),
-			d.GetReplication().GetRole(), d.GetReplication().GetGeneration()))
+		mdb = append(mdb, fmt.Sprintf("%s:%s:%s:%s:%v:%s:%d:%d", d.GetId(), d.GetAction(), d.GetImage(), d.GetOperationId(), d.GetDeleteBackupFiles(),
+			d.GetReplication().GetRole(), d.GetReplication().GetGeneration(), d.GetMemoryLimitMb()))
 	}
 	sort.Strings(mdb)
 	for _, d := range mdb {

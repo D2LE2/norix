@@ -28,7 +28,7 @@ func TestReplicaTakesThePlaceOfThePrimary(t *testing.T) {
 			VALUES ($1::uuid, $2, '10.0.0.1', 'online', TRUE, 'ready', '10.88.0.' || (1 + floor(random() * 200))::int, NOW(), decode(md5(random()::text), 'hex')) RETURNING id::text`, org, name)
 	}
 	first := node(f.org, "first")
-	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "shop", "")
+	database, err := db.CreateManagedDatabase(f.ctx, f.app, f.org, project, "", "postgres", "shop", "", 0)
 	f.must(err)
 	for name, more := range map[string]db.Workload{
 		"api":   {Environment: map[string]string{"DATABASE_URL": "postgres://" + db.ManagedDBContainerName(database.ID) + "/shop"}},

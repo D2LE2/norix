@@ -176,7 +176,7 @@ function Apps({ page }: { page: Shown }) {
                   <span className="block text-sm font-normal text-fg-dim [overflow-wrap:anywhere]">{[app.project, app.environment].filter(Boolean).join(' / ')}</span>
                 </td>
                 <td data-label={t('ui.cpu')}>{percent(app.cpu, locale)}</td>
-                <td data-label={t('ui.memory')}>{app.memory_limit ? t('usage.of', { value: used, whole: bytes(app.memory_limit, locale) }) : used}</td>
+                <td data-label={t('ui.memory')}>{app.memory_limit ? t('usage.of', { value: used, whole: bytes(app.memory_limit, locale) }) : t('usage.free', { value: used })}</td>
                 <td data-label={t('ui.state')}><StatusBadge tone={low ? 'warn' : 'ok'} label={t(low ? 'metrics.appLow' : 'metrics.appFine')} /></td>
               </tr>
             )

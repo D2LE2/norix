@@ -56,7 +56,7 @@ func (service DatabaseService) AddManagedDatabaseReplica(ctx context.Context, re
 	if err != nil {
 		return nil, replicaError("load the database", err)
 	}
-	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, item.ProjectID, db.QuotaDelta{AdditionalDiskGB: 10}); err != nil {
+	if err := enforceProjectQuota(ctx, service.pool, identity.OrganizationID, item.ProjectID, db.QuotaDelta{AdditionalDiskGB: 10, AdditionalMemoryMB: item.MemoryLimitMB}); err != nil {
 		return nil, err
 	}
 	replica, err := db.AddManagedReplica(ctx, service.pool, identity.OrganizationID, item.ID, request.GetNodeId(), actor)
