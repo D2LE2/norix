@@ -56,6 +56,9 @@ message Sandbox {
   SandboxModelUse model = 33;
   // What its commands and its terminals write is saved (#489). People who use it have to know.
   bool record = 34;
+  // The session that it is in, or none. The others of the session find it as session_address, such as "db.session".
+  string session_id = 35;
+  string session_address = 36;
 }
 
 // The model of a sandbox, and if it can use it now.
@@ -235,6 +238,8 @@ message CreateSandboxRequest {
   // Save what its commands and its terminals write, without its secrets (#489). Not what a person types. It needs a
   // node. The rules can also say it for every new sandbox.
   bool record = 22;
+  // The id or the name of a session of this project (#488). Its time ends with the session, at the latest.
+  string session_id = 23;
 }
 
 message CreateSandboxResponse {
@@ -337,6 +342,71 @@ message ForkSandboxRequest {
   // One of its checkpoints: they start there, and not where the sandbox is now. `files_only` is what it has.
   string checkpoint_id = 6;
 }
+
+// Sandboxes that work together (#488): each one reaches all the ports of the others as "<name>.session", and nobody else
+// reaches them. They are in one node.
+message SandboxSession {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  int32 max_sandboxes = 4;
+  // Of all of them together. 0: only the quota of the team.
+  int32 max_cpu = 5;
+  int32 max_memory_mb = 6;
+  int64 created_at = 7;
+  int64 expires_at = 8;
+  repeated SandboxSessionMember sandboxes = 9;
+}
+
+message SandboxSessionMember {
+  string id = 1;
+  string name = 2;
+  // For the others: db.session.
+  string address = 3;
+  SandboxState state = 4;
+  string node_name = 5;
+}
+
+message CreateSandboxSessionRequest {
+  string project_id = 1;
+  string name = 2;
+  // 0: an hour. At most 7 days. All of its sandboxes end with it.
+  int32 ttl_seconds = 3;
+  // 0: 10. At most 20.
+  int32 max_sandboxes = 4;
+  int32 max_cpu = 5;
+  int32 max_memory_mb = 6;
+}
+
+message CreateSandboxSessionResponse {
+  SandboxSession session = 1;
+}
+
+message ListSandboxSessionsRequest {
+  // Empty: all of them.
+  string project_id = 1;
+}
+
+message ListSandboxSessionsResponse {
+  repeated SandboxSession sessions = 1;
+}
+
+// Also its sandboxes, from now on.
+message ExtendSandboxSessionRequest {
+  string id = 1;
+  int32 ttl_seconds = 2;
+}
+
+message ExtendSandboxSessionResponse {
+  SandboxSession session = 1;
+}
+
+// With all of its sandboxes and their files. The volumes stay.
+message DeleteSandboxSessionRequest {
+  string id = 1;
+}
+
+message DeleteSandboxSessionResponse {}
 
 // A point where a sandbox can go back to (#487). It ends with its sandbox.
 message SandboxCheckpoint {
@@ -1395,6 +1465,10 @@ service SandboxService {
   rpc GetSandboxMetrics(GetSandboxMetricsRequest) returns (GetSandboxMetricsResponse);
   rpc PauseSandbox(PauseSandboxRequest) returns (PauseSandboxResponse);
   rpc ForkSandbox(ForkSandboxRequest) returns (ForkSandboxResponse);
+  rpc CreateSandboxSession(CreateSandboxSessionRequest) returns (CreateSandboxSessionResponse);
+  rpc ListSandboxSessions(ListSandboxSessionsRequest) returns (ListSandboxSessionsResponse);
+  rpc ExtendSandboxSession(ExtendSandboxSessionRequest) returns (ExtendSandboxSessionResponse);
+  rpc DeleteSandboxSession(DeleteSandboxSessionRequest) returns (DeleteSandboxSessionResponse);
   rpc CreateSandboxCheckpoint(CreateSandboxCheckpointRequest) returns (CreateSandboxCheckpointResponse);
   rpc ListSandboxCheckpoints(ListSandboxCheckpointsRequest) returns (ListSandboxCheckpointsResponse);
   rpc RestoreSandboxCheckpoint(RestoreSandboxCheckpointRequest) returns (RestoreSandboxCheckpointResponse);

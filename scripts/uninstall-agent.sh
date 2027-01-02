@@ -78,6 +78,9 @@ if command -v nft >/dev/null 2>&1 && nft delete table inet norix_egress 2>/dev/n
   echo "removed the internet limits of the apps"
 fi
 
+# The way between the sandboxes of a session (#488). Without it, each one is alone again.
+iptables -D DOCKER-USER -i norix-sbx0 -o norix-sbx0 -m mark --mark 0x4e5831 -j ACCEPT 2>/dev/null || true
+
 rm -f "${INSTALL_DIR}/norix-agent"
 echo "removed ${INSTALL_DIR}/norix-agent"
 

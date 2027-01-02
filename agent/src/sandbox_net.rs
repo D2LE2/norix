@@ -16,6 +16,7 @@ use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, warn};
 
 use crate::egress::run;
+use crate::sandbox::Wanted;
 use crate::sandbox_broker::{self, Credential, PORT};
 use crate::sandbox_panel::{self, Answer};
 use crate::sandbox_watch::{Limits, Reach, Sample, Signal, Watch};
@@ -29,6 +30,8 @@ const SUBNETS: [&str; 4] = [
     "10.87.0.0/20",
     "172.29.0.0/20",
 ];
+/// What one sandbox sends to another of its session, for the rules of Docker.
+const TOGETHER: &str = "0x4e5831";
 /// Programs keep the address of a name for longer than its DNS says.
 const SHORTEST: u32 = 300;
 /// Each new address writes the rules of all the sandboxes again.
@@ -125,6 +128,9 @@ pub(crate) struct Member {
     waiting: HashMap<String, Vec<(Ipv4Addr, Option<u16>)>>,
     /// Its calls with them at the same time.
     pub(crate) calls: Arc<Semaphore>,
+    /// The ones of the same session see each other (#488). Empty: nobody.
+    session: String,
+    name: String,
     /// Its questions to the DNS at the same time.
     questions: Arc<Semaphore>,
 }
@@ -187,6 +193,8 @@ pub(crate) struct Network {
     vms: crate::vm::Shared,
     /// By sandbox.
     cards: Mutex<HashMap<String, Card>>,
+    /// The ones that see each other: `pairs`.
+    together: Mutex<Vec<(Ipv4Addr, Ipv4Addr)>>,
     /// What they reach. The DNS also writes here.
     watch: Watching,
     /// Why no sandbox can have a credential.
@@ -196,7 +204,34 @@ pub(crate) struct Network {
 pub(crate) type Watching = Arc<Mutex<Watch>>;
 
 /// Before the rules of `render`: in a bridge, one card reaches the others without passing through the server.
-fn render_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> String {
+/// Each one with each other one of its session, in both ways.
+fn pairs(members: &HashMap<String, Member>) -> Vec<(Ipv4Addr, Ipv4Addr)> {
+    let mut all: Vec<_> = members
+        .values()
+        .filter(|one| !one.session.is_empty())
+        .flat_map(|one| {
+            let others = members.values();
+            let others = others.filter(|it| it.session == one.session && it.ip != one.ip);
+            others.map(|other| (one.ip, other.ip))
+        })
+        .collect();
+    all.sort_unstable();
+    all
+}
+
+fn pairs_set(pairs: &[(Ipv4Addr, Ipv4Addr)]) -> String {
+    let all: Vec<String> = pairs.iter().map(|(a, b)| format!("{a} . {b}")).collect();
+    let elements = match all.len() {
+        0 => String::new(),
+        _ => format!(" elements = {{ {} }}", all.join(", ")),
+    };
+    format!("  set together {{ type ipv4_addr . ipv4_addr;{elements} }}\n")
+}
+
+fn render_cards<'a>(
+    cards: impl Iterator<Item = &'a Card>,
+    together: &[(Ipv4Addr, Ipv4Addr)],
+) -> String {
     let mut rules = String::new();
     for Card { name, mac, ip } in cards {
         rules.push_str(&format!(
@@ -208,14 +243,17 @@ fn render_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> String {
     }
     format!(
         "table bridge norix_sandbox\ndelete table bridge norix_sandbox\ntable bridge norix_sandbox {{
-  chain prerouting {{
+{}  chain prerouting {{
     type filter hook prerouting priority -300; policy accept;
 {rules}  }}
   chain forward {{
     type filter hook forward priority -10; policy accept;
+    meta ibrname {BRIDGE} ether type ip ip saddr . ip daddr @together accept
+    meta ibrname {BRIDGE} ether type arp arp saddr ip . arp daddr ip @together accept
     meta ibrname {BRIDGE} drop
   }}
-}}\n"
+}}\n",
+        pairs_set(together)
     )
 }
 
@@ -272,11 +310,12 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
     // `table` first, so that `delete` works when the table does not exist.
     format!(
         "table inet norix_sandbox\ndelete table inet norix_sandbox\ntable inet norix_sandbox {{
-  set names {{ type ipv4_addr . ipv4_addr; flags timeout;{} }}
+{}  set names {{ type ipv4_addr . ipv4_addr; flags timeout;{} }}
   set ports {{ type ipv4_addr . ipv4_addr . inet_service; flags timeout;{} }}
   chain forward {{
     type filter hook forward priority -10; policy accept;
     iifname != {BRIDGE} oifname != {BRIDGE} accept
+    iifname {BRIDGE} oifname {BRIDGE} ip saddr . ip daddr @together meta mark set {TOGETHER} accept
     iifname {BRIDGE} oifname {BRIDGE} drop
     ct direction reply accept
 {exceptions}    iifname {BRIDGE} ip daddr {PRIVATE} reject with icmpx type admin-prohibited
@@ -300,9 +339,21 @@ fn render(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> String {
 {calls}    reject with icmpx type admin-prohibited
   }}
 }}\n",
+        pairs_set(&pairs(members)),
         elements(any),
         elements(ports),
     )
+}
+
+/// Docker closes this bridge too. Only what has the mark of the rules of above passes, so without them it is closed.
+async fn together_with_docker() -> Result<()> {
+    let rule = format!("DOCKER-USER -i {BRIDGE} -o {BRIDGE} -m mark --mark {TOGETHER} -j ACCEPT");
+    let args = |what| -> Vec<&str> { [what].into_iter().chain(rule.split(' ')).collect() };
+    if run("iptables", &args("-C"), None, false).await.is_err() {
+        (run("iptables", &args("-I"), None, false).await)
+            .context("the rule of Docker for the sandboxes of a session")?;
+    }
+    Ok(())
 }
 
 async fn write_rules(members: &HashMap<String, Member>, gateway: Ipv4Addr) -> Result<()> {
@@ -363,6 +414,7 @@ impl Network {
             panel: panel.into(),
             members: Members::default(),
             cards: Mutex::default(),
+            together: Mutex::default(),
             watch: Watching::default(),
             vms,
         };
@@ -391,15 +443,9 @@ impl Network {
     }
 
     /// Opens what this sandbox can reach, and says how to connect its container.
-    pub(crate) async fn allow(
-        &self,
-        id: &str,
-        mode: &str,
-        allow: &[String],
-        credentials: &[Credential],
-        model: bool,
-        holds: &[String],
-    ) -> Result<Vec<String>> {
+    pub(crate) async fn allow(&self, item: &Wanted) -> Result<Vec<String>> {
+        let (id, mode) = (item.id.as_str(), item.egress_mode.as_str());
+        let (credentials, model) = (&item.credentials, item.model);
         ensure!(
             credentials.is_empty() && !model || self.broker_problem.is_empty(),
             "this node cannot add credentials to the calls of a sandbox: {}",
@@ -407,7 +453,7 @@ impl Network {
         );
         let mut allowed = Vec::new();
         if mode == "restricted" {
-            for text in allow {
+            for text in &item.egress_allow {
                 let item =
                     parse_allowed(text).with_context(|| format!("\"{text}\" is not an address"))?;
                 if is_panel(&item, &self.panel).await? {
@@ -427,15 +473,20 @@ impl Network {
             .get(id)
             .map(|old| old.waiting.clone())
             .unwrap_or_default();
-        let holds = holds.iter().filter_map(|text| parse_allowed(text));
+        let holds = item
+            .hold_addresses
+            .iter()
+            .filter_map(|text| parse_allowed(text));
         let mut member = Member {
             holds: holds.collect(),
             waiting: HashMap::new(),
             ip,
             open: mode == "open",
             found: same.map(|old| old.found.clone()).unwrap_or_default(),
-            credentials: credentials.to_vec(),
+            credentials: credentials.clone(),
             model,
+            session: item.session.clone(),
+            name: item.session_name.clone(),
             calls: members
                 .get(id)
                 .map_or_else(sandbox_broker::calls, |old| Arc::clone(&old.calls)),
@@ -460,6 +511,8 @@ impl Network {
         member.waiting = waiting;
         members.insert(id.into(), member);
         write_rules(&members, self.gateway).await?;
+        self.join(&members).await?;
+        drop(members);
         Ok([
             "--network",
             NETWORK,
@@ -555,23 +608,37 @@ impl Network {
         Ok(())
     }
 
+    /// Opens the way between the ones of each session.
+    async fn join(&self, members: &HashMap<String, Member>) -> Result<()> {
+        let now = pairs(members);
+        let alone = now.is_empty();
+        if std::mem::replace(&mut *self.together.lock().await, now.clone()) == now {
+            return Ok(());
+        }
+        if !alone {
+            together_with_docker().await?;
+        }
+        match self.cards.lock().await.is_empty() {
+            true => Ok(()),
+            false => self.write_cards().await,
+        }
+    }
+
+    async fn write_cards(&self) -> Result<()> {
+        let cards = self.cards.lock().await;
+        let rules = render_cards(cards.values(), &self.together.lock().await);
+        (run("nft", &["-f", "-"], Some(&rules), false).await).context("the rules for micro-VMs")?;
+        Ok(())
+    }
+
     async fn guard(&self, name: &str, mac: &str, ip: Ipv4Addr) -> Result<()> {
         let card = Card {
             name: name.into(),
             mac: mac.into(),
             ip,
         };
-        let mut cards = self.cards.lock().await;
-        cards.insert(name.into(), card);
-        run(
-            "nft",
-            &["-f", "-"],
-            Some(&render_cards(cards.values())),
-            false,
-        )
-        .await
-        .context("the rules for micro-VMs")?;
-        Ok(())
+        self.cards.lock().await.insert(name.into(), card);
+        self.write_cards().await
     }
 
     /// The ones that are running since before this agent.
@@ -591,6 +658,7 @@ impl Network {
             member.allowed.clear();
             member.found.clear();
             member.credentials.clear();
+            member.session.clear();
             self.write(&members).await;
         }
     }
@@ -612,19 +680,24 @@ impl Network {
             let members = self.members.lock().await;
             self.write(&members).await;
         }
-        let cards = self.cards.lock().await;
         let table = ["list", "chain", "bridge", "norix_sandbox", "forward"];
-        if !cards.is_empty() && run("nft", &table, None, false).await.is_err() {
+        let cards = !self.cards.lock().await.is_empty();
+        if cards && run("nft", &table, None, false).await.is_err() {
             warn!("somebody removed the rules of the micro-VMs: writing them again");
-            let rules = render_cards(cards.values());
-            if let Err(error) = run("nft", &["-f", "-"], Some(&rules), false).await {
+            if let Err(error) = self.write_cards().await {
                 warn!(error = %format!("{error:#}"), "could not write the rules of the micro-VMs");
+            }
+        }
+        if !self.together.lock().await.is_empty() {
+            if let Err(error) = together_with_docker().await {
+                warn!(error = %format!("{error:#}"), "the sandboxes of a session do not see each other");
             }
         }
     }
 
     async fn write(&self, members: &HashMap<String, Member>) {
-        if let Err(error) = write_rules(members, self.gateway).await {
+        let written = write_rules(members, self.gateway).await;
+        if let Err(error) = written.and(self.join(members).await) {
             warn!(error = %format!("{error:#}"), "could not close the network of a sandbox");
         }
     }
@@ -813,6 +886,21 @@ async fn answer(
             || member.model && crate::sandbox_models::is(&name)
         {
             return Some(point(question, end, kind, gateway));
+        }
+        if let Some(name) = name.strip_suffix(".session") {
+            // It is never asked outside: who is not there does not exist.
+            let mut all = members.values();
+            let other = all.find(|it| {
+                !member.session.is_empty() && it.session == member.session && it.name == name
+            });
+            let Some(ip) = other.map(|it| it.ip) else {
+                return Some(refuse(question, end, NO_NAME));
+            };
+            watch
+                .lock()
+                .await
+                .named(member.ip, ip, &format!("{name}.session"));
+            return Some(point(question, end, kind, ip));
         }
         match member.ports_of(&name) {
             Some(ports) => (id.clone(), ports),
@@ -1028,6 +1116,8 @@ mod tests {
             .iter()
             .map(|t| parse_allowed(t).unwrap());
         let member = Member {
+            session: String::new(),
+            name: String::new(),
             credentials: Vec::new(),
             model: false,
             holds: Vec::new(),
@@ -1071,6 +1161,8 @@ mod tests {
             .map(|text| parse_allowed(text).unwrap())
             .collect();
         let member = Member {
+            session: String::new(),
+            name: String::new(),
             credentials: Vec::new(),
             model: false,
             holds: Vec::new(),
@@ -1089,7 +1181,8 @@ mod tests {
         let (before, after) = rules
             .split_once(&format!("ip daddr {PRIVATE} reject"))
             .unwrap();
-        assert_eq!(before.matches("ip daddr").count(), 1, "{rules}");
+        // This one, and the ones of its session.
+        assert_eq!(before.matches("ip daddr").count(), 2, "{rules}");
         assert!(before
             .contains("ip daddr 192.168.1.20/32 meta l4proto { tcp, udp } th dport 11434 accept"));
         assert!(
@@ -1099,13 +1192,54 @@ mod tests {
     }
 
     #[test]
+    fn only_the_ones_of_a_session_see_each_other() {
+        let member = |last: u8, session: &str| {
+            let member = Member {
+                session: session.into(),
+                name: String::new(),
+                ip: Ipv4Addr::new(10, 213, 0, last),
+                open: false,
+                allowed: vec![],
+                found: HashMap::new(),
+                credentials: vec![],
+                model: false,
+                holds: vec![],
+                waiting: HashMap::new(),
+                calls: sandbox_broker::calls(),
+                questions: Arc::new(Semaphore::new(1)),
+            };
+            (last.to_string(), member)
+        };
+        let alone = HashMap::from([member(2, ""), member(3, ""), member(4, "one")]);
+        assert!(pairs(&alone).is_empty());
+        let all = HashMap::from([
+            member(2, ""),
+            member(3, "one"),
+            member(4, "one"),
+            member(5, "two"),
+            member(6, "two"),
+        ]);
+        let set =
+            "set together { type ipv4_addr . ipv4_addr; elements = { 10.213.0.3 . 10.213.0.4, \
+            10.213.0.4 . 10.213.0.3, 10.213.0.5 . 10.213.0.6, 10.213.0.6 . 10.213.0.5 } }";
+        assert!(pairs_set(&pairs(&all)).contains(set));
+        let rules = render(&all, Ipv4Addr::new(10, 213, 0, 1));
+        assert!(rules.contains(set));
+        let (open, shut) = (
+            rules.find("@together").unwrap(),
+            rules.find("oifname norix-sbx0 drop").unwrap(),
+        );
+        assert!(open < shut, "{rules}");
+    }
+
+    #[test]
     fn a_micro_vm_has_one_address() {
         let card = Card {
             name: "nxva1".into(),
             mac: "02:4e:0a:d5:00:02".into(),
             ip: Ipv4Addr::new(10, 213, 0, 2),
         };
-        let rules = render_cards([card].iter());
+        let rules = render_cards([card].iter(), &[]);
         for rule in [
             "iifname nxva1 ether saddr != 02:4e:0a:d5:00:02 drop",
             "iifname nxva1 ether type ip ip saddr != 10.213.0.2 drop",
@@ -1192,6 +1326,8 @@ mod tests {
     async fn a_name_that_is_not_allowed_is_never_asked() {
         let ip = Ipv4Addr::new(10, 213, 0, 2);
         let member = Member {
+            session: String::new(),
+            name: String::new(),
             credentials: Vec::new(),
             model: false,
             holds: Vec::new(),

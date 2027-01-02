@@ -69,7 +69,7 @@ func queryVolumes(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]S
 }
 
 // freeVolume finds one of the project, by its name or its id, that nobody uses. The caller has the lock.
-func freeVolume(ctx context.Context, tx pgx.Tx, projectID, ref string) (SandboxVolume, error) {
+func freeVolume(ctx context.Context, tx pgx.Tx, projectID, ref, sessionID string) (SandboxVolume, error) {
 	found, err := queryVolumes(ctx, tx, `WHERE v.project_id::text = $1 AND (v.id::text = $2 OR v.name = $2)`, projectID, ref)
 	if err == nil && len(found) == 0 {
 		err = SandboxProblemf(SandboxNotFound, "this project has no volume %s", ref)
@@ -81,6 +81,19 @@ func freeVolume(ctx context.Context, tx pgx.Tx, projectID, ref string) (SandboxV
 	var copying bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandbox_volumes WHERE from_id = $1::uuid AND created_at > NOW() - make_interval(secs => $2))`, volume.ID, volumeTime.Seconds()).Scan(&copying); err != nil {
 		return volume, err
+	}
+	if volume.UsedBy != "" && sessionID != "" {
+		var others bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sandboxes s WHERE s.state NOT IN ('expired', 'deleted') AND s.volumes @> jsonb_build_array(jsonb_build_object('id', $1::text)) AND s.session_id::text IS DISTINCT FROM $2)`, volume.ID, sessionID).Scan(&others); err != nil {
+			return volume, err
+		}
+		// Two systems that write in the same disk break it.
+		if !others && volume.Tier == SandboxTierMicroVM {
+			return volume, SandboxProblemf(SandboxInvalid, "the volume %s is in the sandbox %s, and micro-VMs cannot share one: send the files by the network of the session", volume.Name, volume.UsedBy)
+		}
+		if !others {
+			volume.UsedBy = ""
+		}
 	}
 	switch {
 	case volume.UsedBy != "":
@@ -121,7 +134,7 @@ func nodesOfVolumes(ctx context.Context, tx pgx.Tx, nodes []SandboxNode, sandbox
 	seen := map[string]bool{}
 	mounts := slices.Clone(sandbox.Volumes)
 	for i, mount := range mounts {
-		volume, err := freeVolume(ctx, tx, sandbox.ProjectID, firstNonEmpty(mount.ID, mount.Name))
+		volume, err := freeVolume(ctx, tx, sandbox.ProjectID, firstNonEmpty(mount.ID, mount.Name), sandbox.SessionID)
 		if err != nil {
 			return nil, err
 		}
@@ -193,7 +206,7 @@ func AddSandboxVolume(ctx context.Context, pool *pgxpool.Pool, tenantID string, 
 			return SandboxProblemf(SandboxQuota, "there are %d volumes, and that is the most: delete some", count)
 		}
 		if from != "" {
-			source, err := freeVolume(ctx, tx, asked.ProjectID, from)
+			source, err := freeVolume(ctx, tx, asked.ProjectID, from, "")
 			if err != nil {
 				return err
 			}
@@ -266,7 +279,7 @@ func StartDeletingVolume(ctx context.Context, pool *pgxpool.Pool, tenantID, id s
 		if volume.State == "deleting" || volume.State == "creating" && time.Since(volume.CreatedAt) > volumeTime {
 			return nil
 		}
-		if _, err := freeVolume(ctx, tx, volume.ProjectID, id); err != nil {
+		if _, err := freeVolume(ctx, tx, volume.ProjectID, id, ""); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE sandbox_volumes SET state = 'deleting' WHERE id::text = $1`, id)

@@ -76,6 +76,7 @@ type SandboxNode struct {
 	Network    bool
 	Models     bool // Its agent knows how to count what a model uses.
 	Recordings bool // Its agent knows how to record what a sandbox writes.
+	Sessions   bool // Its agent knows how to join the ones of a session.
 	Usable     bool // Online and not paused.
 	Used       int  // Sandboxes that it has.
 	FreeMB     int64
@@ -91,7 +92,7 @@ type SandboxChoice struct {
 }
 
 func (s Sandbox) needsNetwork() bool {
-	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0 || s.ModelID != ""
+	return s.EgressMode == "open" || len(s.EgressAllow) > 0 || len(s.Credentials) > 0 || s.ModelID != "" || s.SessionID != ""
 }
 
 func (n SandboxNode) best(tiers []string) string {
@@ -112,6 +113,8 @@ func (n SandboxNode) full(sandbox Sandbox) string {
 	}
 	return ""
 }
+
+const oldSessionAgent = "its agent is from before the sessions: update it"
 
 const oldRecordingAgent = "its agent is from before the recordings: update it"
 
@@ -159,6 +162,10 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 			it.Reason = oldModelAgent
 			continue
 		}
+		if sandbox.SessionID != "" && !node.Sessions {
+			it.Reason = oldSessionAgent
+			continue
+		}
 		if sandbox.Record && !node.Recordings {
 			it.Reason = oldRecordingAgent
 			continue
@@ -174,6 +181,8 @@ func ExplainSandboxNode(nodes []SandboxNode, sandbox Sandbox, hosted bool) ([]Sa
 		return choices, SandboxProblemf(SandboxIsolation, "no node has gVisor, and this sandbox needs it: install gVisor on a node, or ask for allow-container if you trust the code")
 	case len(open) == 0 && sandbox.ModelID != "" && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldModelAgent }):
 		return choices, SandboxProblemf(SandboxNoNode, "no node can use a model for a sandbox: update its agent in Nodes")
+	case len(open) == 0 && sandbox.SessionID != "" && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldSessionAgent }):
+		return choices, SandboxProblemf(SandboxNoNode, "no node can join sandboxes in a session: update its agent in Nodes")
 	case len(open) == 0 && sandbox.Record && slices.ContainsFunc(choices, func(it SandboxChoice) bool { return it.Reason == oldRecordingAgent }):
 		return choices, SandboxProblemf(SandboxNoNode, "no node can record a sandbox: update its agent in Nodes")
 	case len(open) == 0:
@@ -215,7 +224,7 @@ func sandboxCPUPromise() int32 {
 
 func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]SandboxNode, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models, n.sandbox_recordings,
+		SELECT n.id::text, n.name, n.sandbox_tiers, n.sandbox_network, n.sandbox_models, n.sandbox_recordings, n.sandbox_sessions,
 		       n.id::text = ANY($1) AND n.status = 'online' AND NOT n.cordoned AND NOT n.draining, COUNT(s.id),
 		       LEAST(n.memory_free_mb, n.memory_total_mb - COALESCE(SUM(s.memory_mb) FILTER (WHERE s.state IN ('creating', 'running')), 0)),
 		       (GREATEST(n.cpu_cores, 1) * $2::int - COALESCE(SUM(s.cpu) FILTER (WHERE s.state IN ('creating', 'running')), 0))::int
@@ -225,7 +234,7 @@ func sandboxNodes(ctx context.Context, tx pgx.Tx, connected []string) ([]Sandbox
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n SandboxNode, err error) {
-		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Recordings, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
+		return n, row.Scan(&n.ID, &n.Name, &n.Tiers, &n.Network, &n.Models, &n.Recordings, &n.Sessions, &n.Usable, &n.Used, &n.FreeMB, &n.FreeCPU)
 	})
 }
 
@@ -240,6 +249,21 @@ func SandboxPlace(ctx context.Context, pool *pgxpool.Pool, tenantID string, sand
 		return err
 	})
 	return choices, err
+}
+
+// nodesFor are the ones where this sandbox can be, for what it starts from and who it works with. It also completes it.
+func nodesFor(ctx context.Context, tx pgx.Tx, connected []string, sandbox *Sandbox) ([]SandboxNode, error) {
+	nodes, err := sandboxNodes(ctx, tx, connected)
+	if err == nil && sandbox.SessionID != "" {
+		nodes, err = nodesOfSession(ctx, tx, nodes, sandbox)
+	}
+	if err == nil && sandbox.SnapshotID != "" {
+		nodes, err = nodesOfSnapshot(ctx, tx, nodes, sandbox)
+	}
+	if err == nil && len(sandbox.Volumes) > 0 {
+		nodes, err = nodesOfVolumes(ctx, tx, nodes, sandbox)
+	}
+	return nodes, err
 }
 
 // CreateSandboxOnNode chooses among the connected nodes and saves the sandbox. The caller has to tell the node.
@@ -257,19 +281,9 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sandbox ' || $1))`, tenantID); err != nil {
 			return err
 		}
-		nodes, err := sandboxNodes(ctx, tx, connected)
+		nodes, err := nodesFor(ctx, tx, connected, &sandbox)
 		if err != nil {
 			return err
-		}
-		if sandbox.SnapshotID != "" {
-			if nodes, err = nodesOfSnapshot(ctx, tx, nodes, &sandbox); err != nil {
-				return err
-			}
-		}
-		if len(sandbox.Volumes) > 0 {
-			if nodes, err = nodesOfVolumes(ctx, tx, nodes, &sandbox); err != nil {
-				return err
-			}
 		}
 		// The name of a finished sandbox is free.
 		if _, err := tx.Exec(ctx, `DELETE FROM sandboxes WHERE project_id = $1::uuid AND name = $2 AND state IN ('deleted', 'expired')`,
@@ -290,18 +304,8 @@ func CreateSandboxOnNode(ctx context.Context, pool *pgxpool.Pool, tenantID strin
 			if made, roomErr := makeRoom(ctx, tx); roomErr != nil {
 				return roomErr
 			} else if made {
-				if nodes, roomErr = sandboxNodes(ctx, tx, connected); roomErr != nil {
+				if nodes, roomErr = nodesFor(ctx, tx, connected, &sandbox); roomErr != nil {
 					return roomErr
-				}
-				if sandbox.SnapshotID != "" {
-					if nodes, roomErr = nodesOfSnapshot(ctx, tx, nodes, &sandbox); roomErr != nil {
-						return roomErr
-					}
-				}
-				if len(sandbox.Volumes) > 0 {
-					if nodes, roomErr = nodesOfVolumes(ctx, tx, nodes, &sandbox); roomErr != nil {
-						return roomErr
-					}
 				}
 				node, tier, err = ChooseSandboxNode(nodes, sandbox, HostedMode())
 			}
@@ -341,6 +345,9 @@ type WantedSandbox struct {
 	Model       bool              `json:"model,omitempty"`
 
 	HoldAddresses []string `json:"hold_addresses,omitempty"`
+
+	Session     string `json:"session,omitempty"`
+	SessionName string `json:"session_name,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -388,6 +395,7 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			}
 			wanted = append(wanted, WantedSandbox{
 				Credentials: its, HoldAddresses: item.HoldAddresses, Model: item.ModelID != "",
+				Session: item.SessionID, SessionName: item.SessionName,
 				Snapshot: snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
@@ -436,10 +444,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds, recordings, restores bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds, recordings, restores, sessions bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7, sandbox_recordings = $8, sandbox_restores = $9 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds, recordings, restores)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7, sandbox_recordings = $8, sandbox_restores = $9, sandbox_sessions = $10 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds, recordings, restores, sessions)
 		return err
 	})
 }
@@ -471,7 +479,7 @@ func ExtendSandbox(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID 
 	if seconds < 1 || seconds > MaxSandboxTTLSeconds {
 		return Sandbox{}, fmt.Errorf("%w: ttl_seconds must be between 1 and %d", ErrInvalidSandbox, MaxSandboxTTLSeconds)
 	}
-	return changeSandbox(ctx, pool, tenantID, sandboxID, `ttl_seconds = $2::int, expires_at = NOW() + $2::int * INTERVAL '1 second'`, seconds)
+	return changeSandbox(ctx, pool, tenantID, sandboxID, `ttl_seconds = $2::int, expires_at = LEAST(NOW() + $2::int * INTERVAL '1 second', (SELECT expires_at FROM sandbox_sessions WHERE id = sandboxes.session_id))`, seconds)
 }
 
 func SetSandboxEgress(ctx context.Context, pool *pgxpool.Pool, tenantID, sandboxID, mode string, allow []string) (Sandbox, error) {

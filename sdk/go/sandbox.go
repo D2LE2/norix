@@ -78,6 +78,8 @@ type SandboxOptions struct {
 	ModelID string `json:"modelId,omitempty"`
 	// Record saves what its commands and its terminals write, without its secrets.
 	Record bool `json:"record,omitempty"`
+	// SessionID is one of CreateSandboxSession: the others of the session find it as <name>.session.
+	SessionID string `json:"sessionId,omitempty"`
 }
 
 // SandboxMount is a volume, by its name or its id, in a folder.

@@ -55,7 +55,7 @@ func TestSandboxCheckpoints(t *testing.T) {
 	must(err)
 	_, _, err = db.RestoreCheckpoint(ctx, pools.app, org, id, "")
 	refused("an old agent", err, "update it in Nodes")
-	must(db.SetNodeSandboxes(ctx, pools.app, org, node, []string{"gvisor"}, "", "", true, true, true, true, true))
+	must(db.SetNodeSandboxes(ctx, pools.app, org, node, []string{"gvisor"}, "", "", true, true, true, true, true, true))
 
 	item, to, err := db.RestoreCheckpoint(ctx, pools.app, org, id, "")
 	must(err)

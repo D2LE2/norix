@@ -75,6 +75,9 @@ pub(crate) struct Wanted {
     pub hold_addresses: Vec<String>,
     /// Seconds since 1970. It ends then, also without the panel.
     pub expires_at: u64,
+    /// The session that it is in, and its name there. The ones of a session see each other (#488).
+    pub session: String,
+    pub session_name: String,
     /// It has a token of its own (#491).
     #[serde(default)]
     pub identity: bool,
@@ -401,7 +404,7 @@ impl Sandboxes {
 
     /// What the panel has to know to choose this node.
     pub(crate) async fn hello(&self) -> serde_json::Value {
-        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true, "restores": true})
+        serde_json::json!({"type": "hello", "tiers": tiers(), "network": self.network().await.is_some(), "models": true, "holds": true, "recordings": true, "restores": true, "sessions": true})
     }
 
     /// The rules can be impossible for a moment, such as while the server starts.
@@ -607,7 +610,7 @@ impl Sandboxes {
         credentials: Option<Vec<Credential>>,
     ) -> Result<()> {
         let item = self.wanted(id).await?;
-        let credentials = credentials.unwrap_or(item.credentials);
+        let credentials = credentials.unwrap_or_else(|| item.credentials.clone());
         // A change that began before could have the old addresses.
         while self.busy.lock().await.contains(id) {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -615,14 +618,12 @@ impl Sandboxes {
         match self.network().await {
             Some(network) => drop(
                 network
-                    .allow(
-                        id,
-                        mode,
-                        allow,
-                        &credentials,
-                        item.model,
-                        &item.hold_addresses,
-                    )
+                    .allow(&Wanted {
+                        egress_mode: mode.into(),
+                        egress_allow: allow.to_vec(),
+                        credentials,
+                        ..item
+                    })
                     .await?,
             ),
             None if self.vms.exists(id) => {
@@ -814,16 +815,7 @@ impl Sandboxes {
         }
         let mut connected = match self.network().await {
             Some(network) => {
-                let allowed = network
-                    .allow(
-                        &item.id,
-                        &item.egress_mode,
-                        &item.egress_allow,
-                        &item.credentials,
-                        item.model,
-                        &item.hold_addresses,
-                    )
-                    .await;
+                let allowed = network.allow(item).await;
                 match allowed {
                     // It is not a reason to end what is running. The next list tries again.
                     Err(error) if found.is_ok() => {
@@ -837,7 +829,7 @@ impl Sandboxes {
             None if attached == Some(NETWORK) => return Ok(""),
             None => {
                 ensure!(
-                    item.credentials.is_empty() && !item.model && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
+                    item.credentials.is_empty() && !item.model && item.session.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                     "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
                 );
                 Vec::new()
@@ -928,16 +920,7 @@ impl Sandboxes {
         }
         let network = self.network().await;
         if let Some(network) = &network {
-            let allowed = network
-                .allow(
-                    &item.id,
-                    &item.egress_mode,
-                    &item.egress_allow,
-                    &item.credentials,
-                    item.model,
-                    &item.hold_addresses,
-                )
-                .await;
+            let allowed = network.allow(item).await;
             match allowed {
                 // It is not a reason to end what is running. The next list tries again.
                 Err(error) if running => {
@@ -951,7 +934,7 @@ impl Sandboxes {
             return Ok("");
         } else {
             ensure!(
-                item.credentials.is_empty() && !item.model && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
+                item.credentials.is_empty() && !item.model && item.session.is_empty() && (item.egress_mode == "deny" || item.egress_mode == "restricted" && item.egress_allow.is_empty()),
                 "this node cannot limit the internet of a sandbox: install the agent as a service of the server, with nftables"
             );
         }

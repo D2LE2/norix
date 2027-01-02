@@ -51,6 +51,8 @@ export type SandboxOptions = {
   modelId?: string;
   /** Save what its commands and its terminals write, without its secrets. */
   record?: boolean;
+  /** One of createSession(): the others of the session find it as <name>.session. */
+  sessionId?: string;
   /** What happens after idleTimeoutSeconds: "pause" keeps the programs, and it is only for a micro-VM. */
   idleAction?: "stop" | "pause";
 };

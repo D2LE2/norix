@@ -30,8 +30,12 @@ func NewSandboxService(pool *pgxpool.Pool) SandboxService {
 	return SandboxService{pool: pool}
 }
 
+func sandboxState(state string) paasv1.SandboxState {
+	return paasv1.SandboxState(paasv1.SandboxState_value["SANDBOX_STATE_"+strings.ToUpper(state)])
+}
+
 func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
-	state := paasv1.SandboxState(paasv1.SandboxState_value["SANDBOX_STATE_"+strings.ToUpper(item.State)])
+	state := sandboxState(item.State)
 	out := &paasv1.Sandbox{
 		Id:                 item.ID,
 		ProjectId:          item.ProjectID,
@@ -65,6 +69,8 @@ func sandboxToProto(item db.Sandbox) *paasv1.Sandbox {
 		IdleAction:         item.IdleAction,
 		Model:              modelUseToProto(item),
 		Record:             item.Record,
+		SessionId:          item.SessionID,
+		SessionAddress:     sessionAddress(item.SessionName),
 	}
 	out.Agent, _ = strings.CutPrefix(item.Template, db.SandboxAgentPrefix)
 	if out.Agent == item.Template {
@@ -234,6 +240,9 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 	if err != nil {
 		return nil, err
 	}
+	if request.GetSessionId() != "" && request.GetTtlSeconds() == 0 {
+		request.TtlSeconds = db.MaxSandboxTTLSeconds // Until the session ends.
+	}
 	model, err := service.modelForSandbox(ctx, identity.OrganizationID, request.GetModelId())
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)
@@ -261,6 +270,7 @@ func (service SandboxService) CreateSandbox(ctx context.Context, request *paasv1
 		ModelID:          model.ID,
 		ModelProvider:    model.Provider,
 		Record:           request.GetRecord(),
+		SessionID:        request.GetSessionId(),
 	}, request.GetSecrets())
 	if err != nil {
 		return nil, sandboxError("create sandbox", err)
@@ -315,7 +325,7 @@ func (service SandboxService) create(ctx context.Context, identity auth.SessionI
 			err = bringErr
 		}
 	}
-	onlyNode := asked.PreparedFor != "" || asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0 || asked.ModelID != "" || wanted.Record
+	onlyNode := asked.PreparedFor != "" || asked.IdleSeconds != 0 || asked.DiskMB != 0 || len(asked.EgressAllow)+len(asked.Env)+len(secrets) > 0 || asked.IdentityAudience != "" || wanted.Isolation == db.SandboxRequireGVisor || wanted.Isolation == db.SandboxRequireMicroVM || asked.SnapshotID != "" || len(asked.Volumes)+len(asked.Credentials) > 0 || asked.ModelID != "" || wanted.Record || asked.SessionID != ""
 	if errors.As(err, &problem) && problem.Reason == db.SandboxNoNode && !onlyNode && !db.HostedMode() && db.SandboxesAvailable(ctx) {
 		item, err = db.CreateSandbox(ctx, service.pool, org, wanted)
 	}

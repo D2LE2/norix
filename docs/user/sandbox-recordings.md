@@ -10,7 +10,7 @@ It is **Beta**, and **off**: nothing is saved until somebody asks for it. Its pa
 
 ```bash
 norix sandbox create --project PROJECT_ID --name helper --record
-norix sandbox exec helper -- python agent.py
+norix sandbox exec --id helper -- python agent.py
 
 norix sandbox recording ls --id helper
 norix sandbox recording get RECORDING_ID --file helper.cast

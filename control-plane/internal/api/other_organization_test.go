@@ -49,6 +49,7 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 	template := insert(`INSERT INTO sandbox_templates (organization_id, project_id, name, version, state, base) VALUES ($1::uuid, $2::uuid, 'tools', 1, 'ready', 'python') RETURNING id::text`, f.org, project)
 
 	hold := insert(`INSERT INTO sandbox_holds (organization_id, project_id, sandbox_id, kind, what, mark, until) VALUES ($1::uuid, $2::uuid, $3::uuid, 'address', 'a.test', 'x', NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project, sandbox)
+	session := insert(`INSERT INTO sandbox_sessions (organization_id, project_id, name, max_sandboxes, expires_at) VALUES ($1::uuid, $2::uuid, 'team', 5, NOW() + INTERVAL '1 hour') RETURNING id::text`, f.org, project)
 	checkpoint := insert(`INSERT INTO sandbox_snapshots (organization_id, project_id, name, sandbox_id, node_id, state, tier, template, cpu, memory_mb, disk_mb, expires_at, checkpoint)
 		VALUES ($1::uuid, $2::uuid, 'point', $3::uuid, $4::uuid, 'ready', 'gvisor', 'blank', 1, 64, 64, NOW() + INTERVAL '1 hour', TRUE) RETURNING id::text`, f.org, project, sandbox, node)
 	recording := insert(`INSERT INTO sandbox_recordings (id, organization_id, project_id, sandbox_id, sandbox_name, node_id, terminal, command, started_at)
@@ -102,6 +103,11 @@ func TestAnotherOrganizationLearnsNothing(t *testing.T) {
 		{"SandboxService/SignalSandboxProcess", `{"id":"ID","processId":"x"}`, sandbox},
 		{"SandboxService/ListSandboxProcesses", `{"id":"ID"}`, sandbox},
 		{"SandboxService/AnswerSandboxHold", `{"id":"ID","approve":true}`, hold},
+		{"SandboxService/ListSandboxSessions", `{"projectId":"ID"}`, project},
+		{"SandboxService/CreateSandboxSession", `{"projectId":"ID","name":"mine"}`, project},
+		{"SandboxService/CreateSandbox", `{"projectId":"` + project + `","name":"x","sessionId":"ID"}`, session},
+		{"SandboxService/ExtendSandboxSession", `{"id":"ID","ttlSeconds":600}`, session},
+		{"SandboxService/DeleteSandboxSession", `{"id":"ID"}`, session},
 		{"SandboxService/CreateSandboxCheckpoint", `{"id":"ID"}`, sandbox},
 		{"SandboxService/ListSandboxCheckpoints", `{"id":"ID"}`, sandbox},
 		{"SandboxService/RestoreSandboxCheckpoint", `{"id":"ID"}`, sandbox},

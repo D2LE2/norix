@@ -302,6 +302,7 @@ Nothing.
 | `do_not_ask` | `bool` | When the rules do not permit it, only say so. Without this, the owners also get a request. |
 | `model_id` | `string` | The id of one of ListSandboxModels. Its programs ask http://model.norix:4180, and ANTHROPIC_BASE_URL or OPENAI_BASE_URL say so. The key is never inside. An agent with this does not need the key in `secrets`. |
 | `record` | `bool` | Save what its commands and its terminals write, without its secrets (#489). Not what a person types. It needs a node. The rules can also say it for every new sandbox. |
+| `session_id` | `string` | The id or the name of a session of this project (#488). Its time ends with the session, at the latest. |
 
 **You get**
 
@@ -1039,6 +1040,70 @@ More sandboxes like this one, that start where it is. It goes on.
 |---|---|---|
 | `sandboxes` | `repeated Sandbox` |  |
 
+### CreateSandboxSession
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `ttl_seconds` | `int32` | 0: an hour. At most 7 days. All of its sandboxes end with it. |
+| `max_sandboxes` | `int32` | 0: 10. At most 20. |
+| `max_cpu` | `int32` |  |
+| `max_memory_mb` | `int32` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `session` | `SandboxSession` |  |
+
+### ListSandboxSessions
+
+**You send**
+
+| Field | Type | |
+|---|---|---|
+| `project_id` | `string` | Empty: all of them. |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `sessions` | `repeated SandboxSession` |  |
+
+### ExtendSandboxSession
+
+**You send**
+
+Also its sandboxes, from now on.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `ttl_seconds` | `int32` |  |
+
+**You get**
+
+| Field | Type | |
+|---|---|---|
+| `session` | `SandboxSession` |  |
+
+### DeleteSandboxSession
+
+**You send**
+
+With all of its sandboxes and their files. The volumes stay.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+
+**You get**
+
+Nothing.
+
 ### CreateSandboxCheckpoint
 
 **You send**
@@ -1140,6 +1205,8 @@ Nothing.
 | `credentials` | `repeated SandboxCredential` | Without their values. |
 | `model` | `SandboxModelUse` | The model that it uses, or none. |
 | `record` | `bool` | What its commands and its terminals write is saved (#489). People who use it have to know. |
+| `session_id` | `string` | The session that it is in, or none. The others of the session find it as session_address, such as "db.session". |
+| `session_address` | `string` |  |
 
 ### SandboxModelUse
 
@@ -1300,6 +1367,32 @@ What a node can say to a sandbox.
 | `sandboxes` | `int32` |  |
 | `free_memory_mb` | `int64` |  |
 | `free_cpu` | `int32` |  |
+
+### SandboxSession
+
+Sandboxes that work together (#488): each one reaches all the ports of the others as "<name>.session", and nobody else reaches them. They are in one node.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `project_id` | `string` |  |
+| `name` | `string` |  |
+| `max_sandboxes` | `int32` |  |
+| `max_cpu` | `int32` | Of all of them together. 0: only the quota of the team. |
+| `max_memory_mb` | `int32` |  |
+| `created_at` | `int64` |  |
+| `expires_at` | `int64` |  |
+| `sandboxes` | `repeated SandboxSessionMember` |  |
+
+### SandboxSessionMember
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `name` | `string` |  |
+| `address` | `string` | For the others: db.session. |
+| `state` | `SandboxState` |  |
+| `node_name` | `string` |  |
 
 ### SandboxCheckpoint
 
