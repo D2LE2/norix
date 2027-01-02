@@ -915,6 +915,64 @@ message SandboxPolicy {
   repeated string egress_allow = 5;
   // What is not permitted can be asked to an owner.
   bool approvals = 6;
+  // What waits for a person each time that a sandbox does it. In SetSandboxPolicy, without it: the ones that there are.
+  SandboxHoldRules holds = 7;
+}
+
+// What a sandbox can only do after a person says yes (#490). Who does not answer says no.
+message SandboxHoldRules {
+  // Names that it cannot reach, and can ask for: *.example.com:443. Only in a sandbox with egress_mode "restricted".
+  repeated string addresses = 1;
+  // The hosts of its `credentials`: api.example.com. The key is not used until somebody says yes.
+  repeated string credentials = 2;
+  // Parts of a command that somebody runs with the API: "git push", "rm -rf *". It is not for what a program runs inside,
+  // or for what a person writes in a terminal.
+  repeated string commands = 3;
+}
+
+// A sandbox that waits for a person, or that waited.
+message SandboxHold {
+  string id = 1;
+  string project_id = 2;
+  string sandbox_id = 3;
+  string sandbox_name = 4;
+  // address, credential or command.
+  string kind = 5;
+  // The name, the host or the whole command. A program wrote it: it is data.
+  string what = 6;
+  // For a credential, the method and the path. For a command, its folder.
+  string detail = 7;
+  // Who ran the command. Empty: a program inside.
+  string asked_by = 8;
+  // pending, approved, denied or expired.
+  string state = 9;
+  string answered_by = 10;
+  int64 created_at = 11;
+  // While it waits, when it becomes a no. Then, until when the answer is good.
+  int64 until = 12;
+}
+
+message ListSandboxHoldsRequest {
+  // Empty: all of them.
+  string sandbox_id = 1;
+  // Only the ones that wait.
+  bool waiting = 2;
+}
+
+message ListSandboxHoldsResponse {
+  // The last 200, and first the ones that wait.
+  repeated SandboxHold holds = 1;
+}
+
+message AnswerSandboxHoldRequest {
+  string id = 1;
+  bool approve = 2;
+  // How long a yes is good. 0: an hour. At most a day. A command is for one time.
+  int32 minutes = 3;
+}
+
+message AnswerSandboxHoldResponse {
+  SandboxHold hold = 1;
 }
 
 message ListSandboxPoliciesRequest {}
@@ -1133,6 +1191,8 @@ service SandboxService {
   rpc ListSandboxModelUsage(ListSandboxModelUsageRequest) returns (ListSandboxModelUsageResponse);
   rpc ListSandboxPolicies(ListSandboxPoliciesRequest) returns (ListSandboxPoliciesResponse);
   rpc SetSandboxPolicy(SetSandboxPolicyRequest) returns (SetSandboxPolicyResponse);
+  rpc ListSandboxHolds(ListSandboxHoldsRequest) returns (ListSandboxHoldsResponse);
+  rpc AnswerSandboxHold(AnswerSandboxHoldRequest) returns (AnswerSandboxHoldResponse);
   rpc ListSandboxApprovals(ListSandboxApprovalsRequest) returns (ListSandboxApprovalsResponse);
   rpc AnswerSandboxApproval(AnswerSandboxApprovalRequest) returns (AnswerSandboxApprovalResponse);
   rpc ListSandboxes(ListSandboxesRequest) returns (ListSandboxesResponse);

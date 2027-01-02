@@ -159,6 +159,13 @@ func (call assistantCall) runInSandbox(args assistantArgs) (any, error) {
 	if args.Seconds < 1 || args.Seconds > 600 {
 		args.Seconds = 60
 	}
+	item, err := call.sandbox(args)
+	if err == nil {
+		err = holdCommand(call.ctx, call.appPool, call.identity, item, []string{args.Command}, "")
+	}
+	if err != nil {
+		return nil, assistantError(err)
+	}
 	outcome, stdout, stderr, err := call.program(args, sandboxOperation{Op: "exec", Logged: true, Command: []string{"/bin/sh", "-c", args.Command}, TimeoutSeconds: args.Seconds})
 	if err != nil {
 		return nil, assistantError(err)

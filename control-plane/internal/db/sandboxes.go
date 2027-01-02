@@ -53,6 +53,8 @@ type Sandbox struct {
 	// The model that it uses (#486). Without a name, somebody disconnected it.
 	ModelID, ModelName, ModelProvider string
 
+	HoldAddresses []string // Only for its node: the names that wait for a person (#490).
+
 	secrets, credentialValues string // Encrypted.
 }
 

@@ -18,7 +18,7 @@ func (service SandboxService) checkPolicy(ctx context.Context, identity auth.Ses
 }
 
 func policyToProto(p db.SandboxPolicy) *paasv1.SandboxPolicy {
-	return &paasv1.SandboxPolicy{ProjectId: p.ProjectID, Isolation: p.Isolation, Templates: p.Templates, EgressMode: p.EgressMode, EgressAllow: p.EgressAllow, Approvals: p.Approvals}
+	return &paasv1.SandboxPolicy{ProjectId: p.ProjectID, Isolation: p.Isolation, Templates: p.Templates, EgressMode: p.EgressMode, EgressAllow: p.EgressAllow, Approvals: p.Approvals, Holds: holdRulesToProto(p.Holds)}
 }
 
 func (service SandboxService) ListSandboxPolicies(ctx context.Context, _ *paasv1.ListSandboxPoliciesRequest) (*paasv1.ListSandboxPoliciesResponse, error) {
@@ -59,10 +59,19 @@ func (service SandboxService) SetSandboxPolicy(ctx context.Context, request *paa
 		}
 	}
 	saved, err := db.SetSandboxPolicy(ctx, service.pool, identity.OrganizationID, db.SandboxPolicy{
-		ProjectID: asked.GetProjectId(), Isolation: asked.GetIsolation(), Templates: asked.GetTemplates(), EgressMode: asked.GetEgressMode(), EgressAllow: asked.GetEgressAllow(), Approvals: asked.GetApprovals(),
+		ProjectID: asked.GetProjectId(), Isolation: asked.GetIsolation(), Templates: asked.GetTemplates(), EgressMode: asked.GetEgressMode(), EgressAllow: asked.GetEgressAllow(), Approvals: asked.GetApprovals(), Holds: holdRulesFromProto(asked.GetHolds()),
 	}, db.AuditActor{UserID: identity.UserID, Email: identity.Email})
 	if err != nil {
 		return nil, sandboxError("change the rules", err)
+	}
+	// What waits for a person is for the sandboxes that run too. Only to its own nodes: for another one, this list is
+	// empty, and an empty list removes everything.
+	nodes, err := db.NodesWithSandboxes(ctx, service.pool, identity.OrganizationID)
+	if err != nil {
+		return nil, sandboxError("change the rules", err)
+	}
+	for _, node := range nodes {
+		tellSandboxNode(ctx, service.pool, identity.OrganizationID, node)
 	}
 	return &paasv1.SetSandboxPolicyResponse{Policy: policyToProto(saved)}, nil
 }

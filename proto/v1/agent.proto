@@ -619,6 +619,20 @@ message IdentityToken {
   int64 expires_at = 3;
 }
 
+// A sandbox wants something that waits for a person (#490). It answers when somebody does, or after 20 seconds.
+message AskSandboxHoldRequest {
+  string sandbox_id = 1;
+  // address or credential.
+  string kind = 2;
+  string what = 3;
+  string detail = 4;
+}
+
+message AskSandboxHoldResponse {
+  // none (nobody has to say anything), pending (ask again), approved, denied or expired.
+  string state = 1;
+}
+
 // A sandbox asks its model for something (#486). Nothing goes to the provider until the panel says yes.
 message StartModelCallRequest {
   string sandbox_id = 1;
@@ -1133,6 +1147,7 @@ service AgentService {
   rpc ReportJobRun(ReportJobRunRequest) returns (ReportJobRunResponse);
   rpc ImagesToKeep(ImagesToKeepRequest) returns (ImagesToKeepResponse);
   rpc IdentityTokens(IdentityTokensRequest) returns (IdentityTokensResponse);
+  rpc AskSandboxHold(AskSandboxHoldRequest) returns (AskSandboxHoldResponse);
   rpc StartModelCall(StartModelCallRequest) returns (StartModelCallResponse);
   rpc EndModelCall(EndModelCallRequest) returns (EndModelCallResponse);
   rpc LogDrainPlan(LogDrainPlanRequest) returns (LogDrainPlanResponse);

@@ -500,9 +500,16 @@ func (service SandboxService) SetSandboxEgress(ctx context.Context, request *paa
 // applySandboxEgress returns when the node has the new rules: who closes the network has to know that it is closed.
 // Without `credentials`, it keeps the ones that it has.
 func applySandboxEgress(ctx context.Context, pool *pgxpool.Pool, item db.Sandbox, credentials bool) error {
+	item, err := db.SandboxWithHolds(ctx, pool, item)
+	if err != nil {
+		return err
+	}
 	operation := sandboxOperation{Op: "egress", EgressMode: item.EgressMode, EgressAllow: item.EgressAllow}
 	if credentials {
-		all := db.ForNode(item.Credentials)
+		all, err := db.NodeCredentials(ctx, pool, item)
+		if err != nil {
+			return err
+		}
 		operation.Credentials = &all
 	}
 	stream, err := openSandbox(ctx, pool, item, operation)
@@ -572,6 +579,9 @@ func (service SandboxService) run(ctx context.Context, item db.Sandbox, argv []s
 		}
 		return output, code, err
 	}
+	if err := service.holdCommand(ctx, item, argv, ""); err != nil {
+		return "", 1, err
+	}
 	stream, err := openSandbox(ctx, service.pool, item, sandboxOperation{Op: "exec", Logged: true, Command: argv, TimeoutSeconds: int32(timeout.Seconds())})
 	if err != nil {
 		return "", 1, err
@@ -632,6 +642,9 @@ func (service SandboxService) streamExec(ctx context.Context, request *paasv1.St
 	var item db.Sandbox
 	if err == nil {
 		item, err = usableSandbox(ctx, service.pool, identity.OrganizationID, request.GetId())
+	}
+	if err == nil {
+		err = service.holdCommand(ctx, item, shown, request.GetCwd(), request.GetCommand(), request.GetEnv(), request.GetStdin())
 	}
 	var stream sandboxStream
 	if err == nil {

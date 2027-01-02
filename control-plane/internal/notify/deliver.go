@@ -32,6 +32,8 @@ func Summary(payload map[string]string) string {
 		return fmt.Sprintf("The node %q does not answer: %s", payload["node_name"], payload["message"])
 	case "node.disk_low":
 		return fmt.Sprintf("The disk of the node %q is almost full: %s", payload["node_name"], payload["message"])
+	case "sandbox.waits":
+		return fmt.Sprintf("Project %s: %s. Answer in Norix, in Sandboxes.", payload["project_name"], payload["message"])
 	case "export.late":
 		return "Something that Norix sends to another place is late: " + payload["message"]
 	case "deploy.failed":

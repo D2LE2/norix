@@ -96,6 +96,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 		} `json:"tiers"`
 		Network bool `json:"network"`
 		Models  bool `json:"models"`
+		Holds   bool `json:"holds"`
 		Report  struct {
 			ID         string `json:"id"`
 			Generation int64  `json:"generation"`
@@ -110,7 +111,7 @@ func hearSandboxNode(ctx context.Context, pool *pgxpool.Pool, node db.Node, mess
 	var err error
 	switch said.Type {
 	case "hello":
-		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models)
+		err = db.SetNodeSandboxes(ctx, pool, node.OrganizationID, node.ID, said.Tiers.SandboxTiers, said.Tiers.GvisorVersion, said.Tiers.Missing, said.Network, said.Models, said.Holds)
 		go tellSandboxNode(ctx, pool, node.OrganizationID, node.ID)
 	case "use":
 		var stopped []string

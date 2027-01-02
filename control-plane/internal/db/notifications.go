@@ -64,7 +64,7 @@ func invalidNotification(msg string) error {
 
 func normalizeEvents(events []string) ([]string, error) {
 	if len(events) == 0 {
-		return []string{"deploy.succeeded", "deploy.failed", "node.down", "backup.failed", "job.failed", "node.disk_low", "export.late", "replica.late", "wake.failed"}, nil
+		return []string{"deploy.succeeded", "deploy.failed", "node.down", "backup.failed", "job.failed", "node.disk_low", "export.late", "replica.late", "wake.failed", "sandbox.waits"}, nil
 	}
 	allowed := map[string]bool{
 		"deploy.succeeded": true,
@@ -74,6 +74,7 @@ func normalizeEvents(events []string) ([]string, error) {
 		"export.late":      true,
 		"replica.late":     true,
 		"wake.failed":      true,
+		"sandbox.waits":    true,
 		"backup.failed":    true,
 		"job.failed":       true,
 	}

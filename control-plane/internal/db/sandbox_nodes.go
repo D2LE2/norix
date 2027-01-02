@@ -329,6 +329,8 @@ type WantedSandbox struct {
 	Volumes     []SandboxMount    `json:"volumes,omitempty"`
 	Credentials []NodeCredential  `json:"credentials,omitempty"`
 	Model       bool              `json:"model,omitempty"`
+
+	HoldAddresses []string `json:"hold_addresses,omitempty"`
 }
 
 // WantedSandboxes is the complete list of a node. With an error the caller must not send anything: what is not
@@ -338,6 +340,9 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 	err = withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
 		items, err := querySandboxes(ctx, tx, `WHERE s.node_id = $1::uuid AND s.state NOT IN ('expired', 'deleted') AND s.expires_at > NOW() ORDER BY s.created_at`, nodeID)
 		if err != nil {
+			return err
+		}
+		if err := withHolds(ctx, tx, items); err != nil {
 			return err
 		}
 		for _, item := range items {
@@ -367,8 +372,12 @@ func WantedSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID s
 			if err != nil {
 				slog.Error("the credentials of a sandbox were saved with another key of the panel", "sandbox_id", item.ID, "error", err)
 			}
+			its, err := nodeCredentials(ctx, tx, item, credentials)
+			if err != nil {
+				return err
+			}
 			wanted = append(wanted, WantedSandbox{
-				Credentials: ForNode(credentials), Model: item.ModelID != "",
+				Credentials: its, HoldAddresses: item.HoldAddresses, Model: item.ModelID != "",
 				Snapshot: snapshot, Volumes: item.Volumes,
 				Identity: item.IdentityAudience != "",
 				ID:       item.ID, Generation: item.Generation, Fresh: item.State == SandboxCreating && item.Generation == 1,
@@ -416,10 +425,10 @@ func truncateText(text string, most int) string {
 }
 
 // SetNodeSandboxes saves what a node can run. Its agent says it each time that it connects.
-func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models bool) error {
+func SetNodeSandboxes(ctx context.Context, pool *pgxpool.Pool, tenantID, nodeID string, tiers []string, gvisor, problem string, network, models, holds bool) error {
 	return withTenantTx(ctx, pool, tenantID, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6 WHERE id = $1::uuid`,
-			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models)
+		_, err := tx.Exec(ctx, `UPDATE nodes SET sandbox_tiers = $2, gvisor_version = $3, sandbox_network = $4, sandbox_problem = $5, sandbox_models = $6, sandbox_holds = $7 WHERE id = $1::uuid`,
+			nodeID, nonNil(tiers), truncateText(gvisor, 80), network, truncateText(problem, 500), models, holds)
 		return err
 	})
 }

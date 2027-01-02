@@ -51,6 +51,12 @@ const (
 	// SandboxServiceSetSandboxPolicyProcedure is the procedure name of the SandboxService's
 	// SetSandboxPolicy RPC.
 	SandboxServiceSetSandboxPolicyProcedure = "/v1.SandboxService/SetSandboxPolicy"
+	// SandboxServiceListSandboxHoldsProcedure is the procedure name of the SandboxService's
+	// ListSandboxHolds RPC.
+	SandboxServiceListSandboxHoldsProcedure = "/v1.SandboxService/ListSandboxHolds"
+	// SandboxServiceAnswerSandboxHoldProcedure is the procedure name of the SandboxService's
+	// AnswerSandboxHold RPC.
+	SandboxServiceAnswerSandboxHoldProcedure = "/v1.SandboxService/AnswerSandboxHold"
 	// SandboxServiceListSandboxApprovalsProcedure is the procedure name of the SandboxService's
 	// ListSandboxApprovals RPC.
 	SandboxServiceListSandboxApprovalsProcedure = "/v1.SandboxService/ListSandboxApprovals"
@@ -251,6 +257,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("SetSandboxPolicy"),
 			Procedure:  SandboxServiceSetSandboxPolicyProcedure,
+		}
+	})
+	sandboxServiceListSandboxHoldsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("ListSandboxHolds"),
+			Procedure:  SandboxServiceListSandboxHoldsProcedure,
+		}
+	})
+	sandboxServiceAnswerSandboxHoldSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_v1_sandbox_proto.Services().ByName("SandboxService").Methods().ByName("AnswerSandboxHold"),
+			Procedure:  SandboxServiceAnswerSandboxHoldProcedure,
 		}
 	})
 	sandboxServiceListSandboxApprovalsSpec = sync.OnceValue(func() connect.Spec {
@@ -595,6 +615,8 @@ type SandboxServiceClient interface {
 	ListSandboxModelUsage(context.Context, *v1.ListSandboxModelUsageRequest) (*v1.ListSandboxModelUsageResponse, error)
 	ListSandboxPolicies(context.Context, *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error)
 	SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error)
+	ListSandboxHolds(context.Context, *v1.ListSandboxHoldsRequest) (*v1.ListSandboxHoldsResponse, error)
+	AnswerSandboxHold(context.Context, *v1.AnswerSandboxHoldRequest) (*v1.AnswerSandboxHoldResponse, error)
 	ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error)
 	AnswerSandboxApproval(context.Context, *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error)
 	ListSandboxes(context.Context, *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error)
@@ -703,6 +725,8 @@ type SandboxServiceHandler interface {
 	ListSandboxModelUsage(context.Context, *v1.ListSandboxModelUsageRequest) (*v1.ListSandboxModelUsageResponse, error)
 	ListSandboxPolicies(context.Context, *v1.ListSandboxPoliciesRequest) (*v1.ListSandboxPoliciesResponse, error)
 	SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error)
+	ListSandboxHolds(context.Context, *v1.ListSandboxHoldsRequest) (*v1.ListSandboxHoldsResponse, error)
+	AnswerSandboxHold(context.Context, *v1.AnswerSandboxHoldRequest) (*v1.AnswerSandboxHoldResponse, error)
 	ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error)
 	AnswerSandboxApproval(context.Context, *v1.AnswerSandboxApprovalRequest) (*v1.AnswerSandboxApprovalResponse, error)
 	ListSandboxes(context.Context, *v1.ListSandboxesRequest) (*v1.ListSandboxesResponse, error)
@@ -765,6 +789,8 @@ func RegisterSandboxServiceHandler(server *connect.Server, svc SandboxServiceHan
 		connect.Method{Spec: sandboxServiceListSandboxModelUsageSpec(), Handler: adapter.listSandboxModelUsage},
 		connect.Method{Spec: sandboxServiceListSandboxPoliciesSpec(), Handler: adapter.listSandboxPolicies},
 		connect.Method{Spec: sandboxServiceSetSandboxPolicySpec(), Handler: adapter.setSandboxPolicy},
+		connect.Method{Spec: sandboxServiceListSandboxHoldsSpec(), Handler: adapter.listSandboxHolds},
+		connect.Method{Spec: sandboxServiceAnswerSandboxHoldSpec(), Handler: adapter.answerSandboxHold},
 		connect.Method{Spec: sandboxServiceListSandboxApprovalsSpec(), Handler: adapter.listSandboxApprovals},
 		connect.Method{Spec: sandboxServiceAnswerSandboxApprovalSpec(), Handler: adapter.answerSandboxApproval},
 		connect.Method{Spec: sandboxServiceListSandboxesSpec(), Handler: adapter.listSandboxes},
@@ -884,6 +910,14 @@ func (UnimplementedSandboxServiceHandler) ListSandboxPolicies(context.Context, *
 
 func (UnimplementedSandboxServiceHandler) SetSandboxPolicy(context.Context, *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.SetSandboxPolicy is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) ListSandboxHolds(context.Context, *v1.ListSandboxHoldsRequest) (*v1.ListSandboxHoldsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.ListSandboxHolds is not implemented")
+}
+
+func (UnimplementedSandboxServiceHandler) AnswerSandboxHold(context.Context, *v1.AnswerSandboxHoldRequest) (*v1.AnswerSandboxHoldResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "v1.SandboxService.AnswerSandboxHold is not implemented")
 }
 
 func (UnimplementedSandboxServiceHandler) ListSandboxApprovals(context.Context, *v1.ListSandboxApprovalsRequest) (*v1.ListSandboxApprovalsResponse, error) {
@@ -1145,6 +1179,22 @@ func (c *sandboxServiceClient) ListSandboxPolicies(ctx context.Context, req *v1.
 func (c *sandboxServiceClient) SetSandboxPolicy(ctx context.Context, req *v1.SetSandboxPolicyRequest) (*v1.SetSandboxPolicyResponse, error) {
 	var res v1.SetSandboxPolicyResponse
 	if err := c.client.CallUnary(ctx, sandboxServiceSetSandboxPolicySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) ListSandboxHolds(ctx context.Context, req *v1.ListSandboxHoldsRequest) (*v1.ListSandboxHoldsResponse, error) {
+	var res v1.ListSandboxHoldsResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceListSandboxHoldsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sandboxServiceClient) AnswerSandboxHold(ctx context.Context, req *v1.AnswerSandboxHoldRequest) (*v1.AnswerSandboxHoldResponse, error) {
+	var res v1.AnswerSandboxHoldResponse
+	if err := c.client.CallUnary(ctx, sandboxServiceAnswerSandboxHoldSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1630,6 +1680,30 @@ func (h sandboxServiceHandler) setSandboxPolicy(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.SetSandboxPolicy(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) listSandboxHolds(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSandboxHoldsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSandboxHolds(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sandboxServiceHandler) answerSandboxHold(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AnswerSandboxHoldRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AnswerSandboxHold(ctx, &req)
 	if err != nil {
 		return err
 	}
